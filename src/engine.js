@@ -216,6 +216,62 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
     w.rageT = 3.5; addSkillWave(w.x, w.y, 140, "#ff5c8a");
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + w.angle; state.bullets.push({ ownerId: w.id, color: "#ff5c8a", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, dmg: baseDmg * 1.15, life: 0.6, radius: 7.5 }); }
     effective = !!(nearestEnemy && nearestDist < 230);
+  } else if (w.speciesId === "pikachu") {
+    addSkillWave(w.x, w.y, 165, "#ffe600");
+    let hit = false;
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || o.stealthT > 0) continue;
+      if (dist(w, o) < 165) {
+        hit = true; o.slowT = 2.2; o.hp -= baseDmg * 1.15; o.hitFlash = 1; o.lastHitTime = state.time;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+    effective = hit;
+  } else if (w.speciesId === "ultraman") {
+    const a = nearestEnemy ? Math.atan2(nearestEnemy.y - w.y, nearestEnemy.x - w.x) : w.angle;
+    [-0.1, 0, 0.1].forEach(off => {
+      state.bullets.push({ ownerId: w.id, color: "#38bdf8", isPlayer: w.isPlayer, x: w.x + Math.cos(a + off) * (w.radius + 8), y: w.y + Math.sin(a + off) * (w.radius + 8), vx: Math.cos(a + off) * 520, vy: Math.sin(a + off) * 520, dmg: baseDmg * 0.95, life: 0.95, radius: 7 });
+    });
+    addSkillWave(w.x, w.y, 85, "#38bdf8");
+    effective = !!(nearestEnemy && nearestDist < 340);
+  } else if (w.speciesId === "wukong") {
+    w.speedBoostT = 2.0; addSkillWave(w.x, w.y, 150, "#ffd166");
+    let hit = false;
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || o.stealthT > 0) continue;
+      const d = dist(w, o);
+      if (d < 150) {
+        hit = true;
+        const a = Math.atan2(o.y - w.y, o.x - w.x);
+        o.vx += Math.cos(a) * 380; o.vy += Math.sin(a) * 380;
+        o.hp -= baseDmg * 1.05; o.hitFlash = 1; o.lastHitTime = state.time;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+    effective = hit;
+  } else if (w.speciesId === "doraemon") {
+    const a = nearestEnemy ? Math.atan2(w.y - nearestEnemy.y, w.x - nearestEnemy.x) : Math.atan2(state.zone.y - w.y, state.zone.x - w.x);
+    w.x = clamp(w.x + Math.cos(a) * 145, 35, WORLD_W - 35);
+    w.y = clamp(w.y + Math.sin(a) * 145, 35, WORLD_H - 35);
+    const missing = w.maxHp - w.hp;
+    const heal = Math.round(w.maxHp * 0.22);
+    w.hp = Math.min(w.maxHp, w.hp + heal);
+    addSkillWave(w.x, w.y, 90, "#29b6f6");
+    effective = missing >= w.maxHp * 0.14 || (nearestEnemy && nearestDist < 220);
+  } else if (w.speciesId === "spongebob") {
+    w.shieldT = 3.0; addSkillWave(w.x, w.y, 120, "#80deea");
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      state.bullets.push({ ownerId: w.id, color: "#80deea", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, dmg: baseDmg * 0.72, life: 0.55, radius: 6.5 });
+    }
+    effective = !!(nearestEnemy && nearestDist < 240) || w.hp < w.maxHp * 0.75;
+  } else if (w.speciesId === "godzilla") {
+    w.rageT = 3.5; addSkillWave(w.x, w.y, 150, "#00e5ff");
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + w.angle;
+      state.bullets.push({ ownerId: w.id, color: "#00e5ff", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, dmg: baseDmg * 1.15, life: 0.65, radius: 8 });
+    }
+    effective = !!(nearestEnemy && nearestDist < 240);
   }
 
   w.skillCd = sp.skill.cd;
@@ -727,8 +783,42 @@ function setupWarmupMatch(playerName, sameSeed = true) {
   for (let i = 0; i < Math.floor(22 * currentBiome().orbDensity); i++) spawnOrb(i < 3);
 }
 
-function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = []) {
+function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], syncMatch = null, myUserKey = null) {
   state.mode = "royale"; state.activeLevelBattle = null;
+
+  if (syncMatch && syncMatch.seed) {
+    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (all 30 screens + teacher big screen see identical outcome!)
+    state.royaleRound = syncMatch.round || (state.royaleRound + 1);
+    resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
+    state.maxMatchTime = 240;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
+    state.warriors = [];
+
+    const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 30) : [];
+    let idx = 0;
+    for (const peer of frozenRoster) {
+      const sp = getAnimal(peer.speciesId);
+      const strat = peer.strategyText || PRESETS.reaper;
+      const comp = compileChineseStrategy(strat);
+      const isMe = Boolean(myUserKey && peer.userKey === myUserKey);
+      const dispName = isMe ? peer.petName : `${peer.studentName}·${peer.petName}`;
+      state.warriors.push(createWarrior(idx, 30, dispName, sp.id, sp.stats, strat, comp.rules, {
+        isPlayer: isMe, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
+      }));
+      idx++;
+    }
+    // Deterministically pad remaining slots up to 30 with bots using the exact same shared seed!
+    for (let i = idx; i < 30; i++) {
+      const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+      state.warriors.push(createWarrior(i, 30, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
+        isPlayer: false, skillTrigger: sp.skill.bestTrigger
+      }));
+    }
+    for (let i = 0; i < Math.floor(44 * currentBiome().orbDensity); i++) spawnOrb(i < 6);
+    return;
+  }
+
+  // Solo / Practice 30-Animal Royale (pulls latest classmates + pads to 30)
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
@@ -736,9 +826,8 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = []) {
   state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
   state.warriors = [createWarrior(0, 30, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
 
-  // Fill slots with real submitted classmates first, then pad to 30 with bots!
   const realPeers = Array.isArray(classRoster)
-    ? classRoster.filter(r => r && r.petName && r.petName !== playerName).slice(0, 29)
+    ? classRoster.filter(r => r && r.petName && (myUserKey ? r.userKey !== myUserKey : r.petName !== playerName)).slice(0, 29)
     : [];
   let idx = 1;
   for (const peer of realPeers) {

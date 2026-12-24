@@ -91,18 +91,95 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
     c.fillStyle = sp.body;
     c.beginPath(); c.ellipse(-r * 0.08, -r * 0.98, r * 0.18, r * 0.28, -0.3, 0, Math.PI * 2); c.fill(); c.stroke();
     c.beginPath(); c.ellipse(r * 0.12, -r * 0.96, r * 0.15, r * 0.24, 0.3, 0, Math.PI * 2); c.fill(); c.stroke();
+  } else if (speciesId === "pikachu") {
+    // Lightning tail behind
+    c.fillStyle = "#ffd93d"; c.strokeStyle = strokeCol;
+    c.beginPath();
+    c.moveTo(r * 0.65, r * 0.2); c.lineTo(r * 1.15, -r * 0.15); c.lineTo(r * 0.95, -r * 0.3);
+    c.lineTo(r * 1.45, -r * 0.72); c.lineTo(r * 1.05, -r * 0.68); c.lineTo(r * 1.12, -r * 0.42);
+    c.lineTo(r * 0.72, -r * 0.05); c.closePath(); c.fill(); c.stroke();
+    // Long pointed ears with black tips
+    [-1, 1].forEach(side => {
+      c.save();
+      c.translate(side * r * 0.55, -r * 0.75);
+      c.rotate(side * 0.42);
+      c.fillStyle = "#ffd93d";
+      c.beginPath(); c.ellipse(0, -r * 0.42, r * 0.2, r * 0.62, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#2b2122";
+      c.beginPath(); c.ellipse(0, -r * 0.78, r * 0.15, r * 0.26, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    });
+  } else if (speciesId === "ultraman") {
+    // Iconic silver head fin crest
+    c.fillStyle = "#cfd8dc"; c.strokeStyle = strokeCol;
+    c.beginPath();
+    c.moveTo(-r * 0.16, -r * 0.85); c.lineTo(0, -r * 1.38); c.lineTo(r * 0.16, -r * 0.85);
+    c.closePath(); c.fill(); c.stroke();
+  } else if (speciesId === "wukong") {
+    // Monkey ears + red cape
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.arc(0, r * 0.25, r * 1.08, 0.15, Math.PI - 0.15); c.fill(); c.stroke();
+    [-1, 1].forEach(side => {
+      c.fillStyle = sp.body;
+      c.beginPath(); c.arc(side * r * 0.92, -r * 0.05, r * 0.26, 0, Math.PI * 2); c.fill(); c.stroke();
+    });
+  } else if (speciesId === "godzilla") {
+    // Glowing electric-blue dorsal fins
+    c.fillStyle = "#00e5ff"; c.strokeStyle = "#006064";
+    [-0.48, 0, 0.48].forEach((ox, i) => {
+      c.beginPath();
+      c.moveTo(ox * r - r * 0.18, -r * 0.78);
+      c.lineTo(ox * r, -r * (i === 1 ? 1.42 : 1.18));
+      c.lineTo(ox * r + r * 0.18, -r * 0.78);
+      c.closePath(); c.fill(); c.stroke();
+    });
+    c.strokeStyle = strokeCol;
   }
 
-  // Body
+  // Body (SpongeBob is a cute rounded square!)
   c.fillStyle = hitFlash > 0.2 ? "#ffffff" : sp.body;
-  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+  if (speciesId === "spongebob") {
+    c.beginPath();
+    c.roundRect(-r * 0.92, -r * 0.96, r * 1.84, r * 1.86, r * 0.28);
+    c.fill(); c.stroke();
+    // Sponge pores
+    c.fillStyle = "#d4c222";
+    [[-0.58, -0.56, 0.12], [0.62, -0.48, 0.1], [-0.66, 0.25, 0.09], [0.58, 0.22, 0.11]].forEach(([px, py, pr]) => {
+      c.beginPath(); c.arc(px * r, py * r, pr * r, 0, Math.PI * 2); c.fill();
+    });
+  } else {
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+  }
 
-  // Belly
-  c.fillStyle = sp.belly;
-  c.beginPath();
-  if (speciesId === "penguin") c.ellipse(0, r * 0.18, r * 0.72, r * 0.74, 0, 0, Math.PI * 2);
-  else c.ellipse(0, r * 0.34, r * 0.66, r * 0.5, 0, 0, Math.PI * 2);
-  c.fill();
+  // Belly / Costume details
+  if (speciesId === "ultraman") {
+    // Red chest V-stripes + glowing blue Color Timer!
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.arc(0, r * 0.28, r * 0.68, 0.15, Math.PI - 0.15); c.fill();
+    c.fillStyle = "#38bdf8"; c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(1.5, r * 0.07);
+    c.beginPath(); c.arc(0, r * 0.56, r * 0.2, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.strokeStyle = strokeCol;
+  } else if (speciesId === "doraemon") {
+    // White face mask + red collar + golden bell!
+    c.fillStyle = "#ffffff";
+    c.beginPath(); c.arc(0, r * 0.14, r * 0.78, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#e53935";
+    c.fillRect(-r * 0.56, r * 0.72, r * 1.12, r * 0.18);
+    c.fillStyle = "#ffd54f"; c.strokeStyle = strokeCol; c.lineWidth = Math.max(1.2, r * 0.06);
+    c.beginPath(); c.arc(0, r * 0.85, r * 0.18, 0, Math.PI * 2); c.fill(); c.stroke();
+  } else if (speciesId === "spongebob") {
+    // White shirt + red tie
+    c.fillStyle = "#ffffff";
+    c.fillRect(-r * 0.84, r * 0.52, r * 1.68, r * 0.34);
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.moveTo(-r * 0.14, r * 0.52); c.lineTo(r * 0.14, r * 0.52); c.lineTo(0, r * 0.84); c.closePath(); c.fill();
+  } else {
+    c.fillStyle = sp.belly;
+    c.beginPath();
+    if (speciesId === "penguin") c.ellipse(0, r * 0.18, r * 0.72, r * 0.74, 0, 0, Math.PI * 2);
+    else c.ellipse(0, r * 0.34, r * 0.66, r * 0.5, 0, 0, Math.PI * 2);
+    c.fill();
+  }
 
   // Markings
   if (speciesId === "panda") {
@@ -118,6 +195,10 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
     [-0.22, 0, 0.22].forEach(ox => {
       c.beginPath(); c.moveTo(ox * r, -r * 0.85); c.lineTo(ox * r, -r * 0.55); c.stroke();
     });
+  } else if (speciesId === "wukong") {
+    // Golden headband (紧箍咒)
+    c.strokeStyle = "#ffd700"; c.lineWidth = Math.max(2.5, r * 0.14);
+    c.beginPath(); c.arc(0, -r * 0.15, r * 0.78, Math.PI * 1.18, Math.PI * 1.82); c.stroke();
   }
 
   // Eyes
@@ -126,27 +207,46 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
   const eyeY = speciesId === "frog" ? -r * 0.66 : -r * 0.12;
   const eyeX = speciesId === "frog" ? r * 0.52 : r * 0.36;
 
-  [-1, 1].forEach(side => {
-    const ex = side * eyeX + lookX * 0.5;
-    const ey = eyeY + lookY * 0.5;
-    if (speciesId === "frog") {
+  if (speciesId === "ultraman") {
+    // Glowing yellow almond eyes!
+    [-1, 1].forEach(side => {
+      c.save();
+      c.translate(side * r * 0.36, -r * 0.12);
+      c.rotate(side * -0.25);
+      c.fillStyle = "#fff59d"; c.strokeStyle = "#f57f17"; c.lineWidth = Math.max(1.2, r * 0.06);
+      c.beginPath(); c.ellipse(0, 0, r * 0.26, r * 0.16, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.restore();
+    });
+  } else {
+    [-1, 1].forEach(side => {
+      const ex = side * eyeX + lookX * 0.5;
+      const ey = eyeY + lookY * 0.5;
+      if (speciesId === "frog" || speciesId === "doraemon" || speciesId === "spongebob") {
+        c.fillStyle = "#ffffff";
+        c.beginPath(); c.arc(ex, ey, r * 0.24, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = (speciesId === "panda" || speciesId === "raccoon") ? "#ffffff" : "#2b2122";
+      c.beginPath(); c.arc(ex, ey, r * (mood === "scared" ? 0.19 : 0.15), 0, Math.PI * 2); c.fill();
+      if (speciesId === "panda" || speciesId === "raccoon") {
+        c.fillStyle = "#2b2122";
+        c.beginPath(); c.arc(ex + lookX * 0.25, ey + lookY * 0.25, r * 0.09, 0, Math.PI * 2); c.fill();
+      }
       c.fillStyle = "#ffffff";
-      c.beginPath(); c.arc(ex, ey, r * 0.24, 0, Math.PI * 2); c.fill();
-    }
-    c.fillStyle = (speciesId === "panda" || speciesId === "raccoon") ? "#ffffff" : "#2b2122";
-    c.beginPath(); c.arc(ex, ey, r * (mood === "scared" ? 0.19 : 0.15), 0, Math.PI * 2); c.fill();
-    if (speciesId === "panda" || speciesId === "raccoon") {
-      c.fillStyle = "#2b2122";
-      c.beginPath(); c.arc(ex + lookX * 0.25, ey + lookY * 0.25, r * 0.09, 0, Math.PI * 2); c.fill();
-    }
-    c.fillStyle = "#ffffff";
-    c.beginPath(); c.arc(ex - r * 0.04, ey - r * 0.05, r * 0.055, 0, Math.PI * 2); c.fill();
-  });
+      c.beginPath(); c.arc(ex - r * 0.04, ey - r * 0.05, r * 0.055, 0, Math.PI * 2); c.fill();
+    });
+  }
 
-  // Cheeks
-  c.fillStyle = "rgba(255, 118, 150, 0.45)";
-  c.beginPath(); c.ellipse(-r * 0.56, r * 0.16, r * 0.18, r * 0.11, 0, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.ellipse(r * 0.56, r * 0.16, r * 0.18, r * 0.11, 0, 0, Math.PI * 2); c.fill();
+  // Cheeks (Pikachu gets bright red electric cheeks!)
+  c.fillStyle = speciesId === "pikachu" ? "rgba(255, 45, 45, 0.85)" : "rgba(255, 118, 150, 0.45)";
+  const cheekR = speciesId === "pikachu" ? r * 0.22 : r * 0.18;
+  c.beginPath(); c.ellipse(-r * 0.56, r * 0.16, cheekR, speciesId === "pikachu" ? cheekR : r * 0.11, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(r * 0.56, r * 0.16, cheekR, speciesId === "pikachu" ? cheekR : r * 0.11, 0, 0, Math.PI * 2); c.fill();
+
+  // Doraemon red nose!
+  if (speciesId === "doraemon") {
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.arc(0, r * 0.08, r * 0.16, 0, Math.PI * 2); c.fill();
+  }
 
   // Mouth / beak
   if (speciesId === "duck" || speciesId === "penguin") {

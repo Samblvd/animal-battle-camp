@@ -11,6 +11,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, "data"));
 const APP_DATA_DIR = path.join(DATA_DIR, "animal-battle-camp");
 const STUDENTS_DIR = path.join(APP_DATA_DIR, "students");
 const ROSTER_FILE = path.join(APP_DATA_DIR, "class-roster.json");
+const ROOM_FILE = path.join(APP_DATA_DIR, "classroom-state.json");
 
 // Simple per-key write lock (ONLY wraps short local filesystem I/O, NEVER network/AI calls!)
 const writeLocks = new Map();
@@ -182,6 +183,7 @@ const server = http.createServer(async (req, res) => {
         hosted: session.hosted,
         loggedIn: session.loggedIn,
         role: session.role,
+        userKey: session.userKey,
         isTeacher: session.isTeacher,
         aiEnabled,
         student: session.student
@@ -264,7 +266,56 @@ const server = http.createServer(async (req, res) => {
       } catch {}
       students.sort((a, b) => (b.completedLevels?.length || 0) - (a.completedLevels?.length || 0));
       const roster = await readJsonSafe(ROSTER_FILE, []);
-      return sendJson(res, 200, { students, roster });
+      const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, currentMatch: null });
+      return sendJson(res, 200, { students, roster, unlockAll: Boolean(room.unlockAll), currentMatch: room.currentMatch });
+    }
+
+    // 5b. Teacher Broadcast: Start synchronized 30-student lockstep match!
+    if (pathname === "/api/teacher/start-match" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可开启全班同步大乱斗" });
+      const body = await readJsonBody(req);
+      const biomeIdx = Math.max(0, Math.min(4, Number(body.biomeIdx) || 0));
+      const match = await withFileLock("room", async () => {
+        const roster = await readJsonSafe(ROSTER_FILE, []);
+        const sortedRoster = [...roster].sort((a, b) => String(a.userKey).localeCompare(String(b.userKey))).slice(0, 30);
+        const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, currentMatch: null, round: 0 });
+        const nextRound = (Number(room.round) || 0) + 1;
+        const nextMatch = {
+          matchId: `m_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+          round: nextRound,
+          seed: Math.floor(100000 + Math.random() * 899999),
+          biomeIdx,
+          startedAt: Date.now(),
+          roster: sortedRoster
+        };
+        await atomicWriteJson(ROOM_FILE, { unlockAll: Boolean(room.unlockAll), round: nextRound, currentMatch: nextMatch });
+        return nextMatch;
+      });
+      return sendJson(res, 200, { ok: true, match });
+    }
+
+    // 5c. Teacher Broadcast: Toggle unlock-all so whole class can enter Free Workshop together
+    if (pathname === "/api/teacher/unlock-all" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可操作全班放行" });
+      const body = await readJsonBody(req);
+      const unlockAll = body.unlockAll !== false;
+      await withFileLock("room", async () => {
+        const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, round: 0, currentMatch: null });
+        await atomicWriteJson(ROOM_FILE, { ...room, unlockAll });
+      });
+      return sendJson(res, 200, { ok: true, unlockAll });
+    }
+
+    // 5d. Lightweight Classroom Sync Poll (polled every 2.5s by logged-in students)
+    if (pathname === "/api/match/current" && req.method === "GET") {
+      if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录" });
+      const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, currentMatch: null });
+      const roster = await readJsonSafe(ROSTER_FILE, []);
+      return sendJson(res, 200, {
+        unlockAll: Boolean(room.unlockAll),
+        currentMatch: room.currentMatch || null,
+        rosterCount: roster.length
+      });
     }
 
     // 6. Narrow-task Backend AI Translator (called outside any file lock; requires login in hosted mode)

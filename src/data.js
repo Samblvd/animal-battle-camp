@@ -122,7 +122,20 @@ const ANIMALS = [
   { id: "hedge",   emoji: "🦔", name: "刺猬球", slogan: "缩球谁也拍不动", body: "#b08968", belly: "#ede0d4", ear: "#6c584c", proj: "#dda15e", stats: { spd: 3, atk: 5, vis: 3, def: 9 },
     skill: { icon: "✨", name: "缩球铁刺盾", cd: 10.5, desc: "减伤 70% 弹出一圈刺", bestTrigger: "hp_65" } },
   { id: "dino",    emoji: "🦖", name: "小奶龙", slogan: "见面先拍两下！", body: "#52d1a0", belly: "#fff3b0", ear: "#2b9c73", proj: "#ff5c8a", stats: { spd: 6, atk: 9, vis: 2, def: 3 },
-    skill: { icon: "🔥", name: "嗷呜喷火圈", cd: 9, desc: "四周喷火 + 攻击大涨", bestTrigger: "enemy_close" } }
+    skill: { icon: "🔥", name: "嗷呜喷火圈", cd: 9, desc: "四周喷火 + 攻击大涨", bestTrigger: "enemy_close" } },
+  // 6 Secret Unlockable Cartoon IP Characters (unlocked after completing all 30 levels!)
+  { id: "pikachu",   secret: true, emoji: "⚡", name: "皮卡丘",   slogan: "皮卡皮卡！十万伏特！", body: "#ffd93d", belly: "#fff3b0", ear: "#2b2122", proj: "#ffe600", stats: { spd: 7, atk: 7, vis: 4, def: 2 },
+    skill: { icon: "⚡", name: "十万伏特", cd: 8.5, desc: "周身放电震伤并麻痹减速对手", bestTrigger: "enemy_close" } },
+  { id: "ultraman",  secret: true, emoji: "🦸", name: "奥特曼",   slogan: "相信光吗？吃我光线！", body: "#cfd8dc", belly: "#e53935", ear: "#b0bec5", proj: "#38bdf8", stats: { spd: 5, atk: 8, vis: 5, def: 2 },
+    skill: { icon: "✨", name: "斯派修姆光线", cd: 8.5, desc: "朝前连射三道高速光波", bestTrigger: "enemy_close" } },
+  { id: "wukong",    secret: true, emoji: "🐒", name: "齐天大圣", slogan: "俺老孙来也！",         body: "#d98a4e", belly: "#ffe0b2", ear: "#b5651d", proj: "#ffd166", stats: { spd: 7, atk: 7, vis: 3, def: 3 },
+    skill: { icon: "🥢", name: "金箍棒横扫", cd: 9, desc: "360°震飞周围对手并短暂加速", bestTrigger: "enemy_close" } },
+  { id: "doraemon",  secret: true, emoji: "🔔", name: "蓝胖子",   slogan: "掏出铜锣烧回一口！",   body: "#29b6f6", belly: "#ffffff", ear: "#0288d1", proj: "#ffca28", stats: { spd: 4, atk: 5, vis: 5, def: 6 },
+    skill: { icon: "🚪", name: "任意门回血", cd: 10, desc: "瞬移拉开距离并吃铜锣烧回血", bestTrigger: "hp_65" } },
+  { id: "spongebob", secret: true, emoji: "🧽", name: "海绵宝宝", slogan: "我准备好了！我准备好了！", body: "#ffeb3b", belly: "#ffffff", ear: "#fbc02d", proj: "#80deea", stats: { spd: 5, atk: 4, vis: 4, def: 7 },
+    skill: { icon: "🫧", name: "超级泡泡盾", cd: 10, desc: "减伤 70% 并弹出一圈大泡泡", bestTrigger: "hp_65" } },
+  { id: "godzilla",  secret: true, emoji: "🦎", name: "哥斯拉",   slogan: "嗷呜——原子吐息！",     body: "#455a64", belly: "#78909c", ear: "#00e5ff", proj: "#00e5ff", stats: { spd: 3, atk: 9, vis: 3, def: 5 },
+    skill: { icon: "☄️", name: "原子吐息", cd: 9.5, desc: "蓝色能量波爆发 + 攻击大涨", bestTrigger: "enemy_close" } }
 ];
 
 const FUN_NAMES = ["干饭大橘", "小短腿阿柴", "糯米团子", "脆脆浣熊", "暴躁奶龙", "圆滚胖达", "嘎嘎黄鸭", "闪电垂耳兔"];

@@ -213,8 +213,8 @@
         <button class="btn btn-sm" id="btn-close-map">✕ 关闭</button>
       </div>
       <div class="chapter-grid" id="map-chapters"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:2px solid #f2e6d5;flex-wrap:wrap;">
-        <span style="font-size:13px;color:var(--muted);font-weight:700;">👨‍🏫 教师演示 / 全班统一步调：</span>
+      <div id="map-teacher-bar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:2px solid #f2e6d5;flex-wrap:wrap;">
+        <span style="font-size:13px;color:var(--muted);font-weight:700;">👨‍🏫 教师演示 / 本地快捷：</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-sm btn-warn" id="btn-teacher-unlock">🔓 一键解锁全部 30 关</button>
           <button class="btn btn-sm btn-primary" id="btn-teacher-royale">🏆 直接进 30 兽大乱斗</button>
@@ -237,15 +237,20 @@
 
   <!-- TEACHER CLASS DASHBOARD MODAL (Teacher / Author only!) -->
   <div class="modal-backdrop" id="teacher-modal">
-    <div class="modal" style="max-width:760px;">
+    <div class="modal" style="max-width:780px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与参战名单</h3>
+        <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与同步开赛大屏</h3>
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
       </div>
-      <div id="teacher-board-body" style="text-align:left;max-height:58vh;overflow-y:auto;"></div>
-      <div style="display:flex;justify-content:center;gap:12px;">
-        <button class="btn btn-sky" id="btn-teacher-refresh">🔄 刷新全班数据</button>
-        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🏆 开启全班实名 30 兽大乱斗！</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:10px 12px;">
+        <span style="font-size:14px;font-weight:900;">🌍 选择同步开赛场地：</span>
+        <div id="teacher-biome-picks" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+      <div id="teacher-board-body" style="text-align:left;max-height:46vh;overflow-y:auto;"></div>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
+        <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
+        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（30屏同局实时！）</button>
       </div>
     </div>
   </div>

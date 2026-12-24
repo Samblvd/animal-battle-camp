@@ -8,8 +8,12 @@ const dossierCtx = dossierCanvas.getContext("2d");
 
 const SAVE_KEY = "animal_camp_30_v1";
 const IS_HTTP_SERVER = typeof location !== "undefined" && /^https?:/.test(location.protocol);
-let platformSession = { hosted: false, loggedIn: false, role: "offline", isTeacher: false, aiEnabled: false, student: null };
+let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey: null, isTeacher: false, aiEnabled: false, student: null };
 let cachedClassRoster = [];
+let classroomUnlockAll = false;
+let lastHandledMatchId = null;
+let classroomPollTimer = null;
+let teacherSelectedBiomeIdx = 0;
 let syncTimer = null;
 let lastResultCodeFn = null;
 let lastPeekCodeFn = null;
@@ -57,6 +61,57 @@ function updatePlatformUI() {
   if (teacherBtn) teacherBtn.style.display = platformSession.isTeacher ? "inline-flex" : "none";
   if (aiBtn) aiBtn.style.display = "inline-flex";
   if (subBtn) subBtn.style.display = "inline-flex";
+  if (platformSession.loggedIn) startClassroomPoller();
+}
+
+function startClassroomPoller() {
+  if (!IS_HTTP_SERVER || classroomPollTimer) return;
+  const poll = async () => {
+    if (!platformSession.loggedIn) return;
+    try {
+      const res = await fetch("./api/match/current", { credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.unlockAll && !classroomUnlockAll) {
+        classroomUnlockAll = true;
+        updateHeaderBar();
+      }
+      const m = data.currentMatch;
+      if (m && m.matchId && m.matchId !== lastHandledMatchId) {
+        const ageMs = Date.now() - (Number(m.startedAt) || 0);
+        // Auto-join if teacher started this synchronized match within the last 30 seconds!
+        if (ageMs >= -5000 && ageMs <= 30000) {
+          lastHandledMatchId = m.matchId;
+          launchSynchronizedRoyale(m);
+        } else {
+          lastHandledMatchId = m.matchId;
+        }
+      }
+    } catch (_) {}
+  };
+  poll();
+  classroomPollTimer = setInterval(poll, 2500);
+}
+
+function launchSynchronizedRoyale(syncMatch) {
+  switchView("arena");
+  document.body.classList.remove("mode-compact");
+  setupRoyaleMatch(state.playerName, false, [], syncMatch, platformSession.userKey);
+
+  const b = currentBiome();
+  document.getElementById("btn-speed").textContent = "⚡ 1x";
+  document.getElementById("btn-pause").textContent = "⏸ 暂停";
+  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
+  document.getElementById("hud-mode-tag").textContent = `🔥 全班同步第${syncMatch.round || 1}轮`;
+  document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
+  document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
+  document.getElementById("btn-arena-award").style.display = "inline-flex";
+
+  addFeed(`🔥 老师开启了全班同步 30 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
+  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · 30 块屏幕同局实时决战！`);
+  sfx.win();
+  updateArenaHUD();
+  renderLeaderboard();
 }
 
 async function loadServerProgress() {
@@ -198,21 +253,36 @@ async function openTeacherDashboard() {
   const body = document.getElementById("teacher-board-body");
   body.innerHTML = "<div style='padding:16px;text-align:center;font-weight:800;'>⏳ 正在读取全班闯关数据...</div>";
   document.getElementById("teacher-modal").classList.add("open");
+
+  const paintBiomes = () => {
+    const wrap = document.getElementById("teacher-biome-picks");
+    if (!wrap) return;
+    wrap.innerHTML = BIOMES.map((b, i) => `
+      <button class="btn btn-sm ${i === teacherSelectedBiomeIdx ? "btn-green" : ""}" data-bi="${i}">${b.icon} ${b.name}</button>
+    `).join("");
+    wrap.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => { teacherSelectedBiomeIdx = parseInt(btn.dataset.bi, 10); paintBiomes(); sfx.eat(false); };
+    });
+  };
+  paintBiomes();
+
   try {
-    const res = await fetch("./api/teacher/summary", { credentials: "same-origin" });
+    const res = await fetch("./api/teacher/summary", { credentials: "same-origin", cache: "no-store" });
     if (!res.ok) {
       body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
       return;
     }
-    const { students, roster } = await res.json();
+    const { students, roster, unlockAll } = await res.json();
     cachedClassRoster = roster || [];
+    const relBtn = document.getElementById("btn-teacher-release-class");
+    if (relBtn) relBtn.textContent = unlockAll ? "✅ 全班已放行进工坊" : "🔓 全班放行进自由工坊";
     if (!students.length) {
-      body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新全班数据」即可查看！</div>";
+      body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
     }
     body.innerHTML = `
       <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只
+        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（不足 30 只自动由 AI 萌兽补齐）
       </div>
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
@@ -234,6 +304,40 @@ async function openTeacherDashboard() {
   } catch (_) {
     body.innerHTML = "<div class='mission-banner feedback-err'>读取失败，请检查服务连接。</div>";
   }
+}
+
+async function teacherStartSyncMatch() {
+  try {
+    const res = await fetch("./api/teacher/start-match", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ biomeIdx: teacherSelectedBiomeIdx })
+    });
+    if (!res.ok) return;
+    const { match } = await res.json();
+    lastHandledMatchId = match.matchId;
+    document.getElementById("teacher-modal").classList.remove("open");
+    launchSynchronizedRoyale(match);
+  } catch (_) {}
+}
+
+async function teacherReleaseWholeClass() {
+  try {
+    const res = await fetch("./api/teacher/unlock-all", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlockAll: true })
+    });
+    if (res.ok) {
+      classroomUnlockAll = true;
+      updateHeaderBar();
+      const relBtn = document.getElementById("btn-teacher-release-class");
+      if (relBtn) relBtn.textContent = "✅ 全班已放行进工坊";
+      sfx.win();
+    }
+  } catch (_) {}
 }
 
 function saveProgress() {
@@ -313,7 +417,7 @@ function updateHeaderBar() {
       : state.mode === "royale" && state.view === "arena" ? "🏆 30兽大乱斗"
       : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
 
-  const unlockedFree = isLevelCompleted(29) || isLevelCompleted(30) || doneCnt >= 29;
+  const unlockedFree = classroomUnlockAll || isLevelCompleted(29) || isLevelCompleted(30) || doneCnt >= 29;
   document.getElementById("btn-goto-workshop").style.display = unlockedFree ? "inline-flex" : "none";
   document.getElementById("btn-goto-royale").style.display = unlockedFree ? "inline-flex" : "none";
 }
@@ -491,7 +595,7 @@ function renderAdoptLevel(card, lvl, headerHtml) {
   };
 
   const grid = document.getElementById("adopt-animal-grid");
-  ANIMALS.forEach(sp => {
+  ANIMALS.filter(sp => !sp.secret).forEach(sp => {
     const div = document.createElement("div");
     div.className = `animal-card ${sp.id === state.selectedAnimalId ? "selected" : ""}`;
     div.innerHTML = `<div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
@@ -902,12 +1006,15 @@ function launchLevelBattle(lvl, customRules = null, customSkill = null) {
   updateArenaHUD();
 }
 
-function launchFreeArena(mode, advanceBiome = false) {
+async function launchFreeArena(mode, advanceBiome = false) {
   compileWorkshopStrategy();
+  if (mode === "royale" && IS_HTTP_SERVER && platformSession.loggedIn) {
+    await fetchClassRoster();
+  }
   switchView("arena");
   document.body.classList.toggle("mode-compact", mode !== "royale");
   if (mode === "warmup") setupWarmupMatch(state.playerName, true);
-  else setupRoyaleMatch(state.playerName, advanceBiome, cachedClassRoster);
+  else setupRoyaleMatch(state.playerName, advanceBiome, cachedClassRoster, null, platformSession.userKey);
 
   const b = currentBiome();
   document.getElementById("btn-speed").textContent = "⚡ 1x";
@@ -1032,11 +1139,38 @@ function finishMatch(winner, earlyExit = false) {
   }
 
   // 30-Animal Royale!
+  const b = currentBiome();
+  if (!player) {
+    // Teacher Big Screen or Spectator (not in this match's roster)
+    const champ = ranking[0] || winner;
+    const csp = champ ? getAnimal(champ.speciesId) : null;
+    sfx.win();
+    const btns = [];
+    if (platformSession.role === "teacher" || !IS_HTTP_SERVER) {
+      btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { closeModal("result-modal"); openTeacherDashboard(); } });
+    }
+    btns.push({ label: "🌍 换新场地看一局", cls: "", onClick: () => openNextBiomeModal() });
+    openBigModal({
+      emoji: "👑",
+      title: champ ? `全班大乱斗冠军：${champ.name}！` : "全班 30 兽大乱斗结束！",
+      msgType: "good",
+      stats: [
+        { num: champ ? `${champ.kills}` : "0", lbl: "冠军拍晕" },
+        { num: `${Math.round(state.time)}s`, lbl: "本局时长" },
+        { num: `${state.warriors.length}`, lbl: "同场萌兽" }
+      ],
+      msg: champ
+        ? `在 <b>${b.icon} ${b.name}</b> 中，<b>${champ.name}</b>（${csp.emoji} ${csp.name}）一路笑到最后，夺得全班第 1 名！`
+        : `本轮 <b>${b.icon} ${b.name}</b> 同步大乱斗已结束！`,
+      buttons: btns
+    });
+    return;
+  }
+
   if (state.bestRank === null || rank < state.bestRank) state.bestRank = rank;
   if (surv > state.bestSurv) state.bestSurv = surv;
   saveProgress();
   if (rank === 1) sfx.win();
-  const b = currentBiome();
   openBigModal({
     emoji: rank === 1 ? "👑" : (rank <= 5 ? "🎉" : "🐾"),
     title: rank === 1 ? "全场第 1 名 · 吃鸡冠军！" : `30 兽大乱斗 · 第 ${rank} 名！`,
@@ -1176,6 +1310,11 @@ function openMapModal() {
   document.getElementById("map-chapters").querySelectorAll(".lvl-btn:not(.locked)").forEach(btn => {
     btn.onclick = () => openLevel(parseInt(btn.dataset.lid, 10));
   });
+  const tBar = document.getElementById("map-teacher-bar");
+  if (tBar) {
+    // Only show teacher skip-all shortcuts to teacher/author or offline local file preview!
+    tBar.style.display = (!IS_HTTP_SERVER || platformSession.isTeacher) ? "flex" : "none";
+  }
   document.getElementById("map-modal").classList.add("open");
 }
 
@@ -1192,16 +1331,36 @@ function openPetPickerModal(ctx = "workshop") {
   const nameIn = document.getElementById("picker-name-input");
   nameIn.value = state.playerName;
 
+  const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || platformSession.isTeacher;
+
   const paintPicker = () => {
     const sp = getAnimal(pickerDraftAnimalId);
     const grid = document.getElementById("picker-animal-grid");
-    grid.innerHTML = ANIMALS.map(a => `
+    const normals = ANIMALS.filter(a => !a.secret);
+    const secrets = ANIMALS.filter(a => a.secret);
+    grid.innerHTML = normals.map(a => `
       <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}">
         <div class="em">${a.emoji}</div>
         <div class="nm">${a.name}</div>
       </div>
+    `).join("") + `
+      <div style="grid-column:1 / -1;margin-top:8px;padding:6px 10px;border-radius:10px;background:${secretsUnlocked ? "linear-gradient(90deg,#fff3c4,#ffe4f1)" : "#f3f0ec"};font-size:13px;font-weight:900;color:${secretsUnlocked ? "#b54708" : "#8b7e78"};display:flex;align-items:center;justify-content:space-between;">
+        <span>${secretsUnlocked ? "✨ 隐藏彩蛋角色已全部解锁！（大乱斗专属）" : "🔒 隐藏神秘角色（通关全部 30 关解锁！）"}</span>
+        <span>${secretsUnlocked ? "🎉 6 只可用" : "0/6"}</span>
+      </div>
+    ` + secrets.map(a => secretsUnlocked ? `
+      <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}" style="border-color:${a.id === pickerDraftAnimalId ? "#ff6b2b" : "#f6c453"};background:${a.id === pickerDraftAnimalId ? "#fff4eb" : "#fffdf2"};">
+        <div class="em">${a.emoji}</div>
+        <div class="nm">${a.name}</div>
+      </div>
+    ` : `
+      <div class="animal-card" style="opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);" title="完成全部 30 关后解锁！">
+        <div class="em">❓</div>
+        <div class="nm">神秘彩蛋</div>
+      </div>
     `).join("");
-    grid.querySelectorAll(".animal-card").forEach(el => {
+
+    grid.querySelectorAll(".animal-card[data-aid]").forEach(el => {
       el.onclick = () => {
         pickerDraftAnimalId = el.dataset.aid;
         paintPicker();
@@ -1351,10 +1510,8 @@ function init() {
   document.getElementById("btn-teacher-board").onclick = openTeacherDashboard;
   document.getElementById("btn-teacher-close").onclick = () => document.getElementById("teacher-modal").classList.remove("open");
   document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
-  document.getElementById("btn-teacher-big-royale").onclick = () => {
-    document.getElementById("teacher-modal").classList.remove("open");
-    launchFreeArena("royale", false);
-  };
+  document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
+  document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {

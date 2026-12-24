@@ -769,8 +769,8 @@ body.bigscreen-mode header { display: none; }
         <button class="btn btn-sm" id="btn-close-map">✕ 关闭</button>
       </div>
       <div class="chapter-grid" id="map-chapters"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:2px solid #f2e6d5;flex-wrap:wrap;">
-        <span style="font-size:13px;color:var(--muted);font-weight:700;">👨‍🏫 教师演示 / 全班统一步调：</span>
+      <div id="map-teacher-bar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:2px solid #f2e6d5;flex-wrap:wrap;">
+        <span style="font-size:13px;color:var(--muted);font-weight:700;">👨‍🏫 教师演示 / 本地快捷：</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-sm btn-warn" id="btn-teacher-unlock">🔓 一键解锁全部 30 关</button>
           <button class="btn btn-sm btn-primary" id="btn-teacher-royale">🏆 直接进 30 兽大乱斗</button>
@@ -793,15 +793,20 @@ body.bigscreen-mode header { display: none; }
 
   <!-- TEACHER CLASS DASHBOARD MODAL (Teacher / Author only!) -->
   <div class="modal-backdrop" id="teacher-modal">
-    <div class="modal" style="max-width:760px;">
+    <div class="modal" style="max-width:780px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与参战名单</h3>
+        <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与同步开赛大屏</h3>
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
       </div>
-      <div id="teacher-board-body" style="text-align:left;max-height:58vh;overflow-y:auto;"></div>
-      <div style="display:flex;justify-content:center;gap:12px;">
-        <button class="btn btn-sky" id="btn-teacher-refresh">🔄 刷新全班数据</button>
-        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🏆 开启全班实名 30 兽大乱斗！</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:10px 12px;">
+        <span style="font-size:14px;font-weight:900;">🌍 选择同步开赛场地：</span>
+        <div id="teacher-biome-picks" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+      <div id="teacher-board-body" style="text-align:left;max-height:46vh;overflow-y:auto;"></div>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
+        <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
+        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（30屏同局实时！）</button>
       </div>
     </div>
   </div>
@@ -967,7 +972,20 @@ const ANIMALS = [
   { id: "hedge",   emoji: "🦔", name: "刺猬球", slogan: "缩球谁也拍不动", body: "#b08968", belly: "#ede0d4", ear: "#6c584c", proj: "#dda15e", stats: { spd: 3, atk: 5, vis: 3, def: 9 },
     skill: { icon: "✨", name: "缩球铁刺盾", cd: 10.5, desc: "减伤 70% 弹出一圈刺", bestTrigger: "hp_65" } },
   { id: "dino",    emoji: "🦖", name: "小奶龙", slogan: "见面先拍两下！", body: "#52d1a0", belly: "#fff3b0", ear: "#2b9c73", proj: "#ff5c8a", stats: { spd: 6, atk: 9, vis: 2, def: 3 },
-    skill: { icon: "🔥", name: "嗷呜喷火圈", cd: 9, desc: "四周喷火 + 攻击大涨", bestTrigger: "enemy_close" } }
+    skill: { icon: "🔥", name: "嗷呜喷火圈", cd: 9, desc: "四周喷火 + 攻击大涨", bestTrigger: "enemy_close" } },
+  // 6 Secret Unlockable Cartoon IP Characters (unlocked after completing all 30 levels!)
+  { id: "pikachu",   secret: true, emoji: "⚡", name: "皮卡丘",   slogan: "皮卡皮卡！十万伏特！", body: "#ffd93d", belly: "#fff3b0", ear: "#2b2122", proj: "#ffe600", stats: { spd: 7, atk: 7, vis: 4, def: 2 },
+    skill: { icon: "⚡", name: "十万伏特", cd: 8.5, desc: "周身放电震伤并麻痹减速对手", bestTrigger: "enemy_close" } },
+  { id: "ultraman",  secret: true, emoji: "🦸", name: "奥特曼",   slogan: "相信光吗？吃我光线！", body: "#cfd8dc", belly: "#e53935", ear: "#b0bec5", proj: "#38bdf8", stats: { spd: 5, atk: 8, vis: 5, def: 2 },
+    skill: { icon: "✨", name: "斯派修姆光线", cd: 8.5, desc: "朝前连射三道高速光波", bestTrigger: "enemy_close" } },
+  { id: "wukong",    secret: true, emoji: "🐒", name: "齐天大圣", slogan: "俺老孙来也！",         body: "#d98a4e", belly: "#ffe0b2", ear: "#b5651d", proj: "#ffd166", stats: { spd: 7, atk: 7, vis: 3, def: 3 },
+    skill: { icon: "🥢", name: "金箍棒横扫", cd: 9, desc: "360°震飞周围对手并短暂加速", bestTrigger: "enemy_close" } },
+  { id: "doraemon",  secret: true, emoji: "🔔", name: "蓝胖子",   slogan: "掏出铜锣烧回一口！",   body: "#29b6f6", belly: "#ffffff", ear: "#0288d1", proj: "#ffca28", stats: { spd: 4, atk: 5, vis: 5, def: 6 },
+    skill: { icon: "🚪", name: "任意门回血", cd: 10, desc: "瞬移拉开距离并吃铜锣烧回血", bestTrigger: "hp_65" } },
+  { id: "spongebob", secret: true, emoji: "🧽", name: "海绵宝宝", slogan: "我准备好了！我准备好了！", body: "#ffeb3b", belly: "#ffffff", ear: "#fbc02d", proj: "#80deea", stats: { spd: 5, atk: 4, vis: 4, def: 7 },
+    skill: { icon: "🫧", name: "超级泡泡盾", cd: 10, desc: "减伤 70% 并弹出一圈大泡泡", bestTrigger: "hp_65" } },
+  { id: "godzilla",  secret: true, emoji: "🦎", name: "哥斯拉",   slogan: "嗷呜——原子吐息！",     body: "#455a64", belly: "#78909c", ear: "#00e5ff", proj: "#00e5ff", stats: { spd: 3, atk: 9, vis: 3, def: 5 },
+    skill: { icon: "☄️", name: "原子吐息", cd: 9.5, desc: "蓝色能量波爆发 + 攻击大涨", bestTrigger: "enemy_close" } }
 ];
 
 const FUN_NAMES = ["干饭大橘", "小短腿阿柴", "糯米团子", "脆脆浣熊", "暴躁奶龙", "圆滚胖达", "嘎嘎黄鸭", "闪电垂耳兔"];
@@ -2216,6 +2234,62 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
     w.rageT = 3.5; addSkillWave(w.x, w.y, 140, "#ff5c8a");
     for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + w.angle; state.bullets.push({ ownerId: w.id, color: "#ff5c8a", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, dmg: baseDmg * 1.15, life: 0.6, radius: 7.5 }); }
     effective = !!(nearestEnemy && nearestDist < 230);
+  } else if (w.speciesId === "pikachu") {
+    addSkillWave(w.x, w.y, 165, "#ffe600");
+    let hit = false;
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || o.stealthT > 0) continue;
+      if (dist(w, o) < 165) {
+        hit = true; o.slowT = 2.2; o.hp -= baseDmg * 1.15; o.hitFlash = 1; o.lastHitTime = state.time;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+    effective = hit;
+  } else if (w.speciesId === "ultraman") {
+    const a = nearestEnemy ? Math.atan2(nearestEnemy.y - w.y, nearestEnemy.x - w.x) : w.angle;
+    [-0.1, 0, 0.1].forEach(off => {
+      state.bullets.push({ ownerId: w.id, color: "#38bdf8", isPlayer: w.isPlayer, x: w.x + Math.cos(a + off) * (w.radius + 8), y: w.y + Math.sin(a + off) * (w.radius + 8), vx: Math.cos(a + off) * 520, vy: Math.sin(a + off) * 520, dmg: baseDmg * 0.95, life: 0.95, radius: 7 });
+    });
+    addSkillWave(w.x, w.y, 85, "#38bdf8");
+    effective = !!(nearestEnemy && nearestDist < 340);
+  } else if (w.speciesId === "wukong") {
+    w.speedBoostT = 2.0; addSkillWave(w.x, w.y, 150, "#ffd166");
+    let hit = false;
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || o.stealthT > 0) continue;
+      const d = dist(w, o);
+      if (d < 150) {
+        hit = true;
+        const a = Math.atan2(o.y - w.y, o.x - w.x);
+        o.vx += Math.cos(a) * 380; o.vy += Math.sin(a) * 380;
+        o.hp -= baseDmg * 1.05; o.hitFlash = 1; o.lastHitTime = state.time;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+    effective = hit;
+  } else if (w.speciesId === "doraemon") {
+    const a = nearestEnemy ? Math.atan2(w.y - nearestEnemy.y, w.x - nearestEnemy.x) : Math.atan2(state.zone.y - w.y, state.zone.x - w.x);
+    w.x = clamp(w.x + Math.cos(a) * 145, 35, WORLD_W - 35);
+    w.y = clamp(w.y + Math.sin(a) * 145, 35, WORLD_H - 35);
+    const missing = w.maxHp - w.hp;
+    const heal = Math.round(w.maxHp * 0.22);
+    w.hp = Math.min(w.maxHp, w.hp + heal);
+    addSkillWave(w.x, w.y, 90, "#29b6f6");
+    effective = missing >= w.maxHp * 0.14 || (nearestEnemy && nearestDist < 220);
+  } else if (w.speciesId === "spongebob") {
+    w.shieldT = 3.0; addSkillWave(w.x, w.y, 120, "#80deea");
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      state.bullets.push({ ownerId: w.id, color: "#80deea", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, dmg: baseDmg * 0.72, life: 0.55, radius: 6.5 });
+    }
+    effective = !!(nearestEnemy && nearestDist < 240) || w.hp < w.maxHp * 0.75;
+  } else if (w.speciesId === "godzilla") {
+    w.rageT = 3.5; addSkillWave(w.x, w.y, 150, "#00e5ff");
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 + w.angle;
+      state.bullets.push({ ownerId: w.id, color: "#00e5ff", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, dmg: baseDmg * 1.15, life: 0.65, radius: 8 });
+    }
+    effective = !!(nearestEnemy && nearestDist < 240);
   }
 
   w.skillCd = sp.skill.cd;
@@ -2727,8 +2801,42 @@ function setupWarmupMatch(playerName, sameSeed = true) {
   for (let i = 0; i < Math.floor(22 * currentBiome().orbDensity); i++) spawnOrb(i < 3);
 }
 
-function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = []) {
+function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], syncMatch = null, myUserKey = null) {
   state.mode = "royale"; state.activeLevelBattle = null;
+
+  if (syncMatch && syncMatch.seed) {
+    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (all 30 screens + teacher big screen see identical outcome!)
+    state.royaleRound = syncMatch.round || (state.royaleRound + 1);
+    resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
+    state.maxMatchTime = 240;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
+    state.warriors = [];
+
+    const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 30) : [];
+    let idx = 0;
+    for (const peer of frozenRoster) {
+      const sp = getAnimal(peer.speciesId);
+      const strat = peer.strategyText || PRESETS.reaper;
+      const comp = compileChineseStrategy(strat);
+      const isMe = Boolean(myUserKey && peer.userKey === myUserKey);
+      const dispName = isMe ? peer.petName : `${peer.studentName}·${peer.petName}`;
+      state.warriors.push(createWarrior(idx, 30, dispName, sp.id, sp.stats, strat, comp.rules, {
+        isPlayer: isMe, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
+      }));
+      idx++;
+    }
+    // Deterministically pad remaining slots up to 30 with bots using the exact same shared seed!
+    for (let i = idx; i < 30; i++) {
+      const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+      state.warriors.push(createWarrior(i, 30, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
+        isPlayer: false, skillTrigger: sp.skill.bestTrigger
+      }));
+    }
+    for (let i = 0; i < Math.floor(44 * currentBiome().orbDensity); i++) spawnOrb(i < 6);
+    return;
+  }
+
+  // Solo / Practice 30-Animal Royale (pulls latest classmates + pads to 30)
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
@@ -2736,9 +2844,8 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = []) {
   state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
   state.warriors = [createWarrior(0, 30, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
 
-  // Fill slots with real submitted classmates first, then pad to 30 with bots!
   const realPeers = Array.isArray(classRoster)
-    ? classRoster.filter(r => r && r.petName && r.petName !== playerName).slice(0, 29)
+    ? classRoster.filter(r => r && r.petName && (myUserKey ? r.userKey !== myUserKey : r.petName !== playerName)).slice(0, 29)
     : [];
   let idx = 1;
   for (const peer of realPeers) {
@@ -3032,18 +3139,95 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
     c.fillStyle = sp.body;
     c.beginPath(); c.ellipse(-r * 0.08, -r * 0.98, r * 0.18, r * 0.28, -0.3, 0, Math.PI * 2); c.fill(); c.stroke();
     c.beginPath(); c.ellipse(r * 0.12, -r * 0.96, r * 0.15, r * 0.24, 0.3, 0, Math.PI * 2); c.fill(); c.stroke();
+  } else if (speciesId === "pikachu") {
+    // Lightning tail behind
+    c.fillStyle = "#ffd93d"; c.strokeStyle = strokeCol;
+    c.beginPath();
+    c.moveTo(r * 0.65, r * 0.2); c.lineTo(r * 1.15, -r * 0.15); c.lineTo(r * 0.95, -r * 0.3);
+    c.lineTo(r * 1.45, -r * 0.72); c.lineTo(r * 1.05, -r * 0.68); c.lineTo(r * 1.12, -r * 0.42);
+    c.lineTo(r * 0.72, -r * 0.05); c.closePath(); c.fill(); c.stroke();
+    // Long pointed ears with black tips
+    [-1, 1].forEach(side => {
+      c.save();
+      c.translate(side * r * 0.55, -r * 0.75);
+      c.rotate(side * 0.42);
+      c.fillStyle = "#ffd93d";
+      c.beginPath(); c.ellipse(0, -r * 0.42, r * 0.2, r * 0.62, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#2b2122";
+      c.beginPath(); c.ellipse(0, -r * 0.78, r * 0.15, r * 0.26, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    });
+  } else if (speciesId === "ultraman") {
+    // Iconic silver head fin crest
+    c.fillStyle = "#cfd8dc"; c.strokeStyle = strokeCol;
+    c.beginPath();
+    c.moveTo(-r * 0.16, -r * 0.85); c.lineTo(0, -r * 1.38); c.lineTo(r * 0.16, -r * 0.85);
+    c.closePath(); c.fill(); c.stroke();
+  } else if (speciesId === "wukong") {
+    // Monkey ears + red cape
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.arc(0, r * 0.25, r * 1.08, 0.15, Math.PI - 0.15); c.fill(); c.stroke();
+    [-1, 1].forEach(side => {
+      c.fillStyle = sp.body;
+      c.beginPath(); c.arc(side * r * 0.92, -r * 0.05, r * 0.26, 0, Math.PI * 2); c.fill(); c.stroke();
+    });
+  } else if (speciesId === "godzilla") {
+    // Glowing electric-blue dorsal fins
+    c.fillStyle = "#00e5ff"; c.strokeStyle = "#006064";
+    [-0.48, 0, 0.48].forEach((ox, i) => {
+      c.beginPath();
+      c.moveTo(ox * r - r * 0.18, -r * 0.78);
+      c.lineTo(ox * r, -r * (i === 1 ? 1.42 : 1.18));
+      c.lineTo(ox * r + r * 0.18, -r * 0.78);
+      c.closePath(); c.fill(); c.stroke();
+    });
+    c.strokeStyle = strokeCol;
   }
 
-  // Body
+  // Body (SpongeBob is a cute rounded square!)
   c.fillStyle = hitFlash > 0.2 ? "#ffffff" : sp.body;
-  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+  if (speciesId === "spongebob") {
+    c.beginPath();
+    c.roundRect(-r * 0.92, -r * 0.96, r * 1.84, r * 1.86, r * 0.28);
+    c.fill(); c.stroke();
+    // Sponge pores
+    c.fillStyle = "#d4c222";
+    [[-0.58, -0.56, 0.12], [0.62, -0.48, 0.1], [-0.66, 0.25, 0.09], [0.58, 0.22, 0.11]].forEach(([px, py, pr]) => {
+      c.beginPath(); c.arc(px * r, py * r, pr * r, 0, Math.PI * 2); c.fill();
+    });
+  } else {
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+  }
 
-  // Belly
-  c.fillStyle = sp.belly;
-  c.beginPath();
-  if (speciesId === "penguin") c.ellipse(0, r * 0.18, r * 0.72, r * 0.74, 0, 0, Math.PI * 2);
-  else c.ellipse(0, r * 0.34, r * 0.66, r * 0.5, 0, 0, Math.PI * 2);
-  c.fill();
+  // Belly / Costume details
+  if (speciesId === "ultraman") {
+    // Red chest V-stripes + glowing blue Color Timer!
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.arc(0, r * 0.28, r * 0.68, 0.15, Math.PI - 0.15); c.fill();
+    c.fillStyle = "#38bdf8"; c.strokeStyle = "#ffffff"; c.lineWidth = Math.max(1.5, r * 0.07);
+    c.beginPath(); c.arc(0, r * 0.56, r * 0.2, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.strokeStyle = strokeCol;
+  } else if (speciesId === "doraemon") {
+    // White face mask + red collar + golden bell!
+    c.fillStyle = "#ffffff";
+    c.beginPath(); c.arc(0, r * 0.14, r * 0.78, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#e53935";
+    c.fillRect(-r * 0.56, r * 0.72, r * 1.12, r * 0.18);
+    c.fillStyle = "#ffd54f"; c.strokeStyle = strokeCol; c.lineWidth = Math.max(1.2, r * 0.06);
+    c.beginPath(); c.arc(0, r * 0.85, r * 0.18, 0, Math.PI * 2); c.fill(); c.stroke();
+  } else if (speciesId === "spongebob") {
+    // White shirt + red tie
+    c.fillStyle = "#ffffff";
+    c.fillRect(-r * 0.84, r * 0.52, r * 1.68, r * 0.34);
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.moveTo(-r * 0.14, r * 0.52); c.lineTo(r * 0.14, r * 0.52); c.lineTo(0, r * 0.84); c.closePath(); c.fill();
+  } else {
+    c.fillStyle = sp.belly;
+    c.beginPath();
+    if (speciesId === "penguin") c.ellipse(0, r * 0.18, r * 0.72, r * 0.74, 0, 0, Math.PI * 2);
+    else c.ellipse(0, r * 0.34, r * 0.66, r * 0.5, 0, 0, Math.PI * 2);
+    c.fill();
+  }
 
   // Markings
   if (speciesId === "panda") {
@@ -3059,6 +3243,10 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
     [-0.22, 0, 0.22].forEach(ox => {
       c.beginPath(); c.moveTo(ox * r, -r * 0.85); c.lineTo(ox * r, -r * 0.55); c.stroke();
     });
+  } else if (speciesId === "wukong") {
+    // Golden headband (紧箍咒)
+    c.strokeStyle = "#ffd700"; c.lineWidth = Math.max(2.5, r * 0.14);
+    c.beginPath(); c.arc(0, -r * 0.15, r * 0.78, Math.PI * 1.18, Math.PI * 1.82); c.stroke();
   }
 
   // Eyes
@@ -3067,27 +3255,46 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
   const eyeY = speciesId === "frog" ? -r * 0.66 : -r * 0.12;
   const eyeX = speciesId === "frog" ? r * 0.52 : r * 0.36;
 
-  [-1, 1].forEach(side => {
-    const ex = side * eyeX + lookX * 0.5;
-    const ey = eyeY + lookY * 0.5;
-    if (speciesId === "frog") {
+  if (speciesId === "ultraman") {
+    // Glowing yellow almond eyes!
+    [-1, 1].forEach(side => {
+      c.save();
+      c.translate(side * r * 0.36, -r * 0.12);
+      c.rotate(side * -0.25);
+      c.fillStyle = "#fff59d"; c.strokeStyle = "#f57f17"; c.lineWidth = Math.max(1.2, r * 0.06);
+      c.beginPath(); c.ellipse(0, 0, r * 0.26, r * 0.16, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.restore();
+    });
+  } else {
+    [-1, 1].forEach(side => {
+      const ex = side * eyeX + lookX * 0.5;
+      const ey = eyeY + lookY * 0.5;
+      if (speciesId === "frog" || speciesId === "doraemon" || speciesId === "spongebob") {
+        c.fillStyle = "#ffffff";
+        c.beginPath(); c.arc(ex, ey, r * 0.24, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = (speciesId === "panda" || speciesId === "raccoon") ? "#ffffff" : "#2b2122";
+      c.beginPath(); c.arc(ex, ey, r * (mood === "scared" ? 0.19 : 0.15), 0, Math.PI * 2); c.fill();
+      if (speciesId === "panda" || speciesId === "raccoon") {
+        c.fillStyle = "#2b2122";
+        c.beginPath(); c.arc(ex + lookX * 0.25, ey + lookY * 0.25, r * 0.09, 0, Math.PI * 2); c.fill();
+      }
       c.fillStyle = "#ffffff";
-      c.beginPath(); c.arc(ex, ey, r * 0.24, 0, Math.PI * 2); c.fill();
-    }
-    c.fillStyle = (speciesId === "panda" || speciesId === "raccoon") ? "#ffffff" : "#2b2122";
-    c.beginPath(); c.arc(ex, ey, r * (mood === "scared" ? 0.19 : 0.15), 0, Math.PI * 2); c.fill();
-    if (speciesId === "panda" || speciesId === "raccoon") {
-      c.fillStyle = "#2b2122";
-      c.beginPath(); c.arc(ex + lookX * 0.25, ey + lookY * 0.25, r * 0.09, 0, Math.PI * 2); c.fill();
-    }
-    c.fillStyle = "#ffffff";
-    c.beginPath(); c.arc(ex - r * 0.04, ey - r * 0.05, r * 0.055, 0, Math.PI * 2); c.fill();
-  });
+      c.beginPath(); c.arc(ex - r * 0.04, ey - r * 0.05, r * 0.055, 0, Math.PI * 2); c.fill();
+    });
+  }
 
-  // Cheeks
-  c.fillStyle = "rgba(255, 118, 150, 0.45)";
-  c.beginPath(); c.ellipse(-r * 0.56, r * 0.16, r * 0.18, r * 0.11, 0, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.ellipse(r * 0.56, r * 0.16, r * 0.18, r * 0.11, 0, 0, Math.PI * 2); c.fill();
+  // Cheeks (Pikachu gets bright red electric cheeks!)
+  c.fillStyle = speciesId === "pikachu" ? "rgba(255, 45, 45, 0.85)" : "rgba(255, 118, 150, 0.45)";
+  const cheekR = speciesId === "pikachu" ? r * 0.22 : r * 0.18;
+  c.beginPath(); c.ellipse(-r * 0.56, r * 0.16, cheekR, speciesId === "pikachu" ? cheekR : r * 0.11, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(r * 0.56, r * 0.16, cheekR, speciesId === "pikachu" ? cheekR : r * 0.11, 0, 0, Math.PI * 2); c.fill();
+
+  // Doraemon red nose!
+  if (speciesId === "doraemon") {
+    c.fillStyle = "#e53935";
+    c.beginPath(); c.arc(0, r * 0.08, r * 0.16, 0, Math.PI * 2); c.fill();
+  }
 
   // Mouth / beak
   if (speciesId === "duck" || speciesId === "penguin") {
@@ -3439,8 +3646,12 @@ const dossierCtx = dossierCanvas.getContext("2d");
 
 const SAVE_KEY = "animal_camp_30_v1";
 const IS_HTTP_SERVER = typeof location !== "undefined" && /^https?:/.test(location.protocol);
-let platformSession = { hosted: false, loggedIn: false, role: "offline", isTeacher: false, aiEnabled: false, student: null };
+let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey: null, isTeacher: false, aiEnabled: false, student: null };
 let cachedClassRoster = [];
+let classroomUnlockAll = false;
+let lastHandledMatchId = null;
+let classroomPollTimer = null;
+let teacherSelectedBiomeIdx = 0;
 let syncTimer = null;
 let lastResultCodeFn = null;
 let lastPeekCodeFn = null;
@@ -3488,6 +3699,57 @@ function updatePlatformUI() {
   if (teacherBtn) teacherBtn.style.display = platformSession.isTeacher ? "inline-flex" : "none";
   if (aiBtn) aiBtn.style.display = "inline-flex";
   if (subBtn) subBtn.style.display = "inline-flex";
+  if (platformSession.loggedIn) startClassroomPoller();
+}
+
+function startClassroomPoller() {
+  if (!IS_HTTP_SERVER || classroomPollTimer) return;
+  const poll = async () => {
+    if (!platformSession.loggedIn) return;
+    try {
+      const res = await fetch("./api/match/current", { credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.unlockAll && !classroomUnlockAll) {
+        classroomUnlockAll = true;
+        updateHeaderBar();
+      }
+      const m = data.currentMatch;
+      if (m && m.matchId && m.matchId !== lastHandledMatchId) {
+        const ageMs = Date.now() - (Number(m.startedAt) || 0);
+        // Auto-join if teacher started this synchronized match within the last 30 seconds!
+        if (ageMs >= -5000 && ageMs <= 30000) {
+          lastHandledMatchId = m.matchId;
+          launchSynchronizedRoyale(m);
+        } else {
+          lastHandledMatchId = m.matchId;
+        }
+      }
+    } catch (_) {}
+  };
+  poll();
+  classroomPollTimer = setInterval(poll, 2500);
+}
+
+function launchSynchronizedRoyale(syncMatch) {
+  switchView("arena");
+  document.body.classList.remove("mode-compact");
+  setupRoyaleMatch(state.playerName, false, [], syncMatch, platformSession.userKey);
+
+  const b = currentBiome();
+  document.getElementById("btn-speed").textContent = "⚡ 1x";
+  document.getElementById("btn-pause").textContent = "⏸ 暂停";
+  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
+  document.getElementById("hud-mode-tag").textContent = `🔥 全班同步第${syncMatch.round || 1}轮`;
+  document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
+  document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
+  document.getElementById("btn-arena-award").style.display = "inline-flex";
+
+  addFeed(`🔥 老师开启了全班同步 30 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
+  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · 30 块屏幕同局实时决战！`);
+  sfx.win();
+  updateArenaHUD();
+  renderLeaderboard();
 }
 
 async function loadServerProgress() {
@@ -3629,21 +3891,36 @@ async function openTeacherDashboard() {
   const body = document.getElementById("teacher-board-body");
   body.innerHTML = "<div style='padding:16px;text-align:center;font-weight:800;'>⏳ 正在读取全班闯关数据...</div>";
   document.getElementById("teacher-modal").classList.add("open");
+
+  const paintBiomes = () => {
+    const wrap = document.getElementById("teacher-biome-picks");
+    if (!wrap) return;
+    wrap.innerHTML = BIOMES.map((b, i) => `
+      <button class="btn btn-sm ${i === teacherSelectedBiomeIdx ? "btn-green" : ""}" data-bi="${i}">${b.icon} ${b.name}</button>
+    `).join("");
+    wrap.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => { teacherSelectedBiomeIdx = parseInt(btn.dataset.bi, 10); paintBiomes(); sfx.eat(false); };
+    });
+  };
+  paintBiomes();
+
   try {
-    const res = await fetch("./api/teacher/summary", { credentials: "same-origin" });
+    const res = await fetch("./api/teacher/summary", { credentials: "same-origin", cache: "no-store" });
     if (!res.ok) {
       body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
       return;
     }
-    const { students, roster } = await res.json();
+    const { students, roster, unlockAll } = await res.json();
     cachedClassRoster = roster || [];
+    const relBtn = document.getElementById("btn-teacher-release-class");
+    if (relBtn) relBtn.textContent = unlockAll ? "✅ 全班已放行进工坊" : "🔓 全班放行进自由工坊";
     if (!students.length) {
-      body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新全班数据」即可查看！</div>";
+      body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
     }
     body.innerHTML = `
       <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只
+        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（不足 30 只自动由 AI 萌兽补齐）
       </div>
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
@@ -3665,6 +3942,40 @@ async function openTeacherDashboard() {
   } catch (_) {
     body.innerHTML = "<div class='mission-banner feedback-err'>读取失败，请检查服务连接。</div>";
   }
+}
+
+async function teacherStartSyncMatch() {
+  try {
+    const res = await fetch("./api/teacher/start-match", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ biomeIdx: teacherSelectedBiomeIdx })
+    });
+    if (!res.ok) return;
+    const { match } = await res.json();
+    lastHandledMatchId = match.matchId;
+    document.getElementById("teacher-modal").classList.remove("open");
+    launchSynchronizedRoyale(match);
+  } catch (_) {}
+}
+
+async function teacherReleaseWholeClass() {
+  try {
+    const res = await fetch("./api/teacher/unlock-all", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlockAll: true })
+    });
+    if (res.ok) {
+      classroomUnlockAll = true;
+      updateHeaderBar();
+      const relBtn = document.getElementById("btn-teacher-release-class");
+      if (relBtn) relBtn.textContent = "✅ 全班已放行进工坊";
+      sfx.win();
+    }
+  } catch (_) {}
 }
 
 function saveProgress() {
@@ -3744,7 +4055,7 @@ function updateHeaderBar() {
       : state.mode === "royale" && state.view === "arena" ? "🏆 30兽大乱斗"
       : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
 
-  const unlockedFree = isLevelCompleted(29) || isLevelCompleted(30) || doneCnt >= 29;
+  const unlockedFree = classroomUnlockAll || isLevelCompleted(29) || isLevelCompleted(30) || doneCnt >= 29;
   document.getElementById("btn-goto-workshop").style.display = unlockedFree ? "inline-flex" : "none";
   document.getElementById("btn-goto-royale").style.display = unlockedFree ? "inline-flex" : "none";
 }
@@ -3922,7 +4233,7 @@ function renderAdoptLevel(card, lvl, headerHtml) {
   };
 
   const grid = document.getElementById("adopt-animal-grid");
-  ANIMALS.forEach(sp => {
+  ANIMALS.filter(sp => !sp.secret).forEach(sp => {
     const div = document.createElement("div");
     div.className = `animal-card ${sp.id === state.selectedAnimalId ? "selected" : ""}`;
     div.innerHTML = `<div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
@@ -4333,12 +4644,15 @@ function launchLevelBattle(lvl, customRules = null, customSkill = null) {
   updateArenaHUD();
 }
 
-function launchFreeArena(mode, advanceBiome = false) {
+async function launchFreeArena(mode, advanceBiome = false) {
   compileWorkshopStrategy();
+  if (mode === "royale" && IS_HTTP_SERVER && platformSession.loggedIn) {
+    await fetchClassRoster();
+  }
   switchView("arena");
   document.body.classList.toggle("mode-compact", mode !== "royale");
   if (mode === "warmup") setupWarmupMatch(state.playerName, true);
-  else setupRoyaleMatch(state.playerName, advanceBiome, cachedClassRoster);
+  else setupRoyaleMatch(state.playerName, advanceBiome, cachedClassRoster, null, platformSession.userKey);
 
   const b = currentBiome();
   document.getElementById("btn-speed").textContent = "⚡ 1x";
@@ -4463,11 +4777,38 @@ function finishMatch(winner, earlyExit = false) {
   }
 
   // 30-Animal Royale!
+  const b = currentBiome();
+  if (!player) {
+    // Teacher Big Screen or Spectator (not in this match's roster)
+    const champ = ranking[0] || winner;
+    const csp = champ ? getAnimal(champ.speciesId) : null;
+    sfx.win();
+    const btns = [];
+    if (platformSession.role === "teacher" || !IS_HTTP_SERVER) {
+      btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { closeModal("result-modal"); openTeacherDashboard(); } });
+    }
+    btns.push({ label: "🌍 换新场地看一局", cls: "", onClick: () => openNextBiomeModal() });
+    openBigModal({
+      emoji: "👑",
+      title: champ ? `全班大乱斗冠军：${champ.name}！` : "全班 30 兽大乱斗结束！",
+      msgType: "good",
+      stats: [
+        { num: champ ? `${champ.kills}` : "0", lbl: "冠军拍晕" },
+        { num: `${Math.round(state.time)}s`, lbl: "本局时长" },
+        { num: `${state.warriors.length}`, lbl: "同场萌兽" }
+      ],
+      msg: champ
+        ? `在 <b>${b.icon} ${b.name}</b> 中，<b>${champ.name}</b>（${csp.emoji} ${csp.name}）一路笑到最后，夺得全班第 1 名！`
+        : `本轮 <b>${b.icon} ${b.name}</b> 同步大乱斗已结束！`,
+      buttons: btns
+    });
+    return;
+  }
+
   if (state.bestRank === null || rank < state.bestRank) state.bestRank = rank;
   if (surv > state.bestSurv) state.bestSurv = surv;
   saveProgress();
   if (rank === 1) sfx.win();
-  const b = currentBiome();
   openBigModal({
     emoji: rank === 1 ? "👑" : (rank <= 5 ? "🎉" : "🐾"),
     title: rank === 1 ? "全场第 1 名 · 吃鸡冠军！" : `30 兽大乱斗 · 第 ${rank} 名！`,
@@ -4607,6 +4948,11 @@ function openMapModal() {
   document.getElementById("map-chapters").querySelectorAll(".lvl-btn:not(.locked)").forEach(btn => {
     btn.onclick = () => openLevel(parseInt(btn.dataset.lid, 10));
   });
+  const tBar = document.getElementById("map-teacher-bar");
+  if (tBar) {
+    // Only show teacher skip-all shortcuts to teacher/author or offline local file preview!
+    tBar.style.display = (!IS_HTTP_SERVER || platformSession.isTeacher) ? "flex" : "none";
+  }
   document.getElementById("map-modal").classList.add("open");
 }
 
@@ -4623,16 +4969,36 @@ function openPetPickerModal(ctx = "workshop") {
   const nameIn = document.getElementById("picker-name-input");
   nameIn.value = state.playerName;
 
+  const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || platformSession.isTeacher;
+
   const paintPicker = () => {
     const sp = getAnimal(pickerDraftAnimalId);
     const grid = document.getElementById("picker-animal-grid");
-    grid.innerHTML = ANIMALS.map(a => `
+    const normals = ANIMALS.filter(a => !a.secret);
+    const secrets = ANIMALS.filter(a => a.secret);
+    grid.innerHTML = normals.map(a => `
       <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}">
         <div class="em">${a.emoji}</div>
         <div class="nm">${a.name}</div>
       </div>
+    `).join("") + `
+      <div style="grid-column:1 / -1;margin-top:8px;padding:6px 10px;border-radius:10px;background:${secretsUnlocked ? "linear-gradient(90deg,#fff3c4,#ffe4f1)" : "#f3f0ec"};font-size:13px;font-weight:900;color:${secretsUnlocked ? "#b54708" : "#8b7e78"};display:flex;align-items:center;justify-content:space-between;">
+        <span>${secretsUnlocked ? "✨ 隐藏彩蛋角色已全部解锁！（大乱斗专属）" : "🔒 隐藏神秘角色（通关全部 30 关解锁！）"}</span>
+        <span>${secretsUnlocked ? "🎉 6 只可用" : "0/6"}</span>
+      </div>
+    ` + secrets.map(a => secretsUnlocked ? `
+      <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}" style="border-color:${a.id === pickerDraftAnimalId ? "#ff6b2b" : "#f6c453"};background:${a.id === pickerDraftAnimalId ? "#fff4eb" : "#fffdf2"};">
+        <div class="em">${a.emoji}</div>
+        <div class="nm">${a.name}</div>
+      </div>
+    ` : `
+      <div class="animal-card" style="opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);" title="完成全部 30 关后解锁！">
+        <div class="em">❓</div>
+        <div class="nm">神秘彩蛋</div>
+      </div>
     `).join("");
-    grid.querySelectorAll(".animal-card").forEach(el => {
+
+    grid.querySelectorAll(".animal-card[data-aid]").forEach(el => {
       el.onclick = () => {
         pickerDraftAnimalId = el.dataset.aid;
         paintPicker();
@@ -4782,10 +5148,8 @@ function init() {
   document.getElementById("btn-teacher-board").onclick = openTeacherDashboard;
   document.getElementById("btn-teacher-close").onclick = () => document.getElementById("teacher-modal").classList.remove("open");
   document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
-  document.getElementById("btn-teacher-big-royale").onclick = () => {
-    document.getElementById("teacher-modal").classList.remove("open");
-    launchFreeArena("royale", false);
-  };
+  document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
+  document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {
