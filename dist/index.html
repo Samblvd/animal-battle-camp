@@ -806,7 +806,8 @@ body.bigscreen-mode header { display: none; }
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
-        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（30屏同局实时！）</button>
+        <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
+        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
       </div>
     </div>
   </div>
@@ -985,7 +986,12 @@ const ANIMALS = [
   { id: "spongebob", secret: true, emoji: "🧽", name: "海绵宝宝", slogan: "我准备好了！我准备好了！", body: "#ffeb3b", belly: "#ffffff", ear: "#fbc02d", proj: "#80deea", stats: { spd: 5, atk: 4, vis: 4, def: 7 },
     skill: { icon: "🫧", name: "超级泡泡盾", cd: 10, desc: "减伤 70% 并弹出一圈大泡泡", bestTrigger: "hp_65" } },
   { id: "godzilla",  secret: true, emoji: "🦎", name: "哥斯拉",   slogan: "嗷呜——原子吐息！",     body: "#455a64", belly: "#78909c", ear: "#00e5ff", proj: "#00e5ff", stats: { spd: 3, atk: 9, vis: 3, def: 5 },
-    skill: { icon: "☄️", name: "原子吐息", cd: 9.5, desc: "蓝色能量波爆发 + 攻击大涨", bestTrigger: "enemy_close" } }
+    skill: { icon: "☄️", name: "原子吐息", cd: 9.5, desc: "蓝色能量波爆发 + 攻击大涨", bestTrigger: "enemy_close" } },
+  // 2 Overpowered Secret Teacher Bosses (manually unlocked by Teacher!)
+  { id: "teacher_li",  secret: true, teacherBoss: true, emoji: "👨‍🏫", name: "李老师", slogan: "这道题我讲过三遍了！", body: "#ffe0bd", belly: "#1e3a8a", ear: "#2b2122", proj: "#f59e0b", stats: { spd: 8, atk: 10, vis: 8, def: 8 },
+    skill: { icon: "📐", name: "满堂灌激光", cd: 6.5, desc: "【超标】12 方向金色光弹齐发 + 震飞 + 回血！", bestTrigger: "enemy_close" } },
+  { id: "teacher_sun", secret: true, teacherBoss: true, emoji: "🧑‍🏫", name: "孙老师", slogan: "今天作业加倍，谁敢跑？", body: "#ffe0bd", belly: "#6d28d9", ear: "#2b2122", proj: "#a855f7", stats: { spd: 9, atk: 10, vis: 7, def: 8 },
+    skill: { icon: "📚", name: "随堂测验领域", cd: 6.5, desc: "【超标】超大范围群体减速重伤 + 无敌护盾 + 暴走！", bestTrigger: "enemy_close" } }
 ];
 
 const FUN_NAMES = ["干饭大橘", "小短腿阿柴", "糯米团子", "脆脆浣熊", "暴躁奶龙", "圆滚胖达", "嘎嘎黄鸭", "闪电垂耳兔"];
@@ -2290,6 +2296,34 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
       state.bullets.push({ ownerId: w.id, color: "#00e5ff", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, dmg: baseDmg * 1.15, life: 0.65, radius: 8 });
     }
     effective = !!(nearestEnemy && nearestDist < 240);
+  } else if (w.speciesId === "teacher_li") {
+    // Overpowered Teacher Boss: 12-way golden laser burst + knockback + heal!
+    w.hp = Math.min(w.maxHp, w.hp + Math.round(w.maxHp * 0.18));
+    addSkillWave(w.x, w.y, 200, "#f59e0b");
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + w.angle;
+      state.bullets.push({ ownerId: w.id, color: "#f59e0b", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, dmg: baseDmg * 1.35, life: 0.85, radius: 8 });
+    }
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || o.stealthT > 0) continue;
+      if (dist(w, o) < 200) {
+        const a = Math.atan2(o.y - w.y, o.x - w.x);
+        o.vx += Math.cos(a) * 420; o.vy += Math.sin(a) * 420;
+      }
+    }
+    effective = true;
+  } else if (w.speciesId === "teacher_sun") {
+    // Overpowered Teacher Boss: Huge slow/damage domain + shield + rage!
+    w.shieldT = 3.5; w.rageT = 4.0;
+    addSkillWave(w.x, w.y, 220, "#a855f7");
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || o.stealthT > 0) continue;
+      if (dist(w, o) < 220) {
+        o.slowT = 3.0; o.hp -= baseDmg * 1.45; o.hitFlash = 1; o.lastHitTime = state.time;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+    effective = true;
   }
 
   w.skillCd = sp.skill.cd;
@@ -2803,16 +2837,18 @@ function setupWarmupMatch(playerName, sameSeed = true) {
 
 function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], syncMatch = null, myUserKey = null) {
   state.mode = "royale"; state.activeLevelBattle = null;
+  const botPool = ANIMALS.filter(a => !a.secret);
 
   if (syncMatch && syncMatch.seed) {
-    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (all 30 screens + teacher big screen see identical outcome!)
+    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (supports up to 40 real students + teacher big screen!)
     state.royaleRound = syncMatch.round || (state.royaleRound + 1);
     resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
     state.maxMatchTime = 240;
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
     state.warriors = [];
 
-    const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 30) : [];
+    const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 40) : [];
+    const totalSlots = Math.max(30, frozenRoster.length);
     let idx = 0;
     for (const peer of frozenRoster) {
       const sp = getAnimal(peer.speciesId);
@@ -2820,48 +2856,50 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       const comp = compileChineseStrategy(strat);
       const isMe = Boolean(myUserKey && peer.userKey === myUserKey);
       const dispName = isMe ? peer.petName : `${peer.studentName}·${peer.petName}`;
-      state.warriors.push(createWarrior(idx, 30, dispName, sp.id, sp.stats, strat, comp.rules, {
+      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, strat, comp.rules, {
         isPlayer: isMe, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
       }));
       idx++;
     }
-    // Deterministically pad remaining slots up to 30 with bots using the exact same shared seed!
-    for (let i = idx; i < 30; i++) {
-      const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-      state.warriors.push(createWarrior(i, 30, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
+    // Deterministically pad remaining slots up to totalSlots (min 30, max 40) with normal bots
+    for (let i = idx; i < totalSlots; i++) {
+      const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+      state.warriors.push(createWarrior(i, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
         isPlayer: false, skillTrigger: sp.skill.bestTrigger
       }));
     }
-    for (let i = 0; i < Math.floor(44 * currentBiome().orbDensity); i++) spawnOrb(i < 6);
+    for (let i = 0; i < Math.floor((totalSlots + 14) * currentBiome().orbDensity); i++) spawnOrb(i < 6);
     return;
   }
 
-  // Solo / Practice 30-Animal Royale (pulls latest classmates + pads to 30)
+  // Solo / Practice Royale (pulls latest classmates up to 40, pads to at least 30)
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
   state.maxMatchTime = 240;
   state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
-  state.warriors = [createWarrior(0, 30, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
 
   const realPeers = Array.isArray(classRoster)
-    ? classRoster.filter(r => r && r.petName && (myUserKey ? r.userKey !== myUserKey : r.petName !== playerName)).slice(0, 29)
+    ? classRoster.filter(r => r && r.petName && (myUserKey ? r.userKey !== myUserKey : r.petName !== playerName)).slice(0, 39)
     : [];
+  const totalSlots = Math.max(30, 1 + realPeers.length);
+  state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
+
   let idx = 1;
   for (const peer of realPeers) {
     const sp = getAnimal(peer.speciesId);
     const strat = peer.strategyText || PRESETS.reaper;
     const comp = compileChineseStrategy(strat);
-    state.warriors.push(createWarrior(idx, 30, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, comp.rules, {
+    state.warriors.push(createWarrior(idx, totalSlots, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, comp.rules, {
       isPlayer: false, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
     }));
     idx++;
   }
-  for (let i = idx - 1; i < 29; i++) {
-    const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-    state.warriors.push(createWarrior(i + 1, 30, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+  for (let i = idx - 1; i < totalSlots - 1; i++) {
+    const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+    state.warriors.push(createWarrior(i + 1, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
   }
-  for (let i = 0; i < Math.floor(44 * currentBiome().orbDensity); i++) spawnOrb(i < 6);
+  for (let i = 0; i < Math.floor((totalSlots + 14) * currentBiome().orbDensity); i++) spawnOrb(i < 6);
 }
 
 
@@ -3182,6 +3220,16 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
       c.closePath(); c.fill(); c.stroke();
     });
     c.strokeStyle = strokeCol;
+  } else if (speciesId === "teacher_li" || speciesId === "teacher_sun") {
+    // Boss golden / purple halo aura behind teacher!
+    c.save();
+    c.strokeStyle = speciesId === "teacher_li" ? "#f59e0b" : "#a855f7";
+    c.lineWidth = Math.max(2.5, r * 0.14);
+    c.beginPath(); c.arc(0, 0, r * 1.24, 0, Math.PI * 2); c.stroke();
+    // Neat cartoon hair
+    c.fillStyle = "#2b2122";
+    c.beginPath(); c.arc(0, -r * 0.25, r * 0.96, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.restore();
   }
 
   // Body (SpongeBob is a cute rounded square!)
@@ -3294,6 +3342,23 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
   if (speciesId === "doraemon") {
     c.fillStyle = "#e53935";
     c.beginPath(); c.arc(0, r * 0.08, r * 0.16, 0, Math.PI * 2); c.fill();
+  }
+
+  // Teacher Boss glasses & tie!
+  if (speciesId === "teacher_li" || speciesId === "teacher_sun") {
+    c.strokeStyle = speciesId === "teacher_li" ? "#1e293b" : "#4c1d95";
+    c.lineWidth = Math.max(1.8, r * 0.09);
+    c.beginPath();
+    c.arc(-r * 0.36, -r * 0.12, r * 0.24, 0, Math.PI * 2);
+    c.moveTo(-r * 0.12, -r * 0.12); c.lineTo(r * 0.12, -r * 0.12);
+    c.moveTo(r * 0.6, -r * 0.12);
+    c.arc(r * 0.36, -r * 0.12, r * 0.24, 0, Math.PI * 2);
+    c.stroke();
+    // Tie / badge
+    c.fillStyle = speciesId === "teacher_li" ? "#f59e0b" : "#e11d48";
+    c.beginPath();
+    c.moveTo(-r * 0.14, r * 0.48); c.lineTo(r * 0.14, r * 0.48); c.lineTo(0, r * 0.88);
+    c.closePath(); c.fill();
   }
 
   // Mouth / beak
@@ -3649,6 +3714,7 @@ const IS_HTTP_SERVER = typeof location !== "undefined" && /^https?:/.test(locati
 let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey: null, isTeacher: false, aiEnabled: false, student: null };
 let cachedClassRoster = [];
 let classroomUnlockAll = false;
+let classroomTeacherBossUnlocked = false;
 let lastHandledMatchId = null;
 let classroomPollTimer = null;
 let teacherSelectedBiomeIdx = 0;
@@ -3713,6 +3779,13 @@ function startClassroomPoller() {
       if (data.unlockAll && !classroomUnlockAll) {
         classroomUnlockAll = true;
         updateHeaderBar();
+      }
+      if (Boolean(data.teacherBossUnlocked) !== classroomTeacherBossUnlocked) {
+        classroomTeacherBossUnlocked = Boolean(data.teacherBossUnlocked);
+        if (classroomTeacherBossUnlocked && typeof showBanner === "function") {
+          showBanner("👑 老师已手动解锁终极隐藏角色：李老师 & 孙老师！快去「换宠物」体验！");
+          sfx.win();
+        }
       }
       const m = data.currentMatch;
       if (m && m.matchId && m.matchId !== lastHandledMatchId) {
@@ -3910,10 +3983,13 @@ async function openTeacherDashboard() {
       body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
       return;
     }
-    const { students, roster, unlockAll } = await res.json();
+    const { students, roster, unlockAll, teacherBossUnlocked } = await res.json();
     cachedClassRoster = roster || [];
+    classroomTeacherBossUnlocked = Boolean(teacherBossUnlocked);
     const relBtn = document.getElementById("btn-teacher-release-class");
     if (relBtn) relBtn.textContent = unlockAll ? "✅ 全班已放行进工坊" : "🔓 全班放行进自由工坊";
+    const bossBtn = document.getElementById("btn-teacher-toggle-boss");
+    if (bossBtn) bossBtn.textContent = classroomTeacherBossUnlocked ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
     if (!students.length) {
       body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
@@ -3973,6 +4049,24 @@ async function teacherReleaseWholeClass() {
       updateHeaderBar();
       const relBtn = document.getElementById("btn-teacher-release-class");
       if (relBtn) relBtn.textContent = "✅ 全班已放行进工坊";
+      sfx.win();
+    }
+  } catch (_) {}
+}
+
+async function teacherToggleBossUnlock() {
+  const nextVal = !classroomTeacherBossUnlocked;
+  try {
+    const res = await fetch("./api/teacher/toggle-boss", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlocked: nextVal })
+    });
+    if (res.ok) {
+      classroomTeacherBossUnlocked = nextVal;
+      const bossBtn = document.getElementById("btn-teacher-toggle-boss");
+      if (bossBtn) bossBtn.textContent = nextVal ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
       sfx.win();
     }
   } catch (_) {}
@@ -4233,7 +4327,10 @@ function renderAdoptLevel(card, lvl, headerHtml) {
   };
 
   const grid = document.getElementById("adopt-animal-grid");
-  ANIMALS.filter(sp => !sp.secret).forEach(sp => {
+  const normals = ANIMALS.filter(sp => !sp.secret);
+  const secrets = ANIMALS.filter(sp => sp.secret && !sp.teacherBoss);
+  const bosses = ANIMALS.filter(sp => sp.teacherBoss);
+  normals.forEach(sp => {
     const div = document.createElement("div");
     div.className = `animal-card ${sp.id === state.selectedAnimalId ? "selected" : ""}`;
     div.innerHTML = `<div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
@@ -4248,6 +4345,20 @@ function renderAdoptLevel(card, lvl, headerHtml) {
       updatePreview();
       saveProgress();
     };
+    grid.appendChild(div);
+  });
+  // Show locked secret characters right on the first screen as a fun teaser!
+  const teaserBanner = document.createElement("div");
+  teaserBanner.style.cssText = "grid-column:1 / -1;margin-top:4px;padding:5px 10px;border-radius:10px;background:#f5f0e8;font-size:12.5px;font-weight:900;color:#8b7e78;display:flex;justify-content:space-between;";
+  teaserBanner.innerHTML = "<span>🔒 隐藏彩蛋角色（通关 30 关 / 老师手动解锁）</span><span>待解锁</span>";
+  grid.appendChild(teaserBanner);
+  [...secrets, ...bosses].forEach(sp => {
+    const div = document.createElement("div");
+    div.className = "animal-card";
+    div.style.cssText = "opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);";
+    div.title = sp.teacherBoss ? "👑 终极彩蛋：需教师手动解锁！" : "✨ 完成全部 30 关后解锁！";
+    div.innerHTML = `<div class="em">${sp.teacherBoss ? "👑" : "🔒"}</div><div class="nm">${sp.teacherBoss ? sp.name : "神秘彩蛋"}</div>`;
+    div.onclick = () => { sfx.oops(); };
     grid.appendChild(div);
   });
   updatePreview();
@@ -4970,12 +5081,14 @@ function openPetPickerModal(ctx = "workshop") {
   nameIn.value = state.playerName;
 
   const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || platformSession.isTeacher;
+  const bossUnlocked = classroomTeacherBossUnlocked;
 
   const paintPicker = () => {
     const sp = getAnimal(pickerDraftAnimalId);
     const grid = document.getElementById("picker-animal-grid");
     const normals = ANIMALS.filter(a => !a.secret);
-    const secrets = ANIMALS.filter(a => a.secret);
+    const secrets = ANIMALS.filter(a => a.secret && !a.teacherBoss);
+    const bosses = ANIMALS.filter(a => a.teacherBoss);
     grid.innerHTML = normals.map(a => `
       <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}">
         <div class="em">${a.emoji}</div>
@@ -4993,8 +5106,23 @@ function openPetPickerModal(ctx = "workshop") {
       </div>
     ` : `
       <div class="animal-card" style="opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);" title="完成全部 30 关后解锁！">
-        <div class="em">❓</div>
+        <div class="em">🔒</div>
         <div class="nm">神秘彩蛋</div>
+      </div>
+    `).join("") + `
+      <div style="grid-column:1 / -1;margin-top:6px;padding:6px 10px;border-radius:10px;background:${bossUnlocked ? "linear-gradient(90deg,#ede9fe,#fef3c7)" : "#f3f0ec"};font-size:13px;font-weight:900;color:${bossUnlocked ? "#6d28d9" : "#8b7e78"};display:flex;align-items:center;justify-content:space-between;">
+        <span>${bossUnlocked ? "👑 终极老师 BOSS 已解封！（超标慎用！）" : "👑 终极隐藏角色：李老师 & 孙老师（需教师手动单独解锁）"}</span>
+        <span>${bossUnlocked ? "🔥 2 位可用" : "🔒 未解封"}</span>
+      </div>
+    ` + bosses.map(a => bossUnlocked ? `
+      <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}" style="border-color:${a.id === pickerDraftAnimalId ? "#7c3aed" : "#c084fc"};background:${a.id === pickerDraftAnimalId ? "#f5f3ff" : "#faf5ff"};">
+        <div class="em">${a.emoji}</div>
+        <div class="nm">${a.name}</div>
+      </div>
+    ` : `
+      <div class="animal-card" style="opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);" title="需老师在教师看板手动单独解锁！">
+        <div class="em">👑</div>
+        <div class="nm">${a.name}</div>
       </div>
     `).join("");
 
@@ -5149,6 +5277,7 @@ function init() {
   document.getElementById("btn-teacher-close").onclick = () => document.getElementById("teacher-modal").classList.remove("open");
   document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
+  document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
 
   // Arena controls

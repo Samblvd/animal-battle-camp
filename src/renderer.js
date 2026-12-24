@@ -134,6 +134,16 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
       c.closePath(); c.fill(); c.stroke();
     });
     c.strokeStyle = strokeCol;
+  } else if (speciesId === "teacher_li" || speciesId === "teacher_sun") {
+    // Boss golden / purple halo aura behind teacher!
+    c.save();
+    c.strokeStyle = speciesId === "teacher_li" ? "#f59e0b" : "#a855f7";
+    c.lineWidth = Math.max(2.5, r * 0.14);
+    c.beginPath(); c.arc(0, 0, r * 1.24, 0, Math.PI * 2); c.stroke();
+    // Neat cartoon hair
+    c.fillStyle = "#2b2122";
+    c.beginPath(); c.arc(0, -r * 0.25, r * 0.96, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.restore();
   }
 
   // Body (SpongeBob is a cute rounded square!)
@@ -246,6 +256,23 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
   if (speciesId === "doraemon") {
     c.fillStyle = "#e53935";
     c.beginPath(); c.arc(0, r * 0.08, r * 0.16, 0, Math.PI * 2); c.fill();
+  }
+
+  // Teacher Boss glasses & tie!
+  if (speciesId === "teacher_li" || speciesId === "teacher_sun") {
+    c.strokeStyle = speciesId === "teacher_li" ? "#1e293b" : "#4c1d95";
+    c.lineWidth = Math.max(1.8, r * 0.09);
+    c.beginPath();
+    c.arc(-r * 0.36, -r * 0.12, r * 0.24, 0, Math.PI * 2);
+    c.moveTo(-r * 0.12, -r * 0.12); c.lineTo(r * 0.12, -r * 0.12);
+    c.moveTo(r * 0.6, -r * 0.12);
+    c.arc(r * 0.36, -r * 0.12, r * 0.24, 0, Math.PI * 2);
+    c.stroke();
+    // Tie / badge
+    c.fillStyle = speciesId === "teacher_li" ? "#f59e0b" : "#e11d48";
+    c.beginPath();
+    c.moveTo(-r * 0.14, r * 0.48); c.lineTo(r * 0.14, r * 0.48); c.lineTo(0, r * 0.88);
+    c.closePath(); c.fill();
   }
 
   // Mouth / beak

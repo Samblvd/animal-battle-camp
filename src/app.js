@@ -11,6 +11,7 @@ const IS_HTTP_SERVER = typeof location !== "undefined" && /^https?:/.test(locati
 let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey: null, isTeacher: false, aiEnabled: false, student: null };
 let cachedClassRoster = [];
 let classroomUnlockAll = false;
+let classroomTeacherBossUnlocked = false;
 let lastHandledMatchId = null;
 let classroomPollTimer = null;
 let teacherSelectedBiomeIdx = 0;
@@ -75,6 +76,13 @@ function startClassroomPoller() {
       if (data.unlockAll && !classroomUnlockAll) {
         classroomUnlockAll = true;
         updateHeaderBar();
+      }
+      if (Boolean(data.teacherBossUnlocked) !== classroomTeacherBossUnlocked) {
+        classroomTeacherBossUnlocked = Boolean(data.teacherBossUnlocked);
+        if (classroomTeacherBossUnlocked && typeof showBanner === "function") {
+          showBanner("👑 老师已手动解锁终极隐藏角色：李老师 & 孙老师！快去「换宠物」体验！");
+          sfx.win();
+        }
       }
       const m = data.currentMatch;
       if (m && m.matchId && m.matchId !== lastHandledMatchId) {
@@ -272,10 +280,13 @@ async function openTeacherDashboard() {
       body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
       return;
     }
-    const { students, roster, unlockAll } = await res.json();
+    const { students, roster, unlockAll, teacherBossUnlocked } = await res.json();
     cachedClassRoster = roster || [];
+    classroomTeacherBossUnlocked = Boolean(teacherBossUnlocked);
     const relBtn = document.getElementById("btn-teacher-release-class");
     if (relBtn) relBtn.textContent = unlockAll ? "✅ 全班已放行进工坊" : "🔓 全班放行进自由工坊";
+    const bossBtn = document.getElementById("btn-teacher-toggle-boss");
+    if (bossBtn) bossBtn.textContent = classroomTeacherBossUnlocked ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
     if (!students.length) {
       body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
@@ -335,6 +346,24 @@ async function teacherReleaseWholeClass() {
       updateHeaderBar();
       const relBtn = document.getElementById("btn-teacher-release-class");
       if (relBtn) relBtn.textContent = "✅ 全班已放行进工坊";
+      sfx.win();
+    }
+  } catch (_) {}
+}
+
+async function teacherToggleBossUnlock() {
+  const nextVal = !classroomTeacherBossUnlocked;
+  try {
+    const res = await fetch("./api/teacher/toggle-boss", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlocked: nextVal })
+    });
+    if (res.ok) {
+      classroomTeacherBossUnlocked = nextVal;
+      const bossBtn = document.getElementById("btn-teacher-toggle-boss");
+      if (bossBtn) bossBtn.textContent = nextVal ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
       sfx.win();
     }
   } catch (_) {}
@@ -595,7 +624,10 @@ function renderAdoptLevel(card, lvl, headerHtml) {
   };
 
   const grid = document.getElementById("adopt-animal-grid");
-  ANIMALS.filter(sp => !sp.secret).forEach(sp => {
+  const normals = ANIMALS.filter(sp => !sp.secret);
+  const secrets = ANIMALS.filter(sp => sp.secret && !sp.teacherBoss);
+  const bosses = ANIMALS.filter(sp => sp.teacherBoss);
+  normals.forEach(sp => {
     const div = document.createElement("div");
     div.className = `animal-card ${sp.id === state.selectedAnimalId ? "selected" : ""}`;
     div.innerHTML = `<div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
@@ -610,6 +642,20 @@ function renderAdoptLevel(card, lvl, headerHtml) {
       updatePreview();
       saveProgress();
     };
+    grid.appendChild(div);
+  });
+  // Show locked secret characters right on the first screen as a fun teaser!
+  const teaserBanner = document.createElement("div");
+  teaserBanner.style.cssText = "grid-column:1 / -1;margin-top:4px;padding:5px 10px;border-radius:10px;background:#f5f0e8;font-size:12.5px;font-weight:900;color:#8b7e78;display:flex;justify-content:space-between;";
+  teaserBanner.innerHTML = "<span>🔒 隐藏彩蛋角色（通关 30 关 / 老师手动解锁）</span><span>待解锁</span>";
+  grid.appendChild(teaserBanner);
+  [...secrets, ...bosses].forEach(sp => {
+    const div = document.createElement("div");
+    div.className = "animal-card";
+    div.style.cssText = "opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);";
+    div.title = sp.teacherBoss ? "👑 终极彩蛋：需教师手动解锁！" : "✨ 完成全部 30 关后解锁！";
+    div.innerHTML = `<div class="em">${sp.teacherBoss ? "👑" : "🔒"}</div><div class="nm">${sp.teacherBoss ? sp.name : "神秘彩蛋"}</div>`;
+    div.onclick = () => { sfx.oops(); };
     grid.appendChild(div);
   });
   updatePreview();
@@ -1332,12 +1378,14 @@ function openPetPickerModal(ctx = "workshop") {
   nameIn.value = state.playerName;
 
   const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || platformSession.isTeacher;
+  const bossUnlocked = classroomTeacherBossUnlocked;
 
   const paintPicker = () => {
     const sp = getAnimal(pickerDraftAnimalId);
     const grid = document.getElementById("picker-animal-grid");
     const normals = ANIMALS.filter(a => !a.secret);
-    const secrets = ANIMALS.filter(a => a.secret);
+    const secrets = ANIMALS.filter(a => a.secret && !a.teacherBoss);
+    const bosses = ANIMALS.filter(a => a.teacherBoss);
     grid.innerHTML = normals.map(a => `
       <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}">
         <div class="em">${a.emoji}</div>
@@ -1355,8 +1403,23 @@ function openPetPickerModal(ctx = "workshop") {
       </div>
     ` : `
       <div class="animal-card" style="opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);" title="完成全部 30 关后解锁！">
-        <div class="em">❓</div>
+        <div class="em">🔒</div>
         <div class="nm">神秘彩蛋</div>
+      </div>
+    `).join("") + `
+      <div style="grid-column:1 / -1;margin-top:6px;padding:6px 10px;border-radius:10px;background:${bossUnlocked ? "linear-gradient(90deg,#ede9fe,#fef3c7)" : "#f3f0ec"};font-size:13px;font-weight:900;color:${bossUnlocked ? "#6d28d9" : "#8b7e78"};display:flex;align-items:center;justify-content:space-between;">
+        <span>${bossUnlocked ? "👑 终极老师 BOSS 已解封！（超标慎用！）" : "👑 终极隐藏角色：李老师 & 孙老师（需教师手动单独解锁）"}</span>
+        <span>${bossUnlocked ? "🔥 2 位可用" : "🔒 未解封"}</span>
+      </div>
+    ` + bosses.map(a => bossUnlocked ? `
+      <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}" style="border-color:${a.id === pickerDraftAnimalId ? "#7c3aed" : "#c084fc"};background:${a.id === pickerDraftAnimalId ? "#f5f3ff" : "#faf5ff"};">
+        <div class="em">${a.emoji}</div>
+        <div class="nm">${a.name}</div>
+      </div>
+    ` : `
+      <div class="animal-card" style="opacity:0.45;cursor:not-allowed;filter:grayscale(0.85);" title="需老师在教师看板手动单独解锁！">
+        <div class="em">👑</div>
+        <div class="nm">${a.name}</div>
       </div>
     `).join("");
 
@@ -1511,6 +1574,7 @@ function init() {
   document.getElementById("btn-teacher-close").onclick = () => document.getElementById("teacher-modal").classList.remove("open");
   document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
+  document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
 
   // Arena controls

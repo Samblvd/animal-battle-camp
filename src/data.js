@@ -135,7 +135,12 @@ const ANIMALS = [
   { id: "spongebob", secret: true, emoji: "🧽", name: "海绵宝宝", slogan: "我准备好了！我准备好了！", body: "#ffeb3b", belly: "#ffffff", ear: "#fbc02d", proj: "#80deea", stats: { spd: 5, atk: 4, vis: 4, def: 7 },
     skill: { icon: "🫧", name: "超级泡泡盾", cd: 10, desc: "减伤 70% 并弹出一圈大泡泡", bestTrigger: "hp_65" } },
   { id: "godzilla",  secret: true, emoji: "🦎", name: "哥斯拉",   slogan: "嗷呜——原子吐息！",     body: "#455a64", belly: "#78909c", ear: "#00e5ff", proj: "#00e5ff", stats: { spd: 3, atk: 9, vis: 3, def: 5 },
-    skill: { icon: "☄️", name: "原子吐息", cd: 9.5, desc: "蓝色能量波爆发 + 攻击大涨", bestTrigger: "enemy_close" } }
+    skill: { icon: "☄️", name: "原子吐息", cd: 9.5, desc: "蓝色能量波爆发 + 攻击大涨", bestTrigger: "enemy_close" } },
+  // 2 Overpowered Secret Teacher Bosses (manually unlocked by Teacher!)
+  { id: "teacher_li",  secret: true, teacherBoss: true, emoji: "👨‍🏫", name: "李老师", slogan: "这道题我讲过三遍了！", body: "#ffe0bd", belly: "#1e3a8a", ear: "#2b2122", proj: "#f59e0b", stats: { spd: 8, atk: 10, vis: 8, def: 8 },
+    skill: { icon: "📐", name: "满堂灌激光", cd: 6.5, desc: "【超标】12 方向金色光弹齐发 + 震飞 + 回血！", bestTrigger: "enemy_close" } },
+  { id: "teacher_sun", secret: true, teacherBoss: true, emoji: "🧑‍🏫", name: "孙老师", slogan: "今天作业加倍，谁敢跑？", body: "#ffe0bd", belly: "#6d28d9", ear: "#2b2122", proj: "#a855f7", stats: { spd: 9, atk: 10, vis: 7, def: 8 },
+    skill: { icon: "📚", name: "随堂测验领域", cd: 6.5, desc: "【超标】超大范围群体减速重伤 + 无敌护盾 + 暴走！", bestTrigger: "enemy_close" } }
 ];
 
 const FUN_NAMES = ["干饭大橘", "小短腿阿柴", "糯米团子", "脆脆浣熊", "暴躁奶龙", "圆滚胖达", "嘎嘎黄鸭", "闪电垂耳兔"];
