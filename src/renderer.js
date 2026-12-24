@@ -55,7 +55,19 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
       c.beginPath(); c.ellipse(0, -r * 0.32, r * 0.14, r * 0.44, 0, 0, Math.PI * 2); c.fill();
       c.restore();
     });
-  } else if (speciesId === "corgi" || speciesId === "fox" || speciesId === "cat" || speciesId === "raccoon") {
+  } else if (speciesId === "corgi") {
+    // Iconic big rounded Corgi ears!
+    [-1, 1].forEach(side => {
+      c.save();
+      c.translate(side * r * 0.62, -r * 0.66);
+      c.rotate(side * 0.42);
+      c.fillStyle = sp.body;
+      c.beginPath(); c.ellipse(0, -r * 0.34, r * 0.34, r * 0.56, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#ffbfd3";
+      c.beginPath(); c.ellipse(0, -r * 0.3, r * 0.17, r * 0.34, 0, 0, Math.PI * 2); c.fill();
+      c.restore();
+    });
+  } else if (speciesId === "fox" || speciesId === "cat" || speciesId === "raccoon") {
     [-1, 1].forEach(side => {
       c.save();
       c.translate(side * r * 0.6, -r * 0.68);
@@ -205,6 +217,28 @@ function drawCuteAnimal(c, x, y, radius, speciesId, opts = {}) {
     [-0.22, 0, 0.22].forEach(ox => {
       c.beginPath(); c.moveTo(ox * r, -r * 0.85); c.lineTo(ox * r, -r * 0.55); c.stroke();
     });
+    // Cute cat whiskers!
+    c.strokeStyle = "#5c3d2e"; c.lineWidth = Math.max(1.3, r * 0.06);
+    [-1, 1].forEach(side => {
+      [-0.02, 0.12, 0.26].forEach(oy => {
+        c.beginPath();
+        c.moveTo(side * r * 0.48, r * oy);
+        c.lineTo(side * r * 0.96, r * (oy + (oy - 0.12) * 0.4));
+        c.stroke();
+      });
+    });
+  } else if (speciesId === "corgi") {
+    // Classic Corgi white forehead blaze + white muzzle!
+    c.fillStyle = "#ffffff";
+    c.beginPath();
+    c.ellipse(0, -r * 0.34, r * 0.2, r * 0.44, 0, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.ellipse(0, r * 0.24, r * 0.62, r * 0.42, 0, 0, Math.PI * 2);
+    c.fill();
+    // Cute pink panting tongue!
+    c.fillStyle = "#ff6b9d"; c.strokeStyle = "#3d2f2e"; c.lineWidth = Math.max(1.2, r * 0.06);
+    c.beginPath(); c.ellipse(0, r * 0.44, r * 0.15, r * 0.19, 0, 0, Math.PI * 2); c.fill(); c.stroke();
   } else if (speciesId === "wukong") {
     // Golden headband (紧箍咒)
     c.strokeStyle = "#ffd700"; c.lineWidth = Math.max(2.5, r * 0.14);
