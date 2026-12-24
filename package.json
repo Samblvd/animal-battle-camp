@@ -1,0 +1,14 @@
+{
+  "name": "animal-battle-camp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "动物大作战 · 30关智能体调试与自然选择科学营互动课件",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

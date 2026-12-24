@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🐾 动物大作战 · 30关智能体科学营</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mode-compact">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🐾</div>
+      <div class="brand-title">动物大作战 <span>· 30关科学营</span></div>
+    </div>
+
+    <div class="camp-progress" id="btn-open-map" title="点我查看 30 关进度地图">
+      <div class="camp-bar-track"><div class="camp-bar-fill" id="camp-bar-fill"></div></div>
+      <span class="camp-label" id="camp-label">🗺️ 第 1 / 30 关</span>
+    </div>
+
+    <div class="header-right">
+      <button class="btn btn-sm btn-sky" id="btn-chapter-lesson" title="随时温习本章 3 个核心词">📖 本章小课堂</button>
+      <button class="btn btn-sm btn-warn" id="btn-platform-login" style="display:none;">👤 学生登录</button>
+      <button class="btn btn-sm btn-green" id="btn-teacher-board" style="display:none;">👨‍🏫 全班看板</button>
+      <button class="btn btn-sm btn-purple" id="btn-goto-workshop" style="display:none;">🧪 自由工坊</button>
+      <button class="btn btn-sm btn-primary" id="btn-goto-royale" style="display:none;">🏆 30兽乱斗</button>
+      <button class="icon-btn" id="btn-sound" title="开关音效">🔊</button>
+    </div>
+  </header>
+
+  <div class="views">
+    <!-- =================================================================
+         VIEW 1: UNIVERSAL 30-LEVEL PLAYGROUND (ONE TASK PER SCREEN!)
+         ================================================================= -->
+    <section class="view active" id="view-level">
+      <div class="stage-center">
+        <div class="focus-card" id="level-card-container"></div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         VIEW 2: ARENA (LEVEL BATTLES / 6-ANIMAL WARMUP / 30-ANIMAL ROYALE)
+         ================================================================= -->
+    <section class="view" id="view-arena">
+      <div class="arena-layout">
+        <div class="arena-main">
+          <div class="hud-top">
+            <div class="hud-card player-hud">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:16px;">
+                <strong id="hud-name" style="color:var(--orange-dark);">★ 干饭大橘</strong>
+                <span id="hud-lv" style="font-size:14px;color:var(--mint-dark);font-weight:900;">Lv.1</span>
+              </div>
+              <div class="hp-track"><div class="hp-fill" id="hud-hp-fill"></div></div>
+              <div style="display:flex;justify-content:space-between;font-size:13.5px;color:var(--muted);font-weight:800;">
+                <span id="hud-hp-text">体力 200</span>
+                <span id="hud-kills">拍晕 0</span>
+              </div>
+              <div style="margin-top:5px;font-size:14px;color:#b85800;font-weight:900;" id="hud-active-rule">💭 准备出发！</div>
+            </div>
+
+            <div class="center-pill">
+              <span id="hud-mode-tag">🎮 实战验证</span>
+              <span style="color:#dfc8a8;">|</span>
+              <span>还在场 <span class="big-num" id="hud-alive">6</span>/<span id="hud-total">6</span></span>
+              <span style="color:#dfc8a8;">|</span>
+              <span id="hud-time" style="font-family:var(--mono);color:#8a5a18;">00:00</span>
+              <span style="color:#dfc8a8;">|</span>
+              <span id="hud-biome">🌿 阳光草坪</span>
+            </div>
+          </div>
+
+          <div class="banner-toast" id="banner-toast"></div>
+          <canvas id="arena-canvas"></canvas>
+
+          <div class="hud-bottom">
+            <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
+            <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
+            <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
+            <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
+            <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
+          </div>
+        </div>
+
+        <aside id="arena-sidebar">
+          <div class="sb-head">
+            <span>📢 派对实况</span>
+            <span style="color:var(--pink);">● LIVE</span>
+          </div>
+          <div class="sb-body">
+            <div>
+              <div style="font-size:14px;font-weight:900;margin-bottom:5px;">💥 刚才发生了啥</div>
+              <div id="feed-list"></div>
+            </div>
+            <div style="flex:1;">
+              <div style="font-size:14px;font-weight:900;margin-bottom:5px;">🏆 生存榜</div>
+              <div id="lb-list"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         VIEW 3: FREE WORKSHOP (AFTER L30 OR VIA MAP)
+         ================================================================= -->
+    <section class="view" id="view-workshop">
+      <div class="stage-center">
+        <div class="focus-card">
+          <div class="stage-head">
+            <span class="stage-tag">🧪 自由驯兽工坊</span>
+            <h2 id="ws-title">自由组合你的已解锁积木，冲击 30 兽冠军！🏆</h2>
+          </div>
+
+          <div class="lab-grid">
+            <div>
+              <div class="chip-row" id="ws-chips"></div>
+              <textarea id="strategy-input" placeholder="点上面蓝色气泡拼出秘籍，或自己写中文大白话..."></textarea>
+
+              <div class="skill-bar-box">
+                <div style="font-size:15.5px;font-weight:900;color:var(--purple-dark);" id="ws-skill-title">🐱 专属绝招什么时候放？</div>
+                <div class="skill-pill-row" id="ws-skill-pills"></div>
+              </div>
+            </div>
+
+            <div class="brain-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:16px;font-weight:900;color:var(--mint-dark);">🐾 小动物听懂啦：</span>
+                <button class="btn btn-sm" id="btn-ws-clear">清空</button>
+              </div>
+              <div id="ws-guess-tip" style="display:none;background:#fff6d6;border:2px solid #f5b727;border-radius:12px;padding:9px 11px;font-size:14px;font-weight:800;color:#8c4b00;"></div>
+              <div id="ws-brain-rules" style="display:flex;flex-direction:column;gap:7px;"></div>
+            </div>
+          </div>
+
+          <div class="stage-footer spread">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn" id="btn-ws-back-map">🗺️ 回30关地图</button>
+              <button class="btn btn-code" id="btn-ws-peek-code">💻 看 Python</button>
+              <button class="btn btn-purple" id="btn-ws-ai-translate" style="display:none;">🤖 AI 深度翻译</button>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-green" id="btn-ws-submit-pet" style="display:none;">📤 提交进全班大战</button>
+              <button class="btn btn-sky btn-xl" id="btn-ws-warmup">🎈 6 兽热身</button>
+              <button class="btn btn-primary btn-xl" id="btn-ws-royale">🏆 30 兽大乱斗！</button>
+            </div>
+          </div>
+          <div id="ws-sync-status" style="font-size:14px;font-weight:800;color:var(--mint-dark);text-align:center;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         VIEW 4: 🏅 EVOLUTION AWARD CARD (WITH 6 CHAPTER BADGES & PYTHON CODE)
+         ================================================================= -->
+    <section class="view" id="view-award">
+      <div class="stage-center">
+        <div class="focus-card">
+          <div class="stage-head">
+            <span class="stage-tag">🎓 科学营毕业盛典</span>
+            <h2>🏅 我的萌兽进化奖状！</h2>
+          </div>
+
+          <div class="award-grid">
+            <div class="award-hero">
+              <canvas id="dossier-canvas" width="170" height="140"></canvas>
+              <h3 id="dos-pet-name" style="font-size:23px;font-weight:900;">🐱 干饭大橘</h3>
+              <div id="dos-pet-skill" style="font-size:14.5px;font-weight:800;color:var(--purple-dark);"></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="award-stat-row" id="dos-stats"></div>
+              <div class="concept-badge-row" id="dos-badges"></div>
+              <div id="dos-code-slot"></div>
+              <div>
+                <div style="font-size:15.5px;font-weight:900;margin-bottom:5px;">✍️ 我今天最得意的一次代码/策略改动：</div>
+                <textarea id="dos-note" rows="2" placeholder="比如：我在第 8 关亲手把 DANGER_HP 从 96 改成 35，还学会了用 and 守卫大招！"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-footer spread">
+            <button class="btn" id="btn-dos-workshop">← 回自由工坊</button>
+            <div style="display:flex;gap:10px;">
+              <button class="btn btn-sky btn-xl" id="btn-dos-royale">🌍 换场地再战 30 兽</button>
+              <button class="btn btn-primary btn-xl" onclick="window.print()">🖨️ 保存我的奖状</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- RESULT MODAL (Direct Python Red/Green Diff + Next Level!) -->
+  <div class="modal-backdrop" id="result-modal">
+    <div class="modal">
+      <div style="font-size:48px;line-height:1;" id="rm-emoji">🎉</div>
+      <h3 id="rm-title">过关啦！</h3>
+      <div class="unlock-ribbon" id="rm-unlock" style="display:none;"></div>
+      <div class="modal-stats" id="rm-stats" style="display:none;"></div>
+      <div class="modal-msg" id="rm-msg"></div>
+      <div id="rm-code-slot" style="display:none;"></div>
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:4px;" id="rm-actions"></div>
+    </div>
+  </div>
+
+  <!-- 30-LEVEL CHAPTER MAP MODAL (Includes Teacher Quick-Unlock!) -->
+  <div class="modal-backdrop" id="map-modal">
+    <div class="modal" style="max-width:720px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:22px;">🗺️ 30 关科学营闯关地图</h3>
+        <button class="btn btn-sm" id="btn-close-map">✕ 关闭</button>
+      </div>
+      <div class="chapter-grid" id="map-chapters"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:2px solid #f2e6d5;flex-wrap:wrap;">
+        <span style="font-size:13px;color:var(--muted);font-weight:700;">👨‍🏫 教师演示 / 全班统一步调：</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-warn" id="btn-teacher-unlock">🔓 一键解锁全部 30 关</button>
+          <button class="btn btn-sm btn-primary" id="btn-teacher-royale">🏆 直接进 30 兽大乱斗</button>
+          <button class="btn btn-sm" id="btn-reset-progress">↺ 重置存档</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CODE PEEK MODAL -->
+  <div class="modal-backdrop" id="code-modal">
+    <div class="modal" style="max-width:650px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:22px;">💻 工程师透视镜</h3>
+        <button class="btn btn-sm" id="btn-code-close">✕ 关闭</button>
+      </div>
+      <div id="code-modal-slot"></div>
+    </div>
+  </div>
+
+  <!-- TEACHER CLASS DASHBOARD MODAL (Teacher / Author only!) -->
+  <div class="modal-backdrop" id="teacher-modal">
+    <div class="modal" style="max-width:760px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与参战名单</h3>
+        <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
+      </div>
+      <div id="teacher-board-body" style="text-align:left;max-height:58vh;overflow-y:auto;"></div>
+      <div style="display:flex;justify-content:center;gap:12px;">
+        <button class="btn btn-sky" id="btn-teacher-refresh">🔄 刷新全班数据</button>
+        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🏆 开启全班实名 30 兽大乱斗！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIOME MUTATION MODAL -->
+  <div class="modal-backdrop" id="biome-modal">
+    <div class="modal" style="max-width:640px;border-color:#9ce4c8;">
+      <div style="font-size:52px;line-height:1;" id="bm-emoji">🌋</div>
+      <h3 id="bm-title">新场地：甜甜火山岛！</h3>
+      <div class="modal-msg good" style="text-align:center;" id="bm-desc"></div>
+      <div id="bm-code-slot"></div>
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+        <button class="btn" id="bm-edit-btn">✏️ 回工坊改秘籍</button>
+        <button class="btn btn-primary btn-xl" id="bm-go-btn">🚀 直接开打！</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="compiler.js"></script>
+  <script src="levels.js"></script>
+  <script src="engine.js"></script>
+  <script src="codeview.js"></script>
+  <script src="renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

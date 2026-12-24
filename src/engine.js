@@ -1,0 +1,758 @@
+// =========================================================================
+// 3. DETERMINISTIC MULTI-SCENARIO SIMULATION ENGINE (30 LEVELS + FREE ROYALE)
+// =========================================================================
+const state = {
+  // Campaign progression (persisted in localStorage)
+  currentLevelId: 1,
+  completedLevels: [], // array of level IDs [1, 2, ...]
+  seenChapterLessons: [], // array of chapter IDs [1..6] whose 30s intro was shown
+  view: "level",       // "level" | "arena" | "workshop" | "award"
+  mode: "level_battle",// "level_battle" | "warmup" | "royale"
+  activeLevelBattle: null,
+
+  // Simulation runtime
+  running: false,
+  paused: false,
+  speedMul: 1,
+  royaleRound: 0,
+  seed: 2026,
+  lastWarmupSeed: 202608,
+  rng: createRNG(2026),
+  biomeIdx: 0,
+  time: 0,
+  maxMatchTime: 999,
+  accum: 0,
+  shake: 0,
+  zone: { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 },
+  warriors: [],
+  orbs: [],
+  bullets: [],
+  particles: [],
+  floatTexts: [],
+  skillWaves: [],
+  decos: [],
+  feed: [],
+  inspectedId: null,
+  bannerTimer: null,
+  matchOver: false,
+  eliminationsOrder: [],
+  previewBounce: 0,
+
+  // Player profile & strategy
+  playerName: "干饭大橘",
+  selectedAnimalId: "cat",
+  playerStats: { ...ANIMALS[0].stats },
+  playerStrategyText: "",
+  playerSkillTrigger: "hp_65",
+  playerRules: [],
+  playerGuesses: [],
+  versions: [],
+  bestRank: null,
+  bestSurv: 0,
+  lastWarmupSurv: null,
+  studentNote: "",
+
+  // Transient per-level interactive state
+  levelDraftRules: [],
+  levelDraftSkill: "spam",
+  levelDraftEditVals: {},
+  levelDraftGuess: null
+};
+
+function currentBiome() { return BIOMES[state.biomeIdx]; }
+function rand(a, b) { return a + state.rng() * (b - a); }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+function getTier(xp) { let t = EVO_TIERS[0]; for (const x of EVO_TIERS) if (xp >= x.xp) t = x; return t; }
+function formatTime(sec) { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
+function warriorPower(w) { return (w.hp / w.maxHp) * (w.stats.atk * 1.4 + w.stats.def * 1.1) * (1 + (w.level - 1) * 0.35); }
+
+function generateDecos() {
+  state.decos = [];
+  for (let i = 0; i < 42; i++) {
+    state.decos.push({ x: rand(60, WORLD_W - 60), y: rand(60, WORLD_H - 60), s: rand(0.75, 1.35), t: Math.floor(rand(0, 3)) });
+  }
+}
+
+function createWarrior(id, total, name, speciesId, stats, strategyText, rules, opts = {}) {
+  const sp = getAnimal(speciesId);
+  const { isPlayer = false, skillTrigger = sp.skill.bestTrigger, x: fixedX = null, y: fixedY = null, initialSkillCd = null, hpOverride = null, startHp = null } = opts;
+  const angle = (id / Math.max(1, total)) * Math.PI * 2 + rand(-0.08, 0.08);
+  const rad = total <= 8 ? rand(230, 330) : rand(300, 420);
+  const x = fixedX !== null ? fixedX : clamp(WORLD_W / 2 + Math.cos(angle) * rad * 1.35, 70, WORLD_W - 70);
+  const y = fixedY !== null ? fixedY : clamp(WORLD_H / 2 + Math.sin(angle) * rad * 0.9, 70, WORLD_H - 70);
+  const maxHp = hpOverride || (195 + stats.def * 30);
+
+  return {
+    id, name, speciesId, isPlayer,
+    stats: { ...stats }, strategyText, rules, skillTrigger,
+    x, y, vx: 0, vy: 0, angle: rand(0, Math.PI * 2),
+    wobble: rand(0, 6.28), mood: "normal",
+    hp: startHp !== null ? startHp : maxHp, maxHp, xp: 0, level: 1, radius: EVO_TIERS[0].radius,
+    kills: 0, orbsEaten: 0, damageDealt: 0,
+    skillsUsed: 0, skillsWasted: 0, skillsEffective: 0,
+    alive: true, deathTime: 0, killedBy: "", killedByLevel: 1,
+    stormDamageTaken: 0, lastHitTime: -10,
+    fireCd: rand(0.25, 0.65),
+    skillCd: initialSkillCd !== null ? initialSkillCd : rand(2.2, Math.min(5.0, sp.skill.cd * 0.5)),
+    speedBoostT: 0, stealthT: 0, shieldT: 0, rageT: 0, slowT: 0,
+    activeRuleId: null, activeRuleLabel: "准备出发",
+    ruleHits: {}, totalTicks: 0,
+    hitFlash: 0, roamAngle: rand(0, Math.PI * 2),
+    strafeDir: state.rng() < 0.5 ? 1 : -1, strafeTimer: rand(1.4, 3.0)
+  };
+}
+
+function addSkillWave(x, y, maxR, color) { state.skillWaves.push({ x, y, r: 14, maxR, color, life: 0.45, maxLife: 0.45 }); }
+function spawnParticles(x, y, colors, count = 10, speed = 150) {
+  const arr = Array.isArray(colors) ? colors : [colors];
+  for (let i = 0; i < count; i++) {
+    const a = state.rng() * Math.PI * 2, sp = speed * (0.3 + state.rng() * 0.7);
+    state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color: arr[i % arr.length], size: 3 + state.rng() * 3.5, life: 0.3 + state.rng() * 0.38, maxLife: 0.68 });
+  }
+}
+function addFloatText(x, y, text, color = "#33292a") { state.floatTexts.push({ x, y, text, color, life: 1.15, vy: -34 }); }
+
+function spawnOrb(isSuper = false, x = null, y = null, value = null) {
+  const b = currentBiome();
+  let ox = x, oy = y;
+  if (ox === null) {
+    const a = rand(0, Math.PI * 2);
+    const rFactor = Math.pow(state.rng(), b.centerOrbBias > 0.7 ? 1.55 : 0.52);
+    const r = rFactor * Math.min(state.zone.radius * 0.92, 620);
+    ox = clamp(state.zone.x + Math.cos(a) * r, 40, WORLD_W - 40);
+    oy = clamp(state.zone.y + Math.sin(a) * r, 40, WORLD_H - 40);
+  }
+  state.orbs.push({ x: ox, y: oy, isSuper, value: value || (isSuper ? 28 : 10), heal: (isSuper ? 44 : 16) * b.healMul, radius: isSuper ? 13 : 8.5, pulse: rand(0, Math.PI * 2) });
+}
+
+function shouldTriggerSkill(w, nearestEnemy, nearestDist) {
+  const hpPct = (w.hp / w.maxHp) * 100;
+  const trig = w.skillTrigger || "spam";
+  if (trig === "none") return false;
+  if (trig === "spam") return true;
+  if (trig === "hp_65") return hpPct < 65;
+  if (trig === "enemy_close") {
+    const closeDist = (w.speciesId === "panda" || w.speciesId === "dino") ? 165 : (w.speciesId === "bear" ? 250 : 320);
+    return !!(nearestEnemy && nearestDist <= closeDist);
+  }
+  if (trig === "snack_near") {
+    let cnt = 0, hasSuper = false;
+    for (const orb of state.orbs) { if (dist(w, orb) < 260) { cnt++; if (orb.isSuper) hasSuper = true; } }
+    return hasSuper || cnt >= 2;
+  }
+  return false;
+}
+
+function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWarriors) {
+  if (!shouldTriggerSkill(w, nearestEnemy, nearestDist)) return;
+
+  const sp = getAnimal(w.speciesId), b = currentBiome(), tier = getTier(w.xp);
+  const hpPct = (w.hp / w.maxHp) * 100;
+  const baseDmg = (7 + w.stats.atk * 1.75) * tier.dmgMul * b.dmgMul;
+  const isSpam = w.skillTrigger === "spam";
+  let effective = false;
+
+  if (w.speciesId === "corgi") {
+    w.speedBoostT = 3.2; addSkillWave(w.x, w.y, 70, "#ff9f43");
+    effective = !!(nearestEnemy || hpPct < 70);
+  } else if (w.speciesId === "cat") {
+    const missing = w.maxHp - w.hp, heal = Math.round(w.maxHp * 0.28);
+    w.hp = Math.min(w.maxHp, w.hp + heal);
+    spawnParticles(w.x, w.y, ["#ff5c8a", "#ffd166", "#ffffff"], 12, 130);
+    effective = missing >= w.maxHp * 0.12;
+    if (w.isPlayer || state.mode !== "royale") addFloatText(w.x, w.y - w.radius - 18, effective ? `🐟 +${heal} 体力!` : "🐟 满血乱吃鱼干!", effective ? "#18966b" : "#c96a00");
+  } else if (w.speciesId === "panda") {
+    addSkillWave(w.x, w.y, 150, "#43d9a3");
+    for (const o of aliveWarriors) {
+      if (o.id === w.id || !o.alive) continue;
+      if (dist(w, o) < 155) {
+        const ang = Math.atan2(o.y - w.y, o.x - w.x);
+        o.vx += Math.cos(ang) * 380; o.vy += Math.sin(ang) * 380; o.slowT = Math.max(o.slowT, 2.0);
+        o.hp -= baseDmg * 1.3; o.hitFlash = 1; o.lastHitTime = state.time; w.damageDealt += baseDmg * 1.3; effective = true;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+  } else if (w.speciesId === "fox") {
+    const baseA = nearestEnemy ? Math.atan2(nearestEnemy.y - w.y, nearestEnemy.x - w.x) : w.angle;
+    [-0.22, 0, 0.22].forEach(off => {
+      const a = baseA + off;
+      state.bullets.push({ ownerId: w.id, color: "#ff7849", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: baseDmg * 0.95, life: 0.85, radius: 6.5 });
+    });
+    effective = !!(nearestEnemy && nearestDist < 340);
+  } else if (w.speciesId === "bunny") {
+    const awayA = nearestEnemy ? Math.atan2(w.y - nearestEnemy.y, w.x - nearestEnemy.x) : w.angle;
+    spawnParticles(w.x, w.y, ["#ffadc6", "#ffffff", "#ffd166"], 12, 140);
+    w.x = clamp(w.x + Math.cos(awayA) * 155, 35, WORLD_W - 35); w.y = clamp(w.y + Math.sin(awayA) * 155, 35, WORLD_H - 35);
+    addSkillWave(w.x, w.y, 75, "#ffadc6");
+    effective = !!(nearestEnemy && nearestDist < 220) || hpPct < 65;
+  } else if (w.speciesId === "duck") {
+    let pulled = 0;
+    for (const orb of state.orbs) { if (dist(w, orb) < 265) { orb.x = w.x + (orb.x - w.x) * 0.12; orb.y = w.y + (orb.y - w.y) * 0.12; pulled++; } }
+    addSkillWave(w.x, w.y, 240, "#ffd447"); effective = pulled > 0;
+  } else if (w.speciesId === "bear") {
+    const a = nearestEnemy ? Math.atan2(nearestEnemy.y - w.y, nearestEnemy.x - w.x) : w.angle;
+    state.bullets.push({ ownerId: w.id, color: "#ffb703", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 8), y: w.y + Math.sin(a) * (w.radius + 8), vx: Math.cos(a) * 390, vy: Math.sin(a) * 390, dmg: baseDmg * 2.35, life: 0.72, radius: 12, knock: 320, slow: 1.8 });
+    effective = !!(nearestEnemy && nearestDist < 275);
+  } else if (w.speciesId === "penguin") {
+    const a = nearestEnemy ? Math.atan2(nearestEnemy.y - w.y, nearestEnemy.x - w.x) : w.angle;
+    state.bullets.push({ ownerId: w.id, color: "#5ec0ff", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 7), y: w.y + Math.sin(a) * (w.radius + 7), vx: Math.cos(a) * 410, vy: Math.sin(a) * 410, dmg: baseDmg * 1.35, life: 0.95, radius: 10, slow: 2.8, freezeFx: true });
+    effective = !!(nearestEnemy && nearestDist < 360);
+  } else if (w.speciesId === "raccoon") {
+    w.stealthT = 3.2; const missing = w.maxHp - w.hp;
+    w.hp = Math.min(w.maxHp, w.hp + Math.round(w.maxHp * 0.12));
+    spawnParticles(w.x, w.y, ["#43d9a3", "#a5e887", "#ffffff"], 12, 130);
+    effective = !!(nearestEnemy && nearestDist < 240) || missing > w.maxHp * 0.15;
+  } else if (w.speciesId === "frog") {
+    const target = weakestEnemy || nearestEnemy;
+    const a = target ? Math.atan2(target.y - w.y, target.x - w.x) : w.angle;
+    state.bullets.push({ ownerId: w.id, color: "#72efdd", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 8), y: w.y + Math.sin(a) * (w.radius + 8), vx: Math.cos(a) * 285, vy: Math.sin(a) * 285, dmg: baseDmg * 1.75, life: 1.7, radius: 11, homingId: target ? target.id : null });
+    effective = !!target;
+  } else if (w.speciesId === "hedge") {
+    w.shieldT = 3.5; addSkillWave(w.x, w.y, 110, "#dda15e");
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; state.bullets.push({ ownerId: w.id, color: "#8d6346", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 5), y: w.y + Math.sin(a) * (w.radius + 5), vx: Math.cos(a) * 380, vy: Math.sin(a) * 380, dmg: baseDmg * 1.05, life: 0.55, radius: 5.5 }); }
+    effective = !!(nearestEnemy && nearestDist < 220) || hpPct < 75;
+  } else if (w.speciesId === "dino") {
+    w.rageT = 3.5; addSkillWave(w.x, w.y, 140, "#ff5c8a");
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + w.angle; state.bullets.push({ ownerId: w.id, color: "#ff5c8a", isPlayer: w.isPlayer, x: w.x + Math.cos(a) * (w.radius + 6), y: w.y + Math.sin(a) * (w.radius + 6), vx: Math.cos(a) * 340, vy: Math.sin(a) * 340, dmg: baseDmg * 1.15, life: 0.6, radius: 7.5 }); }
+    effective = !!(nearestEnemy && nearestDist < 230);
+  }
+
+  w.skillCd = sp.skill.cd;
+  w.skillsUsed++;
+  if (effective) w.skillsEffective++;
+  else w.skillsWasted++;
+
+  if (w.isPlayer || state.mode !== "royale") {
+    if (!effective && isSpam) {
+      addFloatText(w.x, w.y - w.radius - 28, `🤪 空放 ${sp.skill.name}!`, "#c96a00");
+      if (w.isPlayer) sfx.oops();
+    } else if (w.speciesId !== "cat") {
+      addFloatText(w.x, w.y - w.radius - 28, `${sp.skill.icon} ${sp.skill.name}!`, "#6334d4");
+      if (w.isPlayer) sfx.boing();
+    }
+  }
+}
+
+function evaluateAndSteer(w, dt, aliveWarriors) {
+  const b = currentBiome();
+  const vision = (155 + w.stats.vis * 34) * b.visionMul;
+  const shootRange = (135 + w.stats.vis * 24) * Math.max(0.76, b.visionMul);
+  const speedMod = (w.speedBoostT > 0 ? 1.55 : 1) * (w.slowT > 0 ? 0.48 : 1);
+  const maxSpeed = (88 + w.stats.spd * 18) * b.speedMul * speedMod;
+  const distToCenter = Math.hypot(w.x - state.zone.x, w.y - state.zone.y);
+  const inStormRisk = distToCenter > state.zone.radius - 32;
+  const hpPct = (w.hp / w.maxHp) * 100;
+  const bKind = state.activeLevelBattle?.kind;
+
+  if (w.speedBoostT > 0) w.speedBoostT = Math.max(0, w.speedBoostT - dt);
+  if (w.stealthT > 0) w.stealthT = Math.max(0, w.stealthT - dt);
+  if (w.shieldT > 0) w.shieldT = Math.max(0, w.shieldT - dt);
+  if (w.rageT > 0) w.rageT = Math.max(0, w.rageT - dt);
+  if (w.slowT > 0) w.slowT = Math.max(0, w.slowT - dt);
+  if (w.skillCd > 0) w.skillCd = Math.max(0, w.skillCd - dt);
+  if (state.time - w.lastHitTime > 3.8 && w.hp < w.maxHp && !inStormRisk && bKind !== "drowning_cat" && bKind !== "spam_bear" && bKind !== "heal_cat_duel") {
+    w.hp = Math.min(w.maxHp, w.hp + 4.8 * dt);
+  }
+
+  let nearestEnemy = null, nearestDist = Infinity, weakestEnemy = null, weakestHpPct = Infinity, strongestEnemy = null, strongestPower = -1;
+  const myPow = warriorPower(w);
+  for (const o of aliveWarriors) {
+    if (o.id === w.id || o.stealthT > 0) continue;
+    const d = dist(w, o);
+    if (d <= vision) {
+      if (d < nearestDist) { nearestDist = d; nearestEnemy = o; }
+      const ohp = (o.hp / o.maxHp) * 100;
+      if (ohp < weakestHpPct) { weakestHpPct = ohp; weakestEnemy = o; }
+      const opow = warriorPower(o);
+      if (opow > strongestPower) { strongestPower = opow; strongestEnemy = o; }
+    }
+  }
+
+  if (w.skillCd <= 0) triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWarriors);
+
+  let nearestOrb = null, nearestOrbDist = Infinity, nearestSuper = null, nearestSuperDist = Infinity;
+  for (const orb of state.orbs) {
+    const d = dist(w, orb);
+    if (d <= vision * 1.35) {
+      if (orb.isSuper && d < nearestSuperDist) { nearestSuperDist = d; nearestSuper = orb; }
+      if (d < nearestOrbDist) { nearestOrbDist = d; nearestOrb = orb; }
+    }
+  }
+
+  let chosen = null, targetEnemy = null;
+  for (const rule of w.rules) {
+    const c = rule.condition;
+    let ok = false;
+    if (c.type === "in_storm" && inStormRisk) ok = true;
+    else if (c.type === "hp_below" && hpPct < (c.value || 35)) { ok = true; targetEnemy = nearestEnemy; }
+    else if (c.type === "strong_enemy_near" && strongestEnemy && strongestPower > myPow * 1.15) { ok = true; targetEnemy = strongestEnemy; }
+    else if (c.type === "super_orb_near" && nearestSuper) ok = true;
+    else if (c.type === "weak_enemy_near" && weakestEnemy && weakestHpPct < (c.value || 45)) { ok = true; targetEnemy = weakestEnemy; }
+    else if (c.type === "enemy_near" && nearestEnemy) { ok = true; targetEnemy = nearestEnemy; }
+    else if (c.type === "orb_near" && nearestOrb) ok = true;
+    else if (c.type === "always") ok = true;
+    if (ok) { chosen = rule; break; }
+  }
+  if (!chosen) chosen = w.rules[w.rules.length - 1];
+
+  w.activeRuleId = chosen.id;
+  w.activeRuleLabel = chosen.label;
+  w.totalTicks++;
+  w.ruleHits[chosen.id] = (w.ruleHits[chosen.id] || 0) + 1;
+
+  const act = chosen.action.type;
+  w.mood = (act === "idle_daze" || act === "flee_edge" || act === "flee_enemy" || act === "move_center") ? "scared"
+    : (act === "chase_weak" || act === "attack_nearest") ? "angry" : "normal";
+
+  let dx = 0, dy = 0, fireTarget = null;
+  w.strafeTimer -= dt;
+  if (w.strafeTimer <= 0) { w.strafeDir *= -1; w.strafeTimer = rand(1.4, 3.0); }
+
+  if (act === "idle_daze") {
+    w.roamAngle += dt * 3.2; dx = Math.cos(w.roamAngle) * 0.25; dy = Math.sin(w.roamAngle) * 0.25;
+  } else if (act === "move_center") {
+    dx = state.zone.x - w.x; dy = state.zone.y - w.y;
+    if (nearestEnemy && nearestDist < shootRange) fireTarget = nearestEnemy;
+  } else if (act === "flee_edge") {
+    if (nearestEnemy) {
+      dx = (w.x - nearestEnemy.x) * 1.4 - (w.y - state.zone.y) * w.strafeDir * 0.45;
+      dy = (w.y - nearestEnemy.y) * 1.4 + (w.x - state.zone.x) * w.strafeDir * 0.45;
+      if (nearestDist < shootRange * 0.85) fireTarget = nearestEnemy;
+    } else {
+      const r = Math.max(45, state.zone.radius * 0.78);
+      const a = Math.atan2(w.y - state.zone.y, w.x - state.zone.x) + 0.45 * w.strafeDir;
+      dx = (state.zone.x + Math.cos(a) * r) - w.x; dy = (state.zone.y + Math.sin(a) * r) - w.y;
+    }
+  } else if (act === "flee_enemy") {
+    const thr = targetEnemy || nearestEnemy;
+    if (thr) { dx = w.x - thr.x; dy = w.y - thr.y; if (dist(w, thr) < shootRange * 0.8) fireTarget = thr; }
+    else { dx = state.zone.x - w.x; dy = state.zone.y - w.y; }
+  } else if (act === "collect_super" && nearestSuper) {
+    dx = nearestSuper.x - w.x; dy = nearestSuper.y - w.y;
+    if (nearestEnemy && nearestDist < shootRange) fireTarget = nearestEnemy;
+  } else if (act === "collect_orb" && nearestOrb) {
+    dx = nearestOrb.x - w.x; dy = nearestOrb.y - w.y;
+    if (nearestEnemy && nearestDist < shootRange * 0.9) fireTarget = nearestEnemy;
+  } else if (act === "chase_weak") {
+    const prey = targetEnemy || weakestEnemy || nearestEnemy;
+    if (prey) { dx = prey.x - w.x; dy = prey.y - w.y; if (dist(w, prey) <= shootRange * 1.05) fireTarget = prey; }
+  } else if (act === "kite_enemy") {
+    const foe = targetEnemy || nearestEnemy;
+    if (foe) {
+      const d = dist(w, foe), opt = shootRange * 0.82;
+      const tx = (foe.x - w.x) / (d || 1), ty = (foe.y - w.y) / (d || 1);
+      const px = -ty * w.strafeDir, py = tx * w.strafeDir;
+      if (d < opt * 0.86) { dx = -tx * 0.85 + px * 0.65; dy = -ty * 0.85 + py * 0.65; }
+      else if (d > opt * 1.14) { dx = tx * 0.85 + px * 0.5; dy = ty * 0.85 + py * 0.5; }
+      else { dx = px; dy = py; }
+      if (d <= shootRange * 1.05) fireTarget = foe;
+    }
+  } else if (act === "attack_nearest") {
+    const foe = targetEnemy || nearestEnemy || aliveWarriors.find(o => o.id !== w.id && o.stealthT <= 0);
+    if (foe) { dx = foe.x - w.x; dy = foe.y - w.y; if (dist(w, foe) <= shootRange) fireTarget = foe; }
+  } else if (act === "patrol_edge") {
+    const r = Math.max(48, state.zone.radius * 0.8);
+    const a = Math.atan2(w.y - state.zone.y, w.x - state.zone.x) + 0.35 * w.strafeDir;
+    dx = (state.zone.x + Math.cos(a) * r) - w.x; dy = (state.zone.y + Math.sin(a) * r) - w.y;
+    if (nearestEnemy && nearestDist < shootRange * 0.9) fireTarget = nearestEnemy;
+  } else {
+    w.roamAngle += rand(-1.2, 1.2) * dt;
+    const pull = distToCenter > state.zone.radius * 0.65 ? 1.5 : 0.35;
+    dx = Math.cos(w.roamAngle) + ((state.zone.x - w.x) / 300) * pull;
+    dy = Math.sin(w.roamAngle) + ((state.zone.y - w.y) / 300) * pull;
+    if (nearestEnemy && nearestDist < shootRange) fireTarget = nearestEnemy;
+  }
+
+  if (w.x < 45) dx += 1.8; if (w.x > WORLD_W - 45) dx -= 1.8;
+  if (w.y < 45) dy += 1.8; if (w.y > WORLD_H - 45) dy -= 1.8;
+  const len = Math.hypot(dx, dy) || 1;
+  const moveScale = act === "idle_daze" ? 0.22 : 1;
+  const accel = Math.min(1, dt * 6.5);
+  w.vx += ((dx / len) * maxSpeed * moveScale - w.vx) * accel;
+  w.vy += ((dy / len) * maxSpeed * moveScale - w.vy) * accel;
+  w.x = clamp(w.x + w.vx * dt, 30, WORLD_W - 30);
+  w.y = clamp(w.y + w.vy * dt, 30, WORLD_H - 30);
+  w.wobble += dt * (4.5 + Math.hypot(w.vx, w.vy) * 0.04);
+
+  if (fireTarget) w.angle = Math.atan2(fireTarget.y - w.y, fireTarget.x - w.x);
+  else if (Math.hypot(w.vx, w.vy) > 5) w.angle = Math.atan2(w.vy, w.vx);
+
+  w.fireCd -= dt;
+  if (fireTarget && w.fireCd <= 0 && w.stealthT <= 0) {
+    const sp = getAnimal(w.speciesId), tier = getTier(w.xp);
+    const dmg = (7 + w.stats.atk * 1.75) * tier.dmgMul * b.dmgMul * (w.rageT > 0 ? 1.4 : 1);
+    const bSpd = 350 + w.stats.vis * 22;
+    const leadT = clamp(dist(w, fireTarget) / bSpd, 0, 0.32);
+    const ang = Math.atan2(fireTarget.y + fireTarget.vy * leadT * 0.5 - w.y, fireTarget.x + fireTarget.vx * leadT * 0.5 - w.x) + rand(-0.04, 0.04);
+    state.bullets.push({ ownerId: w.id, color: sp.proj, isPlayer: w.isPlayer, x: w.x + Math.cos(ang) * (w.radius + 5), y: w.y + Math.sin(ang) * (w.radius + 5), vx: Math.cos(ang) * bSpd, vy: Math.sin(ang) * bSpd, dmg, life: (shootRange * 1.18) / bSpd, radius: w.level >= 4 ? 6.8 : 5.2 });
+    w.fireCd = Math.max(0.45, 0.96 - w.stats.spd * 0.025 - w.level * 0.03);
+    sfx.shoot(w.isPlayer);
+  }
+}
+
+function grantXp(w, amount, heal) {
+  const b = currentBiome(), oldLv = w.level;
+  w.xp += amount * b.xpMul;
+  const tier = getTier(w.xp);
+  if (tier.lv > oldLv) {
+    w.level = tier.lv; w.radius = tier.radius;
+    const newMax = 195 + w.stats.def * 30 + tier.hpBonus;
+    w.hp = Math.min(newMax, w.hp + (newMax - w.maxHp) + 45);
+    w.maxHp = newMax;
+    spawnParticles(w.x, w.y, ["#ffd166", "#ff7b3b", "#43d9a3"], 16, 175);
+    addFloatText(w.x, w.y - w.radius - 12, `👑 变胖 Lv.${w.level}!`, "#d95d00");
+    if (w.isPlayer || w.level >= 4) {
+      if (typeof addFeed === "function") addFeed(`👑 <b>${w.name}</b> 进化到 Lv.${w.level}！`, w.isPlayer ? "player" : "evo");
+      if (w.isPlayer && typeof showBanner === "function") { sfx.grow(); showBanner(`👑 吃胖进化！你变成了 Lv.${w.level} ${tier.name}！`); }
+    }
+  } else if (heal > 0) w.hp = Math.min(w.maxHp, w.hp + heal);
+}
+
+function eliminateWarrior(victim, killer) {
+  if (!victim.alive) return;
+  const b = currentBiome();
+  victim.alive = false; victim.deathTime = state.time;
+  victim.killedBy = killer ? killer.name : "🌊 涨潮水圈";
+  victim.killedByLevel = killer ? killer.level : 0;
+  state.eliminationsOrder.push(victim);
+  spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
+  state.shake = Math.max(state.shake, victim.isPlayer || (killer && killer.isPlayer) ? 8 : 3);
+  sfx.bonk(victim.isPlayer || (killer && killer.isPlayer));
+
+  const cores = (victim.level >= 3 ? 2 : 1) + b.extraCoreDrop;
+  for (let i = 0; i < cores; i++) spawnOrb(true, victim.x + rand(-20, 20), victim.y + rand(-20, 20), 30 + victim.level * 6);
+
+  if (killer) {
+    killer.kills++; grantXp(killer, 24 + victim.level * 10, 22);
+    addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
+    if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
+  } else {
+    if (typeof addFeed === "function") addFeed(`🌊 <b>${victim.name}</b> 被水圈冲晕了`, victim.isPlayer ? "player" : "storm");
+  }
+
+  if (victim.isPlayer && state.mode !== "royale") {
+    finishMatch(state.warriors.find(w => w.alive) || null, true);
+  } else if (victim.isPlayer && state.mode === "royale" && typeof showBanner === "function") {
+    const rem = state.warriors.filter(w => w.alive).length;
+    showBanner(`💫 你获得第 ${rem + 1} 名！看看谁笑到最后…`, "danger");
+  }
+}
+
+function stepSimulation(dt) {
+  if (!state.running || state.paused || state.matchOver) return;
+  const b = currentBiome();
+  const bKind = state.activeLevelBattle?.kind;
+  state.time += dt;
+  state.shake = Math.max(0, state.shake - dt * 24);
+  const alive = state.warriors.filter(w => w.alive);
+
+  if (state.mode === "level_battle") {
+    if (bKind === "drowning_cat") {
+      state.zone.radius = Math.max(120, state.zone.radius - 10 * dt);
+      if (state.orbs.length < 16 && state.rng() < dt * 8) {
+        const ang = rand(-0.65, 0.65), r = state.zone.radius + rand(45, 110);
+        spawnOrb(false, clamp(state.zone.x + Math.cos(ang) * r, 40, WORLD_W - 40), clamp(state.zone.y + Math.sin(ang) * r, 40, WORLD_H - 40), 2);
+      }
+    } else if (bKind === "beach_survive" || bKind === "v0_test") {
+      state.zone.radius = Math.max(140, state.zone.radius - 16 * dt);
+      if (state.orbs.length < 18 && state.rng() < dt * 6) spawnOrb(false);
+    } else if (bKind === "six_skirmish" || bKind === "six_top3" || bKind === "ten_grad_exam" || bKind === "escape_trial" || bKind === "fuzzy_showcase") {
+      if (state.time > 6) state.zone.radius = Math.max(110, state.zone.radius - 7 * dt);
+      if (state.orbs.length < 20 && state.rng() < dt * 7) spawnOrb(state.rng() < 0.2);
+    }
+    if (state.time >= state.maxMatchTime) {
+      finishMatch(state.warriors.find(w => w.isPlayer && w.alive) || null, false);
+      return;
+    }
+  } else {
+    const startSec = state.mode === "warmup" ? Math.max(12, b.stormStart * 0.6) : b.stormStart;
+    if (state.time > startSec) {
+      const finalCrunch = state.time > 95 || alive.length <= 3;
+      const rate = (finalCrunch ? b.stormRate * 1.65 : b.stormRate) * (state.mode === "warmup" ? 1.15 : 1);
+      state.zone.radius = Math.max(finalCrunch ? 0 : state.zone.minRadius, state.zone.radius - rate * dt);
+    }
+    const targetOrbs = alive.length <= 3 ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
+    if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < 0.16);
+  }
+
+  for (const w of alive) {
+    if (w.hitFlash > 0) w.hitFlash = Math.max(0, w.hitFlash - dt * 5);
+    evaluateAndSteer(w, dt, alive);
+    if (Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
+      const mul = bKind === "drowning_cat" ? 6.2 : 1;
+      const sd = (7 + (state.time > 95 ? 14 : (state.time > 60 ? 5 : 0))) * b.stormDmgMul * mul * dt;
+      w.hp -= sd; w.stormDamageTaken += sd; w.lastHitTime = state.time;
+      if (w.hp <= 0) eliminateWarrior(w, null);
+    }
+  }
+
+  for (let i = 0; i < alive.length; i++) {
+    for (let j = i + 1; j < alive.length; j++) {
+      const a = alive[i], c = alive[j];
+      if (!a.alive || !c.alive) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 0.01, minD = a.radius + c.radius + 3;
+      if (d < minD) { const p = (minD - d) * 0.5; a.x -= (dx / d) * p; a.y -= (dy / d) * p; c.x += (dx / d) * p; c.y += (dy / d) * p; }
+    }
+  }
+
+  for (let i = state.orbs.length - 1; i >= 0; i--) {
+    const orb = state.orbs[i]; orb.pulse += dt * 4.5;
+    let eaten = false;
+    for (const w of alive) {
+      if (!w.alive) continue;
+      if (dist(w, orb) < w.radius + orb.radius + 4) {
+        w.orbsEaten++;
+        grantXp(w, orb.value, bKind === "drowning_cat" ? 2 : orb.heal);
+        spawnParticles(orb.x, orb.y, orb.isSuper ? ["#ffd166", "#ff8c42"] : ["#ff5c8a", "#43d9a3"], orb.isSuper ? 10 : 5, 110);
+        if (w.isPlayer) sfx.eat(orb.isSuper);
+        eaten = true; break;
+      }
+    }
+    if (eaten) state.orbs.splice(i, 1);
+  }
+
+  const byId = new Map(state.warriors.map(w => [w.id, w]));
+  for (let i = state.bullets.length - 1; i >= 0; i--) {
+    const bl = state.bullets[i];
+    if (bl.homingId != null) {
+      const tgt = byId.get(bl.homingId);
+      if (tgt && tgt.alive && tgt.stealthT <= 0) {
+        const desired = Math.atan2(tgt.y - bl.y, tgt.x - bl.x), sp = Math.hypot(bl.vx, bl.vy) || 280;
+        bl.vx += (Math.cos(desired) * sp - bl.vx) * Math.min(1, dt * 3.8);
+        bl.vy += (Math.sin(desired) * sp - bl.vy) * Math.min(1, dt * 3.8);
+      }
+    }
+    bl.x += bl.vx * dt; bl.y += bl.vy * dt; bl.life -= dt;
+    if (bl.life <= 0 || bl.x < 0 || bl.x > WORLD_W || bl.y < 0 || bl.y > WORLD_H) { state.bullets.splice(i, 1); continue; }
+    let hit = false;
+    for (const w of alive) {
+      if (!w.alive || w.id === bl.ownerId) continue;
+      if (dist(bl, w) <= w.radius + bl.radius) {
+        const fd = bl.dmg * (1 - Math.min(0.42, w.stats.def * 0.038)) * (w.shieldT > 0 ? 0.3 : 1);
+        w.hp -= fd; w.hitFlash = 1; w.lastHitTime = state.time;
+        if (bl.slow) w.slowT = Math.max(w.slowT, bl.slow);
+        if (bl.knock) { const ka = Math.atan2(bl.vy, bl.vx); w.vx += Math.cos(ka) * bl.knock; w.vy += Math.sin(ka) * bl.knock; }
+        const sh = byId.get(bl.ownerId); if (sh) sh.damageDealt += fd;
+        spawnParticles(bl.x, bl.y, bl.freezeFx ? ["#90e0ef", "#ffffff"] : ["#ffffff", bl.color], 6, 115);
+        if (w.hp <= 0) eliminateWarrior(w, sh || null);
+        hit = true; break;
+      }
+    }
+    if (hit) state.bullets.splice(i, 1);
+  }
+
+  for (let i = state.skillWaves.length - 1; i >= 0; i--) { const sw = state.skillWaves[i]; sw.life -= dt; sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 11); if (sw.life <= 0) state.skillWaves.splice(i, 1); }
+  for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.93; p.vy *= 0.93; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
+  for (let i = state.floatTexts.length - 1; i >= 0; i--) { const f = state.floatTexts[i]; f.y += f.vy * dt; f.life -= dt; if (f.life <= 0) state.floatTexts.splice(i, 1); }
+
+  const rem = state.warriors.filter(w => w.alive);
+  if (bKind === "drowning_cat") {
+    if (!state.warriors[0].alive) finishMatch(null, true);
+  } else if (bKind === "finish_weak_trial") {
+    if (state.warriors[0].kills >= 1 || !state.warriors[0].alive) finishMatch(state.warriors[0].alive ? state.warriors[0] : null, false);
+  } else if (rem.length <= 1) {
+    finishMatch(rem[0] || null, false);
+  }
+}
+
+// =========================================================================
+// UNIFIED SCENARIO LAUNCHER FOR ALL 30 LEVELS + FREE WARMUP / ROYALE
+// =========================================================================
+function resetArenaBase(seed, biomeIdx) {
+  state.seed = seed; state.rng = createRNG(seed); state.biomeIdx = biomeIdx;
+  generateDecos();
+  state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.shake = 0; state.speedMul = 1;
+  state.orbs = []; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
+  state.feed = []; state.eliminationsOrder = []; state.inspectedId = null;
+}
+
+function setupLevelBattle(lvl, customRules, customSkill) {
+  const b = lvl.battle;
+  state.mode = "level_battle";
+  state.activeLevelBattle = b;
+  resetArenaBase(b.seed || (202600 + lvl.id), b.biomeIdx || 0);
+  state.maxMatchTime = b.durationSec || 15;
+
+  const mySpId = lvl.forceSpecies || state.selectedAnimalId;
+  const mySp = getAnimal(mySpId);
+  const myName = state.playerName || mySp.name;
+  const rules = customRules || state.playerRules;
+  const skill = customSkill || state.playerSkillTrigger || mySp.skill.bestTrigger;
+  const k = b.kind;
+
+  if (k === "v0_test") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 460, minRadius: 120 };
+    const v0Rules = compileChineseStrategy("", { strictFuzzy: true }).rules;
+    state.warriors = [createWarrior(0, 6, `${myName} (呆呆兽)`, mySpId, mySp.stats, "", v0Rules, { isPlayer: true, skillTrigger: "spam", x: WORLD_W / 2, y: WORLD_H / 2, initialSkillCd: 0.4, hpOverride: 210 })];
+    ["fox", "bear", "corgi", "dino", "penguin"].forEach((sid, i) => {
+      const bsp = getAnimal(sid), ang = (i / 5) * Math.PI * 2;
+      state.warriors.push(createWarrior(i + 1, 6, bsp.name, sid, bsp.stats, PRESETS.berserker, compileChineseStrategy(PRESETS.berserker).rules, { isPlayer: false, x: WORLD_W / 2 + Math.cos(ang) * 320, y: WORLD_H / 2 + Math.sin(ang) * 230 }));
+    });
+    for (let i = 0; i < 14; i++) spawnOrb(i < 2);
+  } else if (k === "drowning_cat") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 330, minRadius: 120 };
+    const fullRules = [...rules.map((r, i) => ({ ...r, priority: i + 1 })), { id: "fb", priority: 9, condition: { type: "always" }, action: { type: "roam_center" }, label: "🐾 四处逛逛" }];
+    state.warriors = [createWarrior(0, 1, "贪吃大橘", "cat", getAnimal("cat").stats, "", fullRules, { isPlayer: true, skillTrigger: "none", x: WORLD_W / 2 + 375, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 158 })];
+    for (let i = 0; i < 14; i++) { const ang = -0.55 + (i / 13) * 1.1, rr = 385 + (i % 3) * 32; spawnOrb(false, WORLD_W / 2 + Math.cos(ang) * rr, WORLD_H / 2 + Math.sin(ang) * rr, 2); }
+  } else if (k === "beach_survive" || k === "fuzzy_showcase" || k === "escape_trial") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 460, minRadius: 130 };
+    const botCnt = b.bots || 3;
+    state.warriors = [createWarrior(0, botCnt + 1, myName, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 + 120, y: WORLD_H / 2 })];
+    for (let i = 0; i < botCnt; i++) {
+      const sp = ANIMALS[(i + 3) % ANIMALS.length];
+      state.warriors.push(createWarrior(i + 1, botCnt + 1, sp.name, sp.id, sp.stats, PRESETS.turtle, compileChineseStrategy(PRESETS.turtle).rules, { isPlayer: false }));
+    }
+    for (let i = 0; i < 20; i++) spawnOrb(i < 2);
+  } else if (k === "three_bears") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 520, minRadius: 200 };
+    state.warriors = [createWarrior(0, 4, myName, mySpId, { spd: 8, atk: 5, vis: 5, def: 4 }, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2, y: WORLD_H / 2, hpOverride: 260 })];
+    const chase = [{ id: "b", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 围追堵截" }];
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2;
+      state.warriors.push(createWarrior(i + 1, 4, `追兵棕熊${i + 1}`, "bear", { spd: 4, atk: 6, vis: 7, def: 6 }, "", chase, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + Math.cos(ang) * 260, y: WORLD_H / 2 + Math.sin(ang) * 200, hpOverride: 380 }));
+    }
+    for (let i = 0; i < 16; i++) spawnOrb(false);
+  } else if (k === "spam_bear") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 560, minRadius: 240 };
+    const bearRules = [{ id: "c3_a", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 冲上去拍晕" }];
+    const bear = createWarrior(0, 2, "糊涂憨棕熊", "bear", { spd: 5, atk: 8, vis: 5, def: 3 }, "", bearRules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 350, y: WORLD_H / 2, initialSkillCd: 0.25, hpOverride: 195 });
+    const rival = createWarrior(1, 2, "擂台铁头鸭", "duck", { spd: 5, atk: 8, vis: 5, def: 3 }, "", [{ id: "r_a", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🦆 正面决斗" }], { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 350, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 225 });
+    state.warriors = [bear, rival];
+  } else if (k === "heal_cat_duel") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 560, minRadius: 240 };
+    const atkR = [{ id: "ca", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐱 正面决斗" }];
+    const cat = createWarrior(0, 2, "大橘猫", "cat", { spd: 5, atk: 9, vis: 5, def: 3 }, "", atkR, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 330, y: WORLD_H / 2, initialSkillCd: 0.3, hpOverride: 205 });
+    const rival = createWarrior(1, 2, "铁头鸭对手", "duck", { spd: 5, atk: 9, vis: 5, def: 3 }, "", atkR, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 330, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 235 });
+    state.warriors = [cat, rival];
+  } else if (k === "hero_skill_duel") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 520, minRadius: 160 };
+    const atkR = [{ id: "ha", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🥊 擂台单挑" }];
+    const hero = createWarrior(0, 2, myName, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 260, y: WORLD_H / 2, initialSkillCd: 1.0, hpOverride: 265 });
+    const boss = createWarrior(1, 2, "擂主·铁头鸭", "duck", { spd: 5, atk: 6, vis: 5, def: 4 }, "", atkR, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 260, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 215 });
+    state.warriors = [hero, boss];
+    for (let i = 0; i < 8; i++) spawnOrb(i < 2);
+  } else if (k === "zombie_fox") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 520, minRadius: 260 };
+    const fullRules = [...rules.map((r, i) => ({ ...r, priority: i + 1 })), { id: "fb", priority: 9, condition: { type: "always" }, action: { type: "roam_center" }, label: "🐾 四处逛逛" }];
+    const fox = createWarrior(0, 3, "莽撞小狐狸", "fox", { spd: 9, atk: 4, vis: 6, def: 2 }, "", fullRules, { isPlayer: true, skillTrigger: "none", x: WORLD_W / 2, y: WORLD_H / 2, hpOverride: 240, startHp: 122 });
+    const bearR = [{ id: "ba", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 追击" }];
+    state.warriors = [
+      fox,
+      createWarrior(1, 3, "壮棕熊A", "bear", { spd: 4, atk: 8, vis: 7, def: 8 }, "", bearR, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 - 210, y: WORLD_H / 2 - 60, hpOverride: 420 }),
+      createWarrior(2, 3, "壮棕熊B", "bear", { spd: 4, atk: 8, vis: 7, def: 8 }, "", bearR, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 210, y: WORLD_H / 2 + 60, hpOverride: 420 })
+    ];
+  } else if (k === "finish_weak_trial") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 500, minRadius: 180 };
+    const hero = createWarrior(0, 3, myName, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 180, y: WORLD_H / 2, hpOverride: 280 });
+    const roam = [{ id: "rm", priority: 1, condition: { type: "always" }, action: { type: "roam_center" }, label: "🐾 溜达" }];
+    const w1 = createWarrior(1, 3, "残血小鸭", "duck", { spd: 3, atk: 3, vis: 4, def: 2 }, "", roam, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 60, y: WORLD_H / 2 - 40, hpOverride: 220, startHp: 75 });
+    const w2 = createWarrior(2, 3, "残血胖鹅", "penguin", { spd: 3, atk: 3, vis: 4, def: 2 }, "", roam, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 120, y: WORLD_H / 2 + 60, hpOverride: 220, startHp: 75 });
+    state.warriors = [hero, w1, w2];
+    spawnOrb(true, WORLD_W / 2 - 40, WORLD_H / 2, 30);
+    for (let i = 0; i < 8; i++) spawnOrb(false);
+  } else if (k === "kite_bear_trial") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 520, minRadius: 240 };
+    const fox = createWarrior(0, 2, "风筝小狐狸", "fox", { spd: 8, atk: 5, vis: 8, def: 2 }, "", rules, { isPlayer: true, skillTrigger: "enemy_close", x: WORLD_W / 2 - 150, y: WORLD_H / 2, hpOverride: 220 });
+    const bear = createWarrior(1, 2, "慢速大棕熊", "bear", { spd: 3, atk: 9, vis: 5, def: 8 }, "", [{ id: "ba", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 追着拍" }], { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 150, y: WORLD_H / 2, hpOverride: 420 });
+    state.warriors = [fox, bear];
+  } else if (k === "duel_v0") {
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 380, minRadius: 50 };
+    const hero = createWarrior(0, 2, `${myName} (进化版)`, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 160, y: WORLD_H / 2 });
+    const v0Rules = compileChineseStrategy("", { strictFuzzy: true }).rules;
+    const oldSelf = createWarrior(1, 2, `第1关的自己 (v0)`, mySpId, mySp.stats, "", v0Rules, { isPlayer: false, skillTrigger: "spam", x: WORLD_W / 2 + 160, y: WORLD_H / 2, hpOverride: 190 });
+    state.warriors = [hero, oldSelf];
+    for (let i = 0; i < 10; i++) spawnOrb(i < 2);
+  } else if (k === "six_skirmish" || k === "six_top3" || k === "ten_grad_exam") {
+    const total = k === "ten_grad_exam" ? 10 : 6;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: total > 6 ? 600 : 520, minRadius: 80 };
+    const fullRules = rules.some(r => r.condition.type === "always") ? rules : [...rules, { id: "fb", priority: rules.length + 1, condition: { type: "always" }, action: { type: "roam_center" }, label: "🐾 四处逛逛" }];
+    state.warriors = [createWarrior(0, total, myName, mySpId, mySp.stats, "", fullRules, { isPlayer: true, skillTrigger: skill })];
+    for (let i = 1; i < total; i++) {
+      const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+      state.warriors.push(createWarrior(i, total, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+    }
+    for (let i = 0; i < (total > 6 ? 28 : 20); i++) spawnOrb(i < 3);
+  }
+}
+
+function evaluateLevelBattleOutcome(lvl, player, rank) {
+  const k = lvl.battle.kind;
+  if (k === "v0_test" || k === "fuzzy_showcase") return { passed: true, msg: `哈哈，你亲眼看到了没写清逻辑时有多搞笑！` };
+  if (k === "drowning_cat") {
+    const ok = player && player.alive && state.time >= lvl.battle.durationSec - 0.1;
+    return { passed: ok, msg: ok ? "大橘猫乖乖先跑回安全圈，完美活满 12 秒！" : "大橘猫还是冲去圈外捡草莓淹晕了！回去把「🌊 涨潮水圈来了」移到第 1 条！" };
+  }
+  if (k === "zombie_fox") {
+    const fleeHits = player?.ruleHits?.["c2_flee"] || 0;
+    const ok = player && player.alive && fleeHits > 0 && state.time >= lvl.battle.durationSec - 0.1;
+    return { passed: ok, msg: ok ? "漂亮！原本 0% 的开溜规则成功复活，小狐狸丝滑撑过 14 秒！" : "小狐狸还是没触发开溜被双熊拍晕了！把「💨 绕边开溜」移到「🐻 硬刚到底」前面！" };
+  }
+  if (k === "spam_bear" || k === "heal_cat_duel") {
+    const rival = state.warriors.find(w => !w.isPlayer);
+    const ok = player && player.alive && rival && !rival.alive && player.skillsEffective >= 1;
+    return { passed: ok, msg: ok ? "绝招精准命中，漂亮反杀对手！" : "绝招还是放早浪费冷却啦！回去选对触发条件再试一次！" };
+  }
+  if (k === "hero_skill_duel" || k === "duel_v0") {
+    const rival = state.warriors.find(w => !w.isPlayer);
+    const ok = player && player.alive && rival && !rival.alive;
+    return { passed: ok, msg: ok ? "完胜对手！这就是代码与逻辑进化的威力！" : "差点就赢了！检查一下绝招条件和秘籍再来一局！" };
+  }
+  if (k === "finish_weak_trial") {
+    const ok = player && player.alive && player.kills >= 1;
+    return { passed: ok, msg: ok ? "精准收割残血，拍晕 1 只对手通关！" : "还没拍晕残血对手哦！确保写了「专挑体力不到 50% 的追着拍」再试！" };
+  }
+  if (k === "six_top3" || k === "ten_grad_exam") {
+    const limit = k === "ten_grad_exam" ? 4 : 3;
+    const ok = (player && player.alive) || rank <= limit;
+    return { passed: ok, msg: ok ? `太强了！拿到第 ${rank} 名，顺利通过本关考验！` : `本场第 ${rank} 名，差一点进前 ${limit} 名！微调秘籍再战一次！` };
+  }
+  // Default survival trials: beach_survive, escape_trial, three_bears, six_skirmish, kite_bear_trial
+  const ok = player && player.alive;
+  return { passed: ok, msg: ok ? `稳稳活满 ${lvl.battle.durationSec} 秒，漂亮通关！` : `撑了 ${Math.round(player ? player.deathTime : 0)} 秒晕倒了，再微调一下试试！` };
+}
+
+function setupWarmupMatch(playerName, sameSeed = true) {
+  state.mode = "warmup"; state.activeLevelBattle = null;
+  const seed = sameSeed ? state.lastWarmupSeed : Math.floor(10000 + Math.random() * 89999);
+  state.lastWarmupSeed = seed;
+  resetArenaBase(seed, state.biomeIdx);
+  state.maxMatchTime = 180;
+  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 540, minRadius: 60 };
+  state.warriors = [createWarrior(0, 6, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
+  for (let i = 0; i < 5; i++) {
+    const sp = ANIMALS[(i + 2) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+    state.warriors.push(createWarrior(i + 1, 6, `${CLASSMATE_NAMES[i]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+  }
+  for (let i = 0; i < Math.floor(22 * currentBiome().orbDensity); i++) spawnOrb(i < 3);
+}
+
+function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = []) {
+  state.mode = "royale"; state.activeLevelBattle = null;
+  if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
+  state.royaleRound++;
+  resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
+  state.maxMatchTime = 240;
+  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
+  state.warriors = [createWarrior(0, 30, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
+
+  // Fill slots with real submitted classmates first, then pad to 30 with bots!
+  const realPeers = Array.isArray(classRoster)
+    ? classRoster.filter(r => r && r.petName && r.petName !== playerName).slice(0, 29)
+    : [];
+  let idx = 1;
+  for (const peer of realPeers) {
+    const sp = getAnimal(peer.speciesId);
+    const strat = peer.strategyText || PRESETS.reaper;
+    const comp = compileChineseStrategy(strat);
+    state.warriors.push(createWarrior(idx, 30, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, comp.rules, {
+      isPlayer: false, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
+    }));
+    idx++;
+  }
+  for (let i = idx - 1; i < 29; i++) {
+    const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+    state.warriors.push(createWarrior(i + 1, 30, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+  }
+  for (let i = 0; i < Math.floor(44 * currentBiome().orbDensity); i++) spawnOrb(i < 6);
+}
