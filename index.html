@@ -632,6 +632,7 @@ body.bigscreen-mode header { display: none; }
             <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
             <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
             <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
+            <button class="btn btn-sm btn-warn" id="btn-arena-switch-pet" style="display:none;">🐾 换宠物</button>
             <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
             <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
           </div>
@@ -691,6 +692,7 @@ body.bigscreen-mode header { display: none; }
           <div class="stage-footer spread">
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn" id="btn-ws-back-map">🗺️ 回30关地图</button>
+              <button class="btn btn-warn" id="btn-ws-switch-pet">🐾 换一只宠物</button>
               <button class="btn btn-code" id="btn-ws-peek-code">💻 看 Python</button>
               <button class="btn btn-purple" id="btn-ws-ai-translate" style="display:none;">🤖 AI 深度翻译</button>
             </div>
@@ -804,6 +806,26 @@ body.bigscreen-mode header { display: none; }
     </div>
   </div>
 
+  <!-- PET SWITCHER MODAL (Change Animal & Name Anytime in Free / 30-Royale Mode!) -->
+  <div class="modal-backdrop" id="pet-picker-modal">
+    <div class="modal" style="max-width:740px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:23px;">🐾 更换我的出战萌兽</h3>
+        <button class="btn btn-sm" id="btn-pet-picker-close">✕ 关闭</button>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <input type="text" id="picker-name-input" maxlength="10" placeholder="给新萌兽起个萌名..." />
+        <button class="btn" id="btn-picker-rand">🎲 随机萌名</button>
+      </div>
+      <div class="animal-grid" id="picker-animal-grid"></div>
+      <div class="mission-banner info" id="picker-skill-preview" style="padding:11px 15px;font-size:15.5px;"></div>
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-green btn-xl" id="btn-pet-picker-confirm">✅ 就选这只！</button>
+        <button class="btn btn-primary btn-xl" id="btn-pet-picker-royale">🏆 换好直接进 30 兽大乱斗！</button>
+      </div>
+    </div>
+  </div>
+
   <!-- BIOME MUTATION MODAL -->
   <div class="modal-backdrop" id="biome-modal">
     <div class="modal" style="max-width:640px;border-color:#9ce4c8;">
@@ -812,7 +834,8 @@ body.bigscreen-mode header { display: none; }
       <div class="modal-msg good" style="text-align:center;" id="bm-desc"></div>
       <div id="bm-code-slot"></div>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-        <button class="btn" id="bm-edit-btn">✏️ 回工坊改秘籍</button>
+        <button class="btn btn-warn" id="bm-switch-pet-btn">🐾 换一只宠物</button>
+        <button class="btn" id="bm-edit-btn">✏️ 改秘籍</button>
         <button class="btn btn-primary btn-xl" id="bm-go-btn">🚀 直接开打！</button>
       </div>
     </div>
@@ -4301,6 +4324,7 @@ function launchLevelBattle(lvl, customRules = null, customSkill = null) {
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = `第 ${lvl.id} 关实战`;
+  document.getElementById("btn-arena-switch-pet").style.display = "none";
   document.getElementById("btn-arena-next-biome").style.display = "none";
   document.getElementById("btn-arena-award").style.display = "none";
 
@@ -4321,6 +4345,7 @@ function launchFreeArena(mode, advanceBiome = false) {
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 30兽大乱斗` : `🎈 6兽热身`;
+  document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
@@ -4450,6 +4475,7 @@ function finishMatch(winner, earlyExit = false) {
     stats: [{ num: `#${rank}`, lbl: "全班排名" }, { num: `${surv}s`, lbl: "存活" }, { num: `${player.kills}`, lbl: "拍晕" }],
     msg: rank === 1 ? `你在 <b>${b.icon} ${b.name}</b> 称霸全场！换张新地图挑战连冠？` : `在 <b>${b.icon} ${b.name}</b> 被 <b>${player.killedBy}</b> 拍晕啦！换张生态地图或调一句秘籍复仇吧！`,
     buttons: [
+      { label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal("royale") },
       { label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() },
       { label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() },
       { label: "🏅 领进化奖状", cls: "btn-purple", onClick: () => openAwardView() }
@@ -4584,6 +4610,64 @@ function openMapModal() {
   document.getElementById("map-modal").classList.add("open");
 }
 
+let pickerDraftAnimalId = "cat";
+let pickerReturnContext = "workshop"; // "workshop" | "royale" | "biome"
+
+function openPetPickerModal(ctx = "workshop") {
+  pickerReturnContext = ctx;
+  pickerDraftAnimalId = state.selectedAnimalId;
+  if (state.view === "arena") state.paused = true;
+  document.getElementById("result-modal").classList.remove("open");
+  document.getElementById("biome-modal").classList.remove("open");
+
+  const nameIn = document.getElementById("picker-name-input");
+  nameIn.value = state.playerName;
+
+  const paintPicker = () => {
+    const sp = getAnimal(pickerDraftAnimalId);
+    const grid = document.getElementById("picker-animal-grid");
+    grid.innerHTML = ANIMALS.map(a => `
+      <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}">
+        <div class="em">${a.emoji}</div>
+        <div class="nm">${a.name}</div>
+      </div>
+    `).join("");
+    grid.querySelectorAll(".animal-card").forEach(el => {
+      el.onclick = () => {
+        pickerDraftAnimalId = el.dataset.aid;
+        paintPicker();
+        sfx.boing();
+      };
+    });
+    document.getElementById("picker-skill-preview").innerHTML =
+      `<b>${sp.emoji} ${sp.name}</b> · ${sp.skill.icon} 专属绝招「<b>${sp.skill.name}</b>」：${sp.skill.desc}`;
+  };
+  paintPicker();
+  document.getElementById("pet-picker-modal").classList.add("open");
+}
+
+function applyPickedPet(startRoyaleNow = false) {
+  const sp = getAnimal(pickerDraftAnimalId);
+  const nm = (document.getElementById("picker-name-input").value || "").trim() || sp.name;
+  state.selectedAnimalId = sp.id;
+  state.playerStats = { ...sp.stats };
+  state.playerName = nm;
+  state.playerSkillTrigger = sp.skill.bestTrigger;
+  saveProgress();
+  document.getElementById("pet-picker-modal").classList.remove("open");
+  sfx.win();
+
+  if (startRoyaleNow) {
+    launchFreeArena("royale", false);
+  } else if (state.view === "workshop") {
+    openWorkshop();
+  } else if (state.view === "award") {
+    openAwardView();
+  } else {
+    launchFreeArena("royale", false);
+  }
+}
+
 function openNextBiomeModal() {
   document.getElementById("result-modal").classList.remove("open");
   const prevB = currentBiome();
@@ -4678,6 +4762,20 @@ function init() {
   document.getElementById("btn-ws-peek-code").onclick = () => { compileWorkshopStrategy(); openCodePeekModal(() => getPlayerLiveCodeCard()); };
   document.getElementById("btn-ws-warmup").onclick = () => launchFreeArena("warmup", false);
   document.getElementById("btn-ws-royale").onclick = () => launchFreeArena("royale", false);
+  document.getElementById("btn-ws-switch-pet").onclick = () => openPetPickerModal("workshop");
+  document.getElementById("btn-arena-switch-pet").onclick = () => openPetPickerModal("royale");
+  document.getElementById("bm-switch-pet-btn").onclick = () => openPetPickerModal("biome");
+  document.getElementById("btn-pet-picker-close").onclick = () => {
+    document.getElementById("pet-picker-modal").classList.remove("open");
+    if (state.view === "arena" && !state.matchOver) state.paused = false;
+  };
+  document.getElementById("btn-picker-rand").onclick = () => {
+    document.getElementById("picker-name-input").value = FUN_NAMES[Math.floor(Math.random() * FUN_NAMES.length)];
+    sfx.boing();
+  };
+  document.getElementById("btn-pet-picker-confirm").onclick = () => applyPickedPet(false);
+  document.getElementById("btn-pet-picker-royale").onclick = () => applyPickedPet(true);
+
   document.getElementById("btn-ws-submit-pet").onclick = submitPetToClass;
   document.getElementById("btn-ws-ai-translate").onclick = translateWithBackendAI;
   document.getElementById("btn-platform-login").onclick = requestPlatformLogin;
@@ -4688,15 +4786,6 @@ function init() {
     document.getElementById("teacher-modal").classList.remove("open");
     launchFreeArena("royale", false);
   };
-
-  if (typeof window !== "undefined") {
-    window.addEventListener("message", e => {
-      if (e.source === window.parent && e.data && e.data.type === "rdfz:lesson-identity-changed") {
-        fetchPlatformSession();
-      }
-    });
-  }
-  fetchPlatformSession();
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {
@@ -4763,6 +4852,217 @@ function loop(ts) {
 
 init();
 requestAnimationFrame(loop);
+
+
+// ==== platform-session.js ====
+// Platform identity lifecycle. Bundled after app.js in the same script scope.
+// Deduplicates repeated rdfz:lesson-identity-changed snapshots so the first screen
+// NEVER enters a reload/flicker loop, while strictly isolating anonymous drafts
+// from logged-in student accounts.
+let platformProgressReady = false;
+let platformIdentityChanging = false;
+let lastIdentityKey = null;
+let sessionSeq = 0;
+
+const origScheduleServerSync = scheduleServerSync;
+const origSubmitPetToClass = submitPetToClass;
+const origTranslateWithBackendAI = translateWithBackendAI;
+
+function computeIdentityKey(sess) {
+  if (!sess) return "none";
+  return JSON.stringify([
+    Boolean(sess.hosted),
+    Boolean(sess.loggedIn),
+    String(sess.role || ""),
+    String(sess.student?.kind || ""),
+    String(sess.student?.id || ""),
+    String(sess.student?.classId || "")
+  ]);
+}
+
+function showPlatformBoundary(message) {
+  let note = document.getElementById("platform-data-boundary");
+  if (!note) {
+    note = document.createElement("div");
+    note.id = "platform-data-boundary";
+    note.setAttribute("role", "status");
+    note.style.cssText =
+      "padding:5px 18px;font-size:12.5px;font-weight:700;color:#7a5a30;background:#fff7e6;" +
+      "border-bottom:1.5px solid #ecdcc5;text-align:center;flex-shrink:0;";
+    const header = document.querySelector("header");
+    if (header) header.insertAdjacentElement("afterend", note);
+    else document.body.prepend(note);
+  }
+  note.textContent = message;
+}
+
+function resetInMemoryProfile() {
+  Object.assign(state, {
+    currentLevelId: 1,
+    completedLevels: [],
+    seenChapterLessons: [],
+    playerName: "干饭大橘",
+    selectedAnimalId: "cat",
+    playerStats: { ...getAnimal("cat").stats },
+    playerStrategyText: "",
+    playerSkillTrigger: "hp_65",
+    playerRules: [],
+    playerGuesses: [],
+    versions: [],
+    bestRank: null,
+    bestSurv: 0,
+    lastWarmupSurv: null,
+    studentNote: "",
+    levelDraftRules: [],
+    levelDraftSkill: "spam",
+    levelDraftEditVals: {},
+    levelDraftGuess: null,
+    running: false,
+    paused: false,
+    warriors: []
+  });
+}
+
+requestPlatformLogin = function () {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: "rdfz:lesson-identity" }, "*");
+  }
+};
+
+scheduleServerSync = function () {
+  if (!platformProgressReady || platformIdentityChanging) return;
+  origScheduleServerSync();
+};
+
+loadServerProgress = async function (seq) {
+  if (!IS_HTTP_SERVER || !platformSession.loggedIn) return;
+  platformProgressReady = false;
+  clearTimeout(syncTimer);
+  cachedClassRoster = [];
+  // Always start an authenticated session from a clean slate (never claim anonymous draft).
+  resetInMemoryProfile();
+  if (platformSession.student?.name) {
+    state.playerName = platformSession.student.name.slice(0, 12);
+  }
+  showPlatformBoundary("正在读取登录账号记录；匿名本地草稿单独保留，不会自动认领。");
+  try {
+    const response = await fetch("./api/progress", { credentials: "same-origin", cache: "no-store" });
+    if (seq !== sessionSeq) return;
+    if (!response.ok) throw new Error("PROGRESS_LOAD_FAILED");
+    const payload = await response.json();
+    if (seq !== sessionSeq) return;
+    if (!payload || typeof payload !== "object" || !("progress" in payload)) throw new Error("INVALID_PROGRESS");
+    const progress = payload.progress;
+    if (progress !== null && (typeof progress !== "object" || Array.isArray(progress))) throw new Error("INVALID_PROGRESS");
+    if (progress) {
+      state.currentLevelId = clamp(Number(progress.currentLevelId) || 1, 1, 30);
+      state.completedLevels = Array.isArray(progress.completedLevels)
+        ? progress.completedLevels.filter(id => Number.isInteger(id) && id >= 1 && id <= 30) : [];
+      state.seenChapterLessons = Array.isArray(progress.seenChapterLessons)
+        ? progress.seenChapterLessons.filter(id => Number.isInteger(id) && id >= 1 && id <= 6) : [];
+      for (const [key, limit] of [["playerName", 16], ["playerStrategyText", 600], ["studentNote", 400]]) {
+        if (typeof progress[key] === "string" && progress[key].trim()) state[key] = progress[key].slice(0, limit);
+      }
+      if (typeof progress.selectedAnimalId === "string" && ANIMALS.some(a => a.id === progress.selectedAnimalId)) {
+        state.selectedAnimalId = progress.selectedAnimalId;
+        state.playerStats = { ...getAnimal(state.selectedAnimalId).stats };
+      }
+      if (["hp_65", "enemy_close", "snack_near", "spam"].includes(progress.playerSkillTrigger)) {
+        state.playerSkillTrigger = progress.playerSkillTrigger;
+      }
+      state.bestRank = Number(progress.bestRank) > 0 ? Number(progress.bestRank) : null;
+      state.bestSurv = Math.max(0, Number(progress.bestSurv) || 0);
+    }
+    platformProgressReady = true;
+    updateHeaderBar();
+    openLevel(state.currentLevelId, true);
+    showPlatformBoundary(`已登录（${platformSession.student?.name || "同学"}）：后续操作自动保存到当前账号；匿名本地草稿单独保存，不自动认领。`);
+  } catch (_) {
+    if (seq !== sessionSeq) return;
+    updateHeaderBar();
+    openLevel(1, true);
+    showPlatformBoundary("账号记录读取失败，已暂停服务端保存和参战提交。请刷新重试；匿名本地草稿仍单独保留。");
+  }
+};
+
+fetchPlatformSession = async function () {
+  if (!IS_HTTP_SERVER || typeof fetch !== "function") return;
+  const mySeq = ++sessionSeq;
+  try {
+    const res = await fetch("./api/session", { credentials: "same-origin", cache: "no-store" });
+    if (mySeq !== sessionSeq || !res.ok) return;
+    const nextSession = await res.json();
+    if (mySeq !== sessionSeq) return;
+
+    const nextKey = computeIdentityKey(nextSession);
+    const isInitial = lastIdentityKey === null;
+    const changed = nextKey !== lastIdentityKey;
+
+    platformSession = nextSession;
+    updatePlatformUI();
+
+    // Critical anti-flicker guard: duplicate snapshots with identical identity do NOTHING!
+    if (!changed) return;
+    lastIdentityKey = nextKey;
+
+    if (nextSession.loggedIn) {
+      platformIdentityChanging = true;
+      await loadServerProgress(mySeq);
+      if (mySeq !== sessionSeq) return;
+      platformIdentityChanging = false;
+      await fetchClassRoster();
+    } else {
+      platformProgressReady = false;
+      platformIdentityChanging = false;
+      clearTimeout(syncTimer);
+      cachedClassRoster = [];
+      showPlatformBoundary("匿名本地草稿与登录后的服务端记录分开保存，不自动认领。点击「学生登录」后可保存课堂记录。");
+      // Only reset UI if we actually transitioned FROM a logged-in account back to anonymous!
+      if (!isInitial) {
+        resetInMemoryProfile();
+        loadProgress();
+        updateHeaderBar();
+        openLevel(state.currentLevelId, true);
+      }
+    }
+  } catch (_) {}
+};
+
+submitPetToClass = async function () {
+  if (platformSession.loggedIn && (!platformProgressReady || platformIdentityChanging)) {
+    showPlatformBoundary("账号记录尚未就绪，请等待加载完成；读取失败时请刷新重试。");
+    return;
+  }
+  return origSubmitPetToClass();
+};
+
+translateWithBackendAI = async function () {
+  if (platformSession.loggedIn && (!platformProgressReady || platformIdentityChanging)) {
+    showPlatformBoundary("请等待账号记录加载完成后再使用 AI 翻译。");
+    return;
+  }
+  return origTranslateWithBackendAI();
+};
+
+// Re-bind buttons to guarded wrappers
+document.getElementById("btn-platform-login").onclick = requestPlatformLogin;
+document.getElementById("btn-ws-submit-pet").onclick = submitPetToClass;
+document.getElementById("btn-ws-ai-translate").onclick = translateWithBackendAI;
+
+// Listen to host identity changes cleanly without reloading the iframe.
+window.addEventListener("message", event => {
+  if (event.source !== window.parent || event.data?.type !== "rdfz:lesson-identity-changed") return;
+  event.stopImmediatePropagation();
+  fetchPlatformSession();
+}, true);
+
+if (IS_HTTP_SERVER) {
+  const login = document.getElementById("btn-platform-login");
+  if (login) login.style.display = "inline-flex";
+  showPlatformBoundary("匿名本地草稿与登录后的服务端记录分开保存，不自动认领。点击「学生登录」后可保存课堂记录。");
+  // Trigger initial deduplicated session check cleanly
+  fetchPlatformSession();
+}
 
   </script>
 </body>

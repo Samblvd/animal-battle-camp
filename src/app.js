@@ -893,6 +893,7 @@ function launchLevelBattle(lvl, customRules = null, customSkill = null) {
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = `第 ${lvl.id} 关实战`;
+  document.getElementById("btn-arena-switch-pet").style.display = "none";
   document.getElementById("btn-arena-next-biome").style.display = "none";
   document.getElementById("btn-arena-award").style.display = "none";
 
@@ -913,6 +914,7 @@ function launchFreeArena(mode, advanceBiome = false) {
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 30兽大乱斗` : `🎈 6兽热身`;
+  document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
@@ -1042,6 +1044,7 @@ function finishMatch(winner, earlyExit = false) {
     stats: [{ num: `#${rank}`, lbl: "全班排名" }, { num: `${surv}s`, lbl: "存活" }, { num: `${player.kills}`, lbl: "拍晕" }],
     msg: rank === 1 ? `你在 <b>${b.icon} ${b.name}</b> 称霸全场！换张新地图挑战连冠？` : `在 <b>${b.icon} ${b.name}</b> 被 <b>${player.killedBy}</b> 拍晕啦！换张生态地图或调一句秘籍复仇吧！`,
     buttons: [
+      { label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal("royale") },
       { label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() },
       { label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() },
       { label: "🏅 领进化奖状", cls: "btn-purple", onClick: () => openAwardView() }
@@ -1176,6 +1179,64 @@ function openMapModal() {
   document.getElementById("map-modal").classList.add("open");
 }
 
+let pickerDraftAnimalId = "cat";
+let pickerReturnContext = "workshop"; // "workshop" | "royale" | "biome"
+
+function openPetPickerModal(ctx = "workshop") {
+  pickerReturnContext = ctx;
+  pickerDraftAnimalId = state.selectedAnimalId;
+  if (state.view === "arena") state.paused = true;
+  document.getElementById("result-modal").classList.remove("open");
+  document.getElementById("biome-modal").classList.remove("open");
+
+  const nameIn = document.getElementById("picker-name-input");
+  nameIn.value = state.playerName;
+
+  const paintPicker = () => {
+    const sp = getAnimal(pickerDraftAnimalId);
+    const grid = document.getElementById("picker-animal-grid");
+    grid.innerHTML = ANIMALS.map(a => `
+      <div class="animal-card ${a.id === pickerDraftAnimalId ? "selected" : ""}" data-aid="${a.id}">
+        <div class="em">${a.emoji}</div>
+        <div class="nm">${a.name}</div>
+      </div>
+    `).join("");
+    grid.querySelectorAll(".animal-card").forEach(el => {
+      el.onclick = () => {
+        pickerDraftAnimalId = el.dataset.aid;
+        paintPicker();
+        sfx.boing();
+      };
+    });
+    document.getElementById("picker-skill-preview").innerHTML =
+      `<b>${sp.emoji} ${sp.name}</b> · ${sp.skill.icon} 专属绝招「<b>${sp.skill.name}</b>」：${sp.skill.desc}`;
+  };
+  paintPicker();
+  document.getElementById("pet-picker-modal").classList.add("open");
+}
+
+function applyPickedPet(startRoyaleNow = false) {
+  const sp = getAnimal(pickerDraftAnimalId);
+  const nm = (document.getElementById("picker-name-input").value || "").trim() || sp.name;
+  state.selectedAnimalId = sp.id;
+  state.playerStats = { ...sp.stats };
+  state.playerName = nm;
+  state.playerSkillTrigger = sp.skill.bestTrigger;
+  saveProgress();
+  document.getElementById("pet-picker-modal").classList.remove("open");
+  sfx.win();
+
+  if (startRoyaleNow) {
+    launchFreeArena("royale", false);
+  } else if (state.view === "workshop") {
+    openWorkshop();
+  } else if (state.view === "award") {
+    openAwardView();
+  } else {
+    launchFreeArena("royale", false);
+  }
+}
+
 function openNextBiomeModal() {
   document.getElementById("result-modal").classList.remove("open");
   const prevB = currentBiome();
@@ -1270,6 +1331,20 @@ function init() {
   document.getElementById("btn-ws-peek-code").onclick = () => { compileWorkshopStrategy(); openCodePeekModal(() => getPlayerLiveCodeCard()); };
   document.getElementById("btn-ws-warmup").onclick = () => launchFreeArena("warmup", false);
   document.getElementById("btn-ws-royale").onclick = () => launchFreeArena("royale", false);
+  document.getElementById("btn-ws-switch-pet").onclick = () => openPetPickerModal("workshop");
+  document.getElementById("btn-arena-switch-pet").onclick = () => openPetPickerModal("royale");
+  document.getElementById("bm-switch-pet-btn").onclick = () => openPetPickerModal("biome");
+  document.getElementById("btn-pet-picker-close").onclick = () => {
+    document.getElementById("pet-picker-modal").classList.remove("open");
+    if (state.view === "arena" && !state.matchOver) state.paused = false;
+  };
+  document.getElementById("btn-picker-rand").onclick = () => {
+    document.getElementById("picker-name-input").value = FUN_NAMES[Math.floor(Math.random() * FUN_NAMES.length)];
+    sfx.boing();
+  };
+  document.getElementById("btn-pet-picker-confirm").onclick = () => applyPickedPet(false);
+  document.getElementById("btn-pet-picker-royale").onclick = () => applyPickedPet(true);
+
   document.getElementById("btn-ws-submit-pet").onclick = submitPetToClass;
   document.getElementById("btn-ws-ai-translate").onclick = translateWithBackendAI;
   document.getElementById("btn-platform-login").onclick = requestPlatformLogin;
@@ -1280,15 +1355,6 @@ function init() {
     document.getElementById("teacher-modal").classList.remove("open");
     launchFreeArena("royale", false);
   };
-
-  if (typeof window !== "undefined") {
-    window.addEventListener("message", e => {
-      if (e.source === window.parent && e.data && e.data.type === "rdfz:lesson-identity-changed") {
-        fetchPlatformSession();
-      }
-    });
-  }
-  fetchPlatformSession();
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {

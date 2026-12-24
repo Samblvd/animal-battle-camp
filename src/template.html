@@ -76,6 +76,7 @@
             <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
             <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
             <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
+            <button class="btn btn-sm btn-warn" id="btn-arena-switch-pet" style="display:none;">🐾 换宠物</button>
             <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
             <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
           </div>
@@ -135,6 +136,7 @@
           <div class="stage-footer spread">
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <button class="btn" id="btn-ws-back-map">🗺️ 回30关地图</button>
+              <button class="btn btn-warn" id="btn-ws-switch-pet">🐾 换一只宠物</button>
               <button class="btn btn-code" id="btn-ws-peek-code">💻 看 Python</button>
               <button class="btn btn-purple" id="btn-ws-ai-translate" style="display:none;">🤖 AI 深度翻译</button>
             </div>
@@ -248,6 +250,26 @@
     </div>
   </div>
 
+  <!-- PET SWITCHER MODAL (Change Animal & Name Anytime in Free / 30-Royale Mode!) -->
+  <div class="modal-backdrop" id="pet-picker-modal">
+    <div class="modal" style="max-width:740px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:23px;">🐾 更换我的出战萌兽</h3>
+        <button class="btn btn-sm" id="btn-pet-picker-close">✕ 关闭</button>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <input type="text" id="picker-name-input" maxlength="10" placeholder="给新萌兽起个萌名..." />
+        <button class="btn" id="btn-picker-rand">🎲 随机萌名</button>
+      </div>
+      <div class="animal-grid" id="picker-animal-grid"></div>
+      <div class="mission-banner info" id="picker-skill-preview" style="padding:11px 15px;font-size:15.5px;"></div>
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+        <button class="btn btn-green btn-xl" id="btn-pet-picker-confirm">✅ 就选这只！</button>
+        <button class="btn btn-primary btn-xl" id="btn-pet-picker-royale">🏆 换好直接进 30 兽大乱斗！</button>
+      </div>
+    </div>
+  </div>
+
   <!-- BIOME MUTATION MODAL -->
   <div class="modal-backdrop" id="biome-modal">
     <div class="modal" style="max-width:640px;border-color:#9ce4c8;">
@@ -256,7 +278,8 @@
       <div class="modal-msg good" style="text-align:center;" id="bm-desc"></div>
       <div id="bm-code-slot"></div>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-        <button class="btn" id="bm-edit-btn">✏️ 回工坊改秘籍</button>
+        <button class="btn btn-warn" id="bm-switch-pet-btn">🐾 换一只宠物</button>
+        <button class="btn" id="bm-edit-btn">✏️ 改秘籍</button>
         <button class="btn btn-primary btn-xl" id="bm-go-btn">🚀 直接开打！</button>
       </div>
     </div>
