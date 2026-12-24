@@ -3799,43 +3799,82 @@ function updatePlatformUI() {
   if (teacherBtn) teacherBtn.style.display = platformSession.isTeacher ? "inline-flex" : "none";
   if (aiBtn) aiBtn.style.display = "inline-flex";
   if (subBtn) subBtn.style.display = "inline-flex";
-  if (platformSession.loggedIn) startClassroomPoller();
+  if (IS_HTTP_SERVER) startClassroomPoller();
+}
+
+let globalToastTimer = null;
+function showGlobalToast(msg) {
+  let el = document.getElementById("global-classroom-toast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "global-classroom-toast";
+    el.style.cssText =
+      "position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9999;" +
+      "background:linear-gradient(90deg,#6d28d9,#d97706);color:#fff;font-weight:900;font-size:15px;" +
+      "padding:10px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(109,40,217,0.35);" +
+      "border:2px solid #fde68a;pointer-events:none;transition:opacity 0.25s ease;";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = "1";
+  clearTimeout(globalToastTimer);
+  globalToastTimer = setTimeout(() => { el.style.opacity = "0"; }, 4500);
+}
+
+let activePetPickerRepaint = null;
+
+async function pollClassroomState() {
+  if (!IS_HTTP_SERVER || typeof fetch !== "function") return;
+  try {
+    const res = await fetch("./api/match/current", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    let uiDirty = false;
+    if (Boolean(data.unlockAll) !== classroomUnlockAll) {
+      classroomUnlockAll = Boolean(data.unlockAll);
+      updateHeaderBar();
+      uiDirty = true;
+      if (classroomUnlockAll) {
+        showGlobalToast("🔓 老师已全班放行！所有关卡与 6 只隐藏彩蛋角色已解锁！");
+        sfx.win();
+      }
+    }
+    if (Boolean(data.teacherBossUnlocked) !== classroomTeacherBossUnlocked) {
+      classroomTeacherBossUnlocked = Boolean(data.teacherBossUnlocked);
+      uiDirty = true;
+      if (classroomTeacherBossUnlocked) {
+        showGlobalToast("👑 老师已解锁终极彩蛋：李老师 & 孙老师！快去选角体验！");
+        if (typeof showBanner === "function" && state.view === "arena") {
+          showBanner("👑 老师已解锁终极隐藏角色：李老师 & 孙老师！快去「换宠物」体验！");
+        }
+        sfx.win();
+      }
+    }
+    if (uiDirty) {
+      if (state.view === "level" && state.currentLevelId === 1) renderCurrentLevel();
+      const pickerModal = document.getElementById("pet-picker-modal");
+      if (pickerModal && pickerModal.classList.contains("open") && activePetPickerRepaint) {
+        activePetPickerRepaint();
+      }
+    }
+    const m = data.currentMatch;
+    if (m && m.matchId && m.matchId !== lastHandledMatchId) {
+      const ageMs = Date.now() - (Number(m.startedAt) || 0);
+      // Auto-join if teacher started this synchronized match within the last 30 seconds!
+      if (ageMs >= -5000 && ageMs <= 30000) {
+        lastHandledMatchId = m.matchId;
+        launchSynchronizedRoyale(m);
+      } else {
+        lastHandledMatchId = m.matchId;
+      }
+    }
+  } catch (_) {}
 }
 
 function startClassroomPoller() {
   if (!IS_HTTP_SERVER || classroomPollTimer) return;
-  const poll = async () => {
-    if (!platformSession.loggedIn) return;
-    try {
-      const res = await fetch("./api/match/current", { credentials: "same-origin", cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.unlockAll && !classroomUnlockAll) {
-        classroomUnlockAll = true;
-        updateHeaderBar();
-      }
-      if (Boolean(data.teacherBossUnlocked) !== classroomTeacherBossUnlocked) {
-        classroomTeacherBossUnlocked = Boolean(data.teacherBossUnlocked);
-        if (classroomTeacherBossUnlocked && typeof showBanner === "function") {
-          showBanner("👑 老师已手动解锁终极隐藏角色：李老师 & 孙老师！快去「换宠物」体验！");
-          sfx.win();
-        }
-      }
-      const m = data.currentMatch;
-      if (m && m.matchId && m.matchId !== lastHandledMatchId) {
-        const ageMs = Date.now() - (Number(m.startedAt) || 0);
-        // Auto-join if teacher started this synchronized match within the last 30 seconds!
-        if (ageMs >= -5000 && ageMs <= 30000) {
-          lastHandledMatchId = m.matchId;
-          launchSynchronizedRoyale(m);
-        } else {
-          lastHandledMatchId = m.matchId;
-        }
-      }
-    } catch (_) {}
-  };
-  poll();
-  classroomPollTimer = setInterval(poll, 2500);
+  pollClassroomState();
+  classroomPollTimer = setInterval(pollClassroomState, 2000);
 }
 
 function launchSynchronizedRoyale(syncMatch) {
@@ -4097,11 +4136,13 @@ async function teacherStartSyncMatch() {
 }
 
 async function teacherReleaseWholeClass() {
+  const body = document.getElementById("teacher-board-body");
   if (!IS_HTTP_SERVER) {
     classroomUnlockAll = true;
     updateHeaderBar();
     const relBtn = document.getElementById("btn-teacher-release-class");
     if (relBtn) relBtn.textContent = "✅ 全班已放行进工坊";
+    if (state.view === "level" && state.currentLevelId === 1) renderCurrentLevel();
     sfx.win();
     return;
   }
@@ -4117,8 +4158,12 @@ async function teacherReleaseWholeClass() {
       updateHeaderBar();
       const relBtn = document.getElementById("btn-teacher-release-class");
       if (relBtn) relBtn.textContent = "✅ 全班已放行进工坊";
+      if (state.view === "level" && state.currentLevelId === 1) renderCurrentLevel();
+      showGlobalToast("🔓 已全班放行！所有学生 2 秒内自动解锁全部关卡与隐藏彩蛋！");
       sfx.win();
     } else {
+      const errData = await res.json().catch(() => ({}));
+      if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 操作失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请先切换为教师身份")}</div>` + body.innerHTML;
       sfx.oops();
     }
   } catch (_) { sfx.oops(); }
@@ -4126,10 +4171,12 @@ async function teacherReleaseWholeClass() {
 
 async function teacherToggleBossUnlock() {
   const nextVal = !classroomTeacherBossUnlocked;
+  const body = document.getElementById("teacher-board-body");
   if (!IS_HTTP_SERVER) {
     classroomTeacherBossUnlocked = nextVal;
     const bossBtn = document.getElementById("btn-teacher-toggle-boss");
     if (bossBtn) bossBtn.textContent = nextVal ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
+    if (state.view === "level" && state.currentLevelId === 1) renderCurrentLevel();
     sfx.win();
     return;
   }
@@ -4144,8 +4191,12 @@ async function teacherToggleBossUnlock() {
       classroomTeacherBossUnlocked = nextVal;
       const bossBtn = document.getElementById("btn-teacher-toggle-boss");
       if (bossBtn) bossBtn.textContent = nextVal ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
+      if (state.view === "level" && state.currentLevelId === 1) renderCurrentLevel();
+      showGlobalToast(nextVal ? "👑 已向全班广播解锁：李老师 & 孙老师！" : "🔒 已收回李老师 & 孙老师彩蛋");
       sfx.win();
     } else {
+      const errData = await res.json().catch(() => ({}));
+      if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 解锁失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请先切换为教师身份")}</div>` + body.innerHTML;
       sfx.oops();
     }
   } catch (_) { sfx.oops(); }
@@ -4432,22 +4483,45 @@ function renderAdoptLevel(card, lvl, headerHtml) {
     };
     grid.appendChild(div);
   });
-  // Show locked secret characters with real icon + name; clicking previews their look & skill without selecting!
+  // Show secret & teacher boss characters (unlock dynamically when teacher unlocks or 30 levels completed!)
+  const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || classroomUnlockAll || platformSession.isTeacher;
+  const bossUnlocked = classroomTeacherBossUnlocked;
   const teaserBanner = document.createElement("div");
-  teaserBanner.style.cssText = "grid-column:1 / -1;margin-top:4px;padding:5px 10px;border-radius:10px;background:#f5f0e8;font-size:12.5px;font-weight:900;color:#8b7e78;display:flex;justify-content:space-between;";
-  teaserBanner.innerHTML = "<span>🔒 隐藏彩蛋角色（可点击预览形象与技能，暂不可选）</span><span>通关 30 关 / 老师解锁</span>";
+  teaserBanner.style.cssText = `grid-column:1 / -1;margin-top:4px;padding:5px 10px;border-radius:10px;background:${(secretsUnlocked || bossUnlocked) ? "linear-gradient(90deg,#ede9fe,#fef3c7)" : "#f5f0e8"};font-size:12.5px;font-weight:900;color:${(secretsUnlocked || bossUnlocked) ? "#6d28d9" : "#8b7e78"};display:flex;justify-content:space-between;`;
+  teaserBanner.innerHTML = bossUnlocked
+    ? "<span>👑 终极彩蛋已解封！点「李老师 / 孙老师」直接选用！</span><span>🔥 老师已解锁</span>"
+    : "<span>🔒 隐藏彩蛋角色（可点击预览形象与技能，解锁后可选）</span><span>通关 30 关 / 老师解锁</span>";
   grid.appendChild(teaserBanner);
   [...secrets, ...bosses].forEach(sp => {
+    const canPick = sp.teacherBoss ? bossUnlocked : secretsUnlocked;
     const div = document.createElement("div");
-    div.className = "animal-card";
-    div.style.cssText = "position:relative;opacity:0.6;cursor:pointer;filter:grayscale(0.45);";
-    div.title = sp.teacherBoss ? "👑 终极彩蛋：需教师手动解锁（点此预览技能）" : "🔒 完成全部 30 关解锁（点此预览技能）";
-    div.innerHTML = `<span style="position:absolute;top:4px;right:6px;font-size:11px;">🔒</span><div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
-    div.onclick = () => {
-      state.previewBounce = 1;
-      sfx.oops();
-      updatePreview(sp.id, sp.teacherBoss ? "🔒 需教师手动解锁" : "🔒 通关 30 关解锁");
-    };
+    div.className = `animal-card ${canPick && sp.id === state.selectedAnimalId ? "selected" : ""}`;
+    if (canPick) {
+      div.style.cssText = sp.teacherBoss
+        ? `position:relative;border-color:${sp.id === state.selectedAnimalId ? "#7c3aed" : "#c084fc"};background:${sp.id === state.selectedAnimalId ? "#f5f3ff" : "#faf5ff"};`
+        : `position:relative;border-color:${sp.id === state.selectedAnimalId ? "#ff6b2b" : "#f6c453"};background:${sp.id === state.selectedAnimalId ? "#fff4eb" : "#fffdf2"};`;
+      div.innerHTML = `<span style="position:absolute;top:4px;right:6px;font-size:11px;">${sp.teacherBoss ? "👑" : "✨"}</span><div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
+      div.onclick = () => {
+        grid.querySelectorAll(".animal-card").forEach(c => c.classList.remove("selected"));
+        div.classList.add("selected");
+        state.selectedAnimalId = sp.id;
+        state.playerStats = { ...sp.stats };
+        state.playerSkillTrigger = sp.skill.bestTrigger;
+        state.previewBounce = 1;
+        sfx.win();
+        updatePreview(sp.id, "");
+        saveProgress();
+      };
+    } else {
+      div.style.cssText = "position:relative;opacity:0.6;cursor:pointer;filter:grayscale(0.45);";
+      div.title = sp.teacherBoss ? "👑 终极彩蛋：需教师手动解锁（点此预览技能）" : "🔒 完成全部 30 关解锁（点此预览技能）";
+      div.innerHTML = `<span style="position:absolute;top:4px;right:6px;font-size:11px;">🔒</span><div class="em">${sp.emoji}</div><div class="nm">${sp.name}</div>`;
+      div.onclick = () => {
+        state.previewBounce = 1;
+        sfx.oops();
+        updatePreview(sp.id, sp.teacherBoss ? "🔒 需教师手动解锁" : "🔒 通关 30 关解锁");
+      };
+    }
     grid.appendChild(div);
   });
   updatePreview();
@@ -5169,10 +5243,9 @@ function openPetPickerModal(ctx = "workshop") {
   const nameIn = document.getElementById("picker-name-input");
   nameIn.value = state.playerName;
 
-  const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || platformSession.isTeacher;
-  const bossUnlocked = classroomTeacherBossUnlocked;
-
   const paintPicker = () => {
+    const secretsUnlocked = state.completedLevels.length >= 30 || isLevelCompleted(30) || classroomUnlockAll || platformSession.isTeacher;
+    const bossUnlocked = classroomTeacherBossUnlocked;
     const sp = getAnimal(pickerDraftAnimalId);
     const grid = document.getElementById("picker-animal-grid");
     const normals = ANIMALS.filter(a => !a.secret);
@@ -5235,8 +5308,10 @@ function openPetPickerModal(ctx = "workshop") {
     document.getElementById("picker-skill-preview").innerHTML =
       `<b>${sp.emoji} ${sp.name}</b> · ${sp.skill.icon} 专属绝招「<b>${sp.skill.name}</b>」：${sp.skill.desc}`;
   };
+  activePetPickerRepaint = paintPicker;
   paintPicker();
   document.getElementById("pet-picker-modal").classList.add("open");
+  pollClassroomState();
 }
 
 function applyPickedPet(startRoyaleNow = false) {
@@ -5592,6 +5667,7 @@ fetchPlatformSession = async function () {
 
     platformSession = nextSession;
     updatePlatformUI();
+    if (typeof pollClassroomState === "function") pollClassroomState();
 
     // Critical anti-flicker guard: duplicate snapshots with identical identity do NOTHING!
     if (!changed) return;

@@ -143,6 +143,7 @@ fetchPlatformSession = async function () {
 
     platformSession = nextSession;
     updatePlatformUI();
+    if (typeof pollClassroomState === "function") pollClassroomState();
 
     // Critical anti-flicker guard: duplicate snapshots with identical identity do NOTHING!
     if (!changed) return;

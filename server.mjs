@@ -318,9 +318,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, teacherBossUnlocked });
     }
 
-    // 5d. Lightweight Classroom Sync Poll (polled every 2.5s by logged-in students)
+    // 5d. Lightweight Classroom Sync Poll (polled every 2s by all classroom clients, including pre-login students)
     if (pathname === "/api/match/current" && req.method === "GET") {
-      if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录" });
       const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, currentMatch: null });
       const roster = await readJsonSafe(ROSTER_FILE, []);
       return sendJson(res, 200, {
