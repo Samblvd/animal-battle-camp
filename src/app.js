@@ -398,8 +398,24 @@ async function openTeacherDashboard() {
     if (bossBtn) bossBtn.textContent = classroomTeacherBossUnlocked ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
     const pauseBtn = document.getElementById("btn-teacher-pause-class");
     if (pauseBtn) pauseBtn.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
-    if (!students.length) {
-      body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
+    const seenKeys = new Set(students.map(s => s.userKey));
+    const mergedList = [...students];
+    for (const r of (roster || [])) {
+      if (r && r.userKey && !seenKeys.has(r.userKey)) {
+        seenKeys.add(r.userKey);
+        mergedList.push({
+          userKey: r.userKey,
+          studentName: r.studentName || "已提交参战账号",
+          playerName: r.petName || "萌兽",
+          selectedAnimalId: r.speciesId || "cat",
+          playerStrategyText: r.strategyText || "仅提交了参战作品",
+          completedLevels: [],
+          currentLevelId: 1
+        });
+      }
+    }
+    if (!mergedList.length) {
+      body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度或提交作品，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
     }
     const failPairs = Object.entries(failDistribution || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
@@ -413,10 +429,10 @@ async function openTeacherDashboard() {
     ` : "";
     body.innerHTML = `
       <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（支持最多 40 人同场）
+        全班已参与：${mergedList.length} 人 · 已提交参战萌兽：${roster.length} 只（支持最多 40 人同场）
       </div>
       ${failBarHtml}
-      ${students.map(s => {
+      ${mergedList.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
         const quizEntries = s.stageQuizScores && typeof s.stageQuizScores === "object" ? Object.entries(s.stageQuizScores) : [];
@@ -430,14 +446,20 @@ async function openTeacherDashboard() {
               <div style="font-weight:900;font-size:15.5px;">${sp.emoji} ${escapeHtml(s.studentName)}（${escapeHtml(s.playerName)}）</div>
               <div style="font-size:13px;color:var(--muted);margin-top:2px;">策略：${escapeHtml((s.playerStrategyText || "闯关中…").slice(0, 48))}</div>
             </div>
-            <div style="text-align:right;flex-shrink:0;">
-              <div style="font-family:var(--mono);font-weight:900;color:var(--orange-dark);font-size:16px;">${done} / 30 关</div>
-              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizLabel}</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+              <div style="text-align:right;">
+                <div style="font-family:var(--mono);font-weight:900;color:var(--orange-dark);font-size:16px;">${done} / 30 关</div>
+                <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizLabel}</div>
+              </div>
+              <button class="btn btn-sm teacher-del-stu" data-uk="${escapeHtml(s.userKey || "")}" data-nm="${escapeHtml(s.studentName || s.playerName || "该账号")}" style="padding:4px 9px;font-size:12px;color:#b91c1c;border-color:#fca5a5;" title="删除该账号存档与参战作品">🗑️ 删除</button>
             </div>
           </div>
         `;
       }).join("")}
     `;
+    body.querySelectorAll(".teacher-del-stu").forEach(btn => {
+      btn.onclick = () => teacherDeleteStudent(btn.dataset.uk, btn.dataset.nm);
+    });
   } catch (_) {
     body.innerHTML = "<div class='mission-banner feedback-err'>读取失败，请检查服务连接。</div>";
   }
@@ -588,6 +610,54 @@ async function teacherSendControl(payload, okToast) {
     } else {
       const errData = await res.json().catch(() => ({}));
       if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 总控失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请确认当前为教师身份")}</div>` + body.innerHTML;
+      sfx.oops();
+    }
+  } catch (_) { sfx.oops(); }
+}
+
+async function teacherDeleteStudent(userKey, displayName) {
+  if (!userKey) return;
+  if (typeof confirm === "function" && !confirm(`确定删除「${displayName}」的闯关存档与参战作品吗？（删除后不可恢复）`)) return;
+  const body = document.getElementById("teacher-board-body");
+  try {
+    const res = await fetch("./api/teacher/delete-student", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userKey })
+    });
+    if (res.ok) {
+      showGlobalToast(`🗑️ 已删除「${displayName}」的存档与参战作品`);
+      sfx.eat(false);
+      await openTeacherDashboard();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 删除失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请确认教师身份")}</div>` + body.innerHTML;
+      sfx.oops();
+    }
+  } catch (_) { sfx.oops(); }
+}
+
+async function teacherClearAllTestData() {
+  if (typeof confirm === "function" && !confirm("⚠️ 确定清空当前班级【全部学生存档、参战名单与课堂状态】吗？此操作不可恢复，建议仅在正式开课前清场测试数据时使用！")) return;
+  const body = document.getElementById("teacher-board-body");
+  try {
+    const res = await fetch("./api/teacher/clear-all", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: true })
+    });
+    if (res.ok) {
+      classroomUnlockAll = false;
+      classroomTeacherBossUnlocked = false;
+      classroomPausedByTeacher = false;
+      showGlobalToast("🧹 已清空全部测试数据，班级已恢复干净状态！");
+      sfx.win();
+      await openTeacherDashboard();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 清空失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请确认教师身份")}</div>` + body.innerHTML;
       sfx.oops();
     }
   } catch (_) { sfx.oops(); }
@@ -2137,6 +2207,7 @@ function init() {
   document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
   document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
+  document.getElementById("btn-teacher-clear-all").onclick = teacherClearAllTestData;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
   document.getElementById("btn-teacher-jump-class").onclick = () => {
     const lid = parseInt(document.getElementById("teacher-jump-level").value, 10) || 1;

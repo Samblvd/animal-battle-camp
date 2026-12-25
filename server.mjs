@@ -474,6 +474,46 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, room: updated });
     }
 
+    // 5c4. Teacher Cleanup: Delete a single student/test account (progress + roster entry)
+    if (pathname === "/api/teacher/delete-student" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可删除学生测试记录" });
+      const body = await readJsonBody(req);
+      const targetKey = String(body.userKey || "").trim();
+      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(targetKey)) {
+        return sendJson(res, 400, { error: "无效的学生标识" });
+      }
+      await withFileLock(targetKey, async () => {
+        const file = path.join(STUDENTS_DIR, `${targetKey}.json`);
+        try { await fs.unlink(file); } catch (err) { if (err?.code !== "ENOENT") throw err; }
+      });
+      await withFileLock("roster", async () => {
+        const roster = await readJsonSafe(ROSTER_FILE, []);
+        const filtered = roster.filter(r => r && r.userKey !== targetKey);
+        await atomicWriteJson(ROSTER_FILE, filtered);
+      });
+      return sendJson(res, 200, { ok: true, deleted: targetKey });
+    }
+
+    // 5c5. Teacher Cleanup: Clear all test accounts & roster before official class starts
+    if (pathname === "/api/teacher/clear-all" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可清空班级测试数据" });
+      await withFileLock("roster", async () => {
+        try {
+          const files = await fs.readdir(STUDENTS_DIR);
+          for (const f of files) {
+            if (f.endsWith(".json")) {
+              try { await fs.unlink(path.join(STUDENTS_DIR, f)); } catch {}
+            }
+          }
+        } catch {}
+        await atomicWriteJson(ROSTER_FILE, []);
+      });
+      await withFileLock("room", async () => {
+        await atomicWriteJson(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, round: 0, currentMatch: null });
+      });
+      return sendJson(res, 200, { ok: true });
+    }
+
     // 5d. Ultra-Lightweight Classroom Sync Poll (~220 bytes; NEVER returns roster or student PII!)
     if (pathname === "/api/match/current" && req.method === "GET") {
       const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, currentMatch: null });
