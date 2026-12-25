@@ -1444,8 +1444,24 @@ async function launchFreeArena(mode, advanceBiome = false) {
 }
 
 function nextLevelButton(curId) {
+  const isChapterEnd = curId % 5 === 0 && typeof openStageReviewModal === "function";
+  const chapterId = Math.ceil(curId / 5);
+  if (isChapterEnd) {
+    const goNext = () => {
+      if (curId >= 30) openWorkshop();
+      else openLevel(curId + 1);
+    };
+    return {
+      label: `🎓 阶段${chapterId}知识动画总结 & 随堂 3 题 →`,
+      cls: "btn-purple btn-xl",
+      onClick: () => {
+        document.getElementById("result-modal").classList.remove("open");
+        openStageReviewModal(chapterId, goNext);
+      }
+    };
+  }
   if (curId >= 30) {
-    return { label: "🎓 正式毕业！进入自由工坊与 30 兽大乱斗 →", cls: "btn-primary btn-xl", onClick: () => openWorkshop() };
+    return { label: "🎓 正式毕业！进入自由工坊与大乱斗 →", cls: "btn-primary btn-xl", onClick: () => openWorkshop() };
   }
   return { label: `进入第 ${curId + 1} 关 →`, cls: "btn-primary btn-xl", onClick: () => openLevel(curId + 1) };
 }
@@ -1719,7 +1735,10 @@ function openMapModal() {
       <div class="chapter-card">
         <div class="chapter-head">
           <span>${ch.icon} ${ch.title}</span>
-          <span style="font-size:13px;color:${bossDone ? "var(--mint-dark)" : "var(--muted)"};">${bossDone ? "✅ " + ch.badge : ch.badge}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:13px;color:${bossDone ? "var(--mint-dark)" : "var(--muted)"};">${bossDone ? "✅ " + ch.badge : ch.badge}</span>
+            ${(bossDone || classroomUnlockAll || platformSession.isTeacher) ? `<button class="btn btn-sm btn-purple map-stage-rev-btn" data-cid="${ch.id}" style="padding:2px 8px;font-size:12px;">🎓 总结&3题</button>` : ""}
+          </div>
         </div>
         <div class="lvl-dots">${btns}</div>
       </div>
@@ -1728,6 +1747,12 @@ function openMapModal() {
 
   document.getElementById("map-chapters").querySelectorAll(".lvl-btn:not(.locked)").forEach(btn => {
     btn.onclick = () => openLevel(parseInt(btn.dataset.lid, 10));
+  });
+  document.getElementById("map-chapters").querySelectorAll(".map-stage-rev-btn").forEach(btn => {
+    btn.onclick = () => {
+      document.getElementById("map-modal").classList.remove("open");
+      if (typeof openStageReviewModal === "function") openStageReviewModal(parseInt(btn.dataset.cid, 10), null);
+    };
   });
   const tBar = document.getElementById("map-teacher-bar");
   if (tBar) {
