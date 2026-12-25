@@ -1,15 +1,28 @@
-// Platform identity lifecycle. Bundled after app.js in the same script scope.
-// Deduplicates repeated rdfz:lesson-identity-changed snapshots so the first screen
-// NEVER enters a reload/flicker loop, while strictly isolating anonymous drafts
-// from logged-in student accounts.
+// =========================================================================
+// PLATFORM IDENTITY LIFECYCLE, SINGLE-SOURCE PROFILE SNAPSHOT & SERIAL SYNC
+// =========================================================================
+const SAVE_KEY = "animal_camp_30_v1";
+const IS_HTTP_SERVER = typeof location !== "undefined" && /^https?:/.test(location.protocol);
+let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey: null, isTeacher: false, aiEnabled: false, student: null };
+let cachedClassRoster = [];
+
+let platformProgressState = "idle"; // "idle" | "loading" | "ready" | "error"
 let platformProgressReady = false;
 let platformIdentityChanging = false;
 let lastIdentityKey = null;
-let sessionSeq = 0;
+let sessionCheckSeq = 0;
+let progressLoadSeq = 0;
 
-const origScheduleServerSync = scheduleServerSync;
-const origSubmitPetToClass = submitPetToClass;
-const origTranslateWithBackendAI = translateWithBackendAI;
+let syncTimer = null;
+let syncInFlight = false;
+let syncPendingSnapshot = null;
+let syncGeneration = 0;
+let lastLocalSaveOk = true;
+let syncHadError = false;
+
+function isPlatformWriteReady() {
+  return !platformSession.loggedIn || (platformProgressState === "ready" && !platformIdentityChanging);
+}
 
 function computeIdentityKey(sess) {
   if (!sess) return "none";
@@ -23,7 +36,7 @@ function computeIdentityKey(sess) {
   ]);
 }
 
-function showPlatformBoundary(message) {
+function showPlatformBoundary(message, actionBtn = null) {
   let note = document.getElementById("platform-data-boundary");
   if (!note) {
     note = document.createElement("div");
@@ -31,12 +44,24 @@ function showPlatformBoundary(message) {
     note.setAttribute("role", "status");
     note.style.cssText =
       "padding:5px 18px;font-size:12.5px;font-weight:700;color:#7a5a30;background:#fff7e6;" +
-      "border-bottom:1.5px solid #ecdcc5;text-align:center;flex-shrink:0;";
+      "border-bottom:1.5px solid #ecdcc5;text-align:center;flex-shrink:0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;";
     const header = document.querySelector("header");
     if (header) header.insertAdjacentElement("afterend", note);
     else document.body.prepend(note);
   }
-  note.textContent = message;
+  note.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = message;
+  note.appendChild(span);
+  if (actionBtn && actionBtn.label && typeof actionBtn.onClick === "function") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn btn-sm btn-warn";
+    btn.style.cssText = "padding:2px 10px;font-size:12px;";
+    btn.textContent = actionBtn.label;
+    btn.onclick = actionBtn.onClick;
+    note.appendChild(btn);
+  }
 }
 
 function resetInMemoryProfile() {
@@ -70,163 +95,336 @@ function resetInMemoryProfile() {
     paused: false,
     warriors: []
   });
+  if (typeof resetBlockDraftCache === "function") resetBlockDraftCache([]);
 }
 
-requestPlatformLogin = function () {
-  if (window.parent && window.parent !== window) {
+// Single canonical persisted profile schema shared by localStorage, POST /api/progress, and restore.
+function buildProfileSnapshot() {
+  const completedLevels = Array.isArray(state.completedLevels)
+    ? [...new Set(state.completedLevels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 30))]
+    : [];
+  const seenChapterLessons = Array.isArray(state.seenChapterLessons)
+    ? [...new Set(state.seenChapterLessons.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 6))]
+    : [];
+  const seenLabGuides = Array.isArray(state.seenLabGuides)
+    ? [...new Set(state.seenLabGuides.map(s => String(s).slice(0, 20)))].slice(0, 10)
+    : [];
+  const skillRange = Number(state.playerSkillRange);
+  return {
+    currentLevelId: clamp(Number(state.currentLevelId) || 1, 1, 30),
+    completedLevels,
+    seenChapterLessons,
+    seenLabGuides,
+    playerName: String(state.playerName || "干饭大橘").slice(0, 16),
+    selectedAnimalId: ANIMALS.some(a => a.id === state.selectedAnimalId) ? state.selectedAnimalId : "cat",
+    playerStrategyText: String(state.playerStrategyText || "").slice(0, 600),
+    playerRulesSource: ["local", "blocks", "ai"].includes(state.playerRulesSource) ? state.playerRulesSource : "local",
+    playerRules: Array.isArray(state.playerRules) ? state.playerRules.slice(0, 14).map(r => ({ ...r })) : [],
+    blockDraftRules: Array.isArray(state.blockDraftRules) ? state.blockDraftRules.slice(0, 14).map(b => ({ ...b })) : [],
+    playerSkillTrigger: SKILL_TRIGGER_MODES[state.playerSkillTrigger] ? state.playerSkillTrigger : "hp_65",
+    playerSkillRange: Number.isFinite(skillRange) && skillRange >= 50 && skillRange <= 900 ? Math.round(skillRange) : null,
+    bestRank: Number(state.bestRank) > 0 ? Number(state.bestRank) : null,
+    bestSurv: Math.max(0, Number(state.bestSurv) || 0),
+    levelFails: (state.levelFails && typeof state.levelFails === "object" && !Array.isArray(state.levelFails)) ? { ...state.levelFails } : {},
+    stageQuizScores: (state.stageQuizScores && typeof state.stageQuizScores === "object" && !Array.isArray(state.stageQuizScores)) ? { ...state.stageQuizScores } : {},
+    studentNote: String(state.studentNote || "").slice(0, 400)
+  };
+}
+
+function applyProfileSnapshot(data, opts = {}) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return;
+  if (data.currentLevelId !== undefined) {
+    state.currentLevelId = clamp(Number(data.currentLevelId) || 1, 1, 30);
+  }
+  if (Array.isArray(data.completedLevels)) {
+    state.completedLevels = [...new Set(data.completedLevels.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 30))];
+  }
+  if (Array.isArray(data.seenChapterLessons)) {
+    state.seenChapterLessons = [...new Set(data.seenChapterLessons.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 6))];
+  }
+  if (Array.isArray(data.seenLabGuides)) {
+    state.seenLabGuides = [...new Set(data.seenLabGuides.map(s => String(s).slice(0, 20)))].slice(0, 10);
+  }
+  if (opts.includeRev) {
+    state.progressRev = Number(data.progressRev) || 0;
+  }
+  if (typeof data.playerName === "string" && data.playerName.trim()) {
+    state.playerName = data.playerName.slice(0, 16);
+  }
+  if (typeof data.playerStrategyText === "string") {
+    state.playerStrategyText = data.playerStrategyText.slice(0, 600);
+  }
+  if (typeof data.studentNote === "string") {
+    state.studentNote = data.studentNote.slice(0, 400);
+  }
+  if (["local", "blocks", "ai"].includes(data.playerRulesSource)) {
+    state.playerRulesSource = data.playerRulesSource;
+  }
+  if (Array.isArray(data.playerRules) && data.playerRules.length) {
+    state.playerRules = data.playerRules.slice(0, 14).map(r => ({ ...r }));
+  }
+  if (Array.isArray(data.blockDraftRules) && data.blockDraftRules.length) {
+    state.blockDraftRules = data.blockDraftRules.slice(0, 14).map(b => ({ ...b }));
+    if (typeof resetBlockDraftCache === "function") resetBlockDraftCache(state.blockDraftRules);
+  }
+  const sr = Number(data.playerSkillRange);
+  if (Number.isFinite(sr) && sr >= 50 && sr <= 900) {
+    state.playerSkillRange = Math.round(sr);
+  }
+  if (typeof data.selectedAnimalId === "string" && ANIMALS.some(a => a.id === data.selectedAnimalId)) {
+    state.selectedAnimalId = data.selectedAnimalId;
+    state.playerStats = { ...getAnimal(state.selectedAnimalId).stats };
+  }
+  if (typeof data.playerSkillTrigger === "string" && SKILL_TRIGGER_MODES[data.playerSkillTrigger]) {
+    state.playerSkillTrigger = data.playerSkillTrigger;
+  }
+  state.bestRank = Number(data.bestRank) > 0 ? Number(data.bestRank) : null;
+  state.bestSurv = Math.max(0, Number(data.bestSurv) || 0);
+  state.levelFails = (data.levelFails && typeof data.levelFails === "object" && !Array.isArray(data.levelFails)) ? { ...data.levelFails } : {};
+  state.stageQuizScores = (data.stageQuizScores && typeof data.stageQuizScores === "object" && !Array.isArray(data.stageQuizScores)) ? { ...data.stageQuizScores } : {};
+}
+
+function getLocalStorageKey() {
+  return (platformSession.hosted && platformSession.loggedIn && platformSession.student)
+    ? `${SAVE_KEY}:user:${platformSession.student.id}`
+    : `${SAVE_KEY}:anonymous`;
+}
+
+function saveProgress() {
+  const snap = buildProfileSnapshot();
+  lastLocalSaveOk = false;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(getLocalStorageKey(), JSON.stringify(snap));
+      lastLocalSaveOk = true;
+    }
+  } catch (_) {
+    lastLocalSaveOk = false;
+  }
+  scheduleServerSync(snap);
+}
+
+function loadProgress() {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const raw = localStorage.getItem(`${SAVE_KEY}:anonymous`) || localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    applyProfileSnapshot(JSON.parse(raw), { includeRev: false });
+  } catch (_) {}
+}
+
+function cancelPendingServerSync() {
+  syncGeneration++;
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  syncPendingSnapshot = null;
+  syncHadError = false;
+}
+
+function scheduleServerSync(snapshot = null, immediate = false) {
+  if (!IS_HTTP_SERVER || !platformSession.loggedIn) return;
+  if (!isPlatformWriteReady()) return;
+  syncPendingSnapshot = snapshot || buildProfileSnapshot();
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  if (syncInFlight) return; // Active request will flush the latest syncPendingSnapshot upon completion.
+  if (immediate) {
+    flushServerSync();
+  } else {
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      flushServerSync();
+    }, 450);
+  }
+}
+
+function retryServerSyncNow() {
+  scheduleServerSync(buildProfileSnapshot(), true);
+}
+
+async function flushServerSync() {
+  if (!IS_HTTP_SERVER || !platformSession.loggedIn || !isPlatformWriteReady()) return;
+  if (syncInFlight || !syncPendingSnapshot) return;
+
+  const myGen = syncGeneration;
+  const snap = syncPendingSnapshot;
+  syncPendingSnapshot = null;
+  syncInFlight = true;
+
+  try {
+    const res = await fetch("./api/progress", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        baseRev: Number(state.progressRev) || 0,
+        ...snap
+      })
+    });
+    if (myGen !== syncGeneration) return; // Account switched while in flight; discard!
+
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (myGen !== syncGeneration) return;
+      if (typeof data.progressRev === "number") state.progressRev = data.progressRev;
+      if (syncHadError) {
+        syncHadError = false;
+        showPlatformBoundary(`已登录（${platformSession.student?.name || "同学"}）：进度已同步到当前账号；匿名本地草稿单独保存，不自动认领。`);
+      }
+    } else if (res.status === 409) {
+      // Do NOT blindly overwrite newer cloud revision; keep user edits in memory and offer reload!
+      syncPendingSnapshot = null;
+      syncHadError = true;
+      showPlatformBoundary(
+        "⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止旧快照覆盖。",
+        { label: "🔄 重新读取云端进度", onClick: () => retryLoadServerProgress() }
+      );
+      if (typeof showGlobalToast === "function") {
+        showGlobalToast("⚠️ 云端存在更新的存档，已阻止覆盖！可点击顶部提示条重新读取。");
+      }
+    } else {
+      syncPendingSnapshot = null;
+      syncHadError = true;
+      const localMsg = lastLocalSaveOk ? "当前修改暂仅保存在本机，不会自动补发。" : "本机存储也未写入，请暂勿关闭页面。";
+      showPlatformBoundary(
+        `⚠️ 云端保存失败（HTTP ${res.status}）：${localMsg}`,
+        { label: "🔄 重试保存到云端", onClick: () => retryServerSyncNow() }
+      );
+      if (typeof showGlobalToast === "function") {
+        showGlobalToast(`⚠️ 云端保存失败（HTTP ${res.status}），${localMsg}`);
+      }
+    }
+  } catch (_) {
+    if (myGen !== syncGeneration) return;
+    syncPendingSnapshot = null;
+    syncHadError = true;
+    const localMsg = lastLocalSaveOk ? "当前修改暂仅保存在本机，不会自动补发。" : "本机存储也未写入，请暂勿关闭页面。";
+    showPlatformBoundary(
+      `⚠️ 网络异常导致云端保存失败：${localMsg}`,
+      { label: "🔄 重试保存到云端", onClick: () => retryServerSyncNow() }
+    );
+    if (typeof showGlobalToast === "function") {
+      showGlobalToast(`⚠️ 网络异常，云端未保存。${localMsg}`);
+    }
+  } finally {
+    syncInFlight = false;
+    if (myGen === syncGeneration && syncPendingSnapshot && isPlatformWriteReady()) {
+      flushServerSync();
+    }
+  }
+}
+
+function requestPlatformLogin() {
+  if (typeof window !== "undefined" && window.parent && window.parent !== window) {
     window.parent.postMessage({ type: "rdfz:lesson-identity" }, "*");
   }
-};
+}
 
-scheduleServerSync = function () {
-  if (!platformProgressReady || platformIdentityChanging) return;
-  origScheduleServerSync();
-};
-
-loadServerProgress = async function (seq) {
+async function loadServerProgress(loadSeq) {
   if (!IS_HTTP_SERVER || !platformSession.loggedIn) return;
+  platformProgressState = "loading";
   platformProgressReady = false;
-  clearTimeout(syncTimer);
+  platformIdentityChanging = true;
+  cancelPendingServerSync();
   cachedClassRoster = [];
+
   // Always start an authenticated session from a clean slate (never claim anonymous draft).
   resetInMemoryProfile();
   if (platformSession.student?.name) {
     state.playerName = platformSession.student.name.slice(0, 12);
   }
   showPlatformBoundary("正在读取登录账号记录；匿名本地草稿单独保留，不会自动认领。");
+
   try {
     const response = await fetch("./api/progress", { credentials: "same-origin", cache: "no-store" });
-    if (seq !== sessionSeq) return;
-    if (!response.ok) throw new Error("PROGRESS_LOAD_FAILED");
+    if (loadSeq !== progressLoadSeq) return;
+    if (!response.ok) throw new Error(`PROGRESS_LOAD_${response.status}`);
     const payload = await response.json();
-    if (seq !== sessionSeq) return;
+    if (loadSeq !== progressLoadSeq) return;
     if (!payload || typeof payload !== "object" || !("progress" in payload)) throw new Error("INVALID_PROGRESS");
     const progress = payload.progress;
     if (progress !== null && (typeof progress !== "object" || Array.isArray(progress))) throw new Error("INVALID_PROGRESS");
+
     if (progress) {
-      state.currentLevelId = clamp(Number(progress.currentLevelId) || 1, 1, 30);
-      state.completedLevels = Array.isArray(progress.completedLevels)
-        ? progress.completedLevels.filter(id => Number.isInteger(id) && id >= 1 && id <= 30) : [];
-      state.seenChapterLessons = Array.isArray(progress.seenChapterLessons)
-        ? progress.seenChapterLessons.filter(id => Number.isInteger(id) && id >= 1 && id <= 6) : [];
-      state.seenLabGuides = Array.isArray(progress.seenLabGuides)
-        ? progress.seenLabGuides.map(s => String(s)).slice(0, 10) : [];
-      state.progressRev = Number(progress.progressRev) || 0;
-      for (const [key, limit] of [["playerName", 16], ["playerStrategyText", 600], ["studentNote", 400]]) {
-        if (typeof progress[key] === "string" && progress[key].trim()) state[key] = progress[key].slice(0, limit);
-      }
-      if (["local", "blocks", "ai"].includes(progress.playerRulesSource)) {
-        state.playerRulesSource = progress.playerRulesSource;
-      }
-      if (Array.isArray(progress.playerRules) && progress.playerRules.length) {
-        state.playerRules = progress.playerRules;
-      }
-      if (Array.isArray(progress.blockDraftRules) && progress.blockDraftRules.length) {
-        state.blockDraftRules = progress.blockDraftRules;
-      }
-      if (Number.isFinite(Number(progress.playerSkillRange)) && Number(progress.playerSkillRange) >= 50) {
-        state.playerSkillRange = Number(progress.playerSkillRange);
-      }
-      if (typeof progress.selectedAnimalId === "string" && ANIMALS.some(a => a.id === progress.selectedAnimalId)) {
-        state.selectedAnimalId = progress.selectedAnimalId;
-        state.playerStats = { ...getAnimal(state.selectedAnimalId).stats };
-      }
-      if (["hp_65", "enemy_close", "snack_near", "spam"].includes(progress.playerSkillTrigger)) {
-        state.playerSkillTrigger = progress.playerSkillTrigger;
-      }
-      state.bestRank = Number(progress.bestRank) > 0 ? Number(progress.bestRank) : null;
-      state.bestSurv = Math.max(0, Number(progress.bestSurv) || 0);
-      state.levelFails = (progress.levelFails && typeof progress.levelFails === "object" && !Array.isArray(progress.levelFails)) ? progress.levelFails : {};
-      state.stageQuizScores = (progress.stageQuizScores && typeof progress.stageQuizScores === "object" && !Array.isArray(progress.stageQuizScores)) ? progress.stageQuizScores : {};
+      applyProfileSnapshot(progress, { includeRev: true });
     }
+    platformProgressState = "ready";
     platformProgressReady = true;
-    updateHeaderBar();
-    openLevel(state.currentLevelId, true);
+    platformIdentityChanging = false;
+    if (typeof updateHeaderBar === "function") updateHeaderBar();
+    if (typeof openLevel === "function") openLevel(state.currentLevelId, true, true);
     showPlatformBoundary(`已登录（${platformSession.student?.name || "同学"}）：后续操作自动保存到当前账号；匿名本地草稿单独保存，不自动认领。`);
   } catch (_) {
-    if (seq !== sessionSeq) return;
-    updateHeaderBar();
-    openLevel(1, true);
-    showPlatformBoundary("账号记录读取失败，已暂停服务端保存和参战提交。请刷新重试；匿名本地草稿仍单独保留。");
+    if (loadSeq !== progressLoadSeq) return;
+    platformProgressState = "error";
+    platformProgressReady = false;
+    platformIdentityChanging = false;
+    if (typeof updateHeaderBar === "function") updateHeaderBar();
+    if (typeof openLevel === "function") openLevel(1, true, true);
+    showPlatformBoundary(
+      "账号记录读取失败，已暂停服务端保存和参战提交；匿名本地草稿仍单独保留。",
+      { label: "🔄 重试读取账号记录", onClick: () => retryLoadServerProgress() }
+    );
   }
-};
+}
 
-fetchPlatformSession = async function () {
+function retryLoadServerProgress() {
+  if (!IS_HTTP_SERVER || !platformSession.loggedIn) return;
+  loadServerProgress(++progressLoadSeq);
+}
+
+async function fetchPlatformSession() {
   if (!IS_HTTP_SERVER || typeof fetch !== "function") return;
-  const mySeq = ++sessionSeq;
+  const myCheckSeq = ++sessionCheckSeq;
   try {
     const res = await fetch("./api/session", { credentials: "same-origin", cache: "no-store" });
-    if (mySeq !== sessionSeq || !res.ok) return;
+    if (myCheckSeq !== sessionCheckSeq || !res.ok) return;
     const nextSession = await res.json();
-    if (mySeq !== sessionSeq) return;
+    if (myCheckSeq !== sessionCheckSeq) return;
 
     const nextKey = computeIdentityKey(nextSession);
     const isInitial = lastIdentityKey === null;
     const changed = nextKey !== lastIdentityKey;
 
     platformSession = nextSession;
-    updatePlatformUI();
-    if (typeof pollClassroomState === "function") pollClassroomState();
+    if (typeof updatePlatformUI === "function") updatePlatformUI();
 
-    // Critical anti-flicker guard: duplicate snapshots with identical identity do NOTHING!
+    // Critical anti-flicker & race guard: duplicate snapshots with identical identity
+    // NEVER cancel an in-flight loadServerProgress() or reset state!
     if (!changed) return;
     lastIdentityKey = nextKey;
 
     if (nextSession.loggedIn) {
-      platformIdentityChanging = true;
-      await loadServerProgress(mySeq);
-      if (mySeq !== sessionSeq) return;
-      platformIdentityChanging = false;
-      await fetchClassRoster();
+      await loadServerProgress(++progressLoadSeq);
     } else {
+      progressLoadSeq++; // Cancel any in-flight progress load from previous account
+      cancelPendingServerSync();
+      platformProgressState = "idle";
       platformProgressReady = false;
       platformIdentityChanging = false;
-      clearTimeout(syncTimer);
       cachedClassRoster = [];
       showPlatformBoundary("匿名本地草稿与登录后的服务端记录分开保存，不自动认领。点击「学生登录」后可保存课堂记录。");
-      // Only reset UI if we actually transitioned FROM a logged-in account back to anonymous!
+      // Only reset UI if transitioning FROM a logged-in account back to anonymous
       if (!isInitial) {
         resetInMemoryProfile();
         loadProgress();
-        updateHeaderBar();
-        openLevel(state.currentLevelId, true);
+        if (typeof updateHeaderBar === "function") updateHeaderBar();
+        if (typeof openLevel === "function") openLevel(state.currentLevelId, true, true);
       }
     }
   } catch (_) {}
-};
+}
 
-submitPetToClass = async function () {
-  if (platformSession.loggedIn && (!platformProgressReady || platformIdentityChanging)) {
-    showPlatformBoundary("账号记录尚未就绪，请等待加载完成；读取失败时请刷新重试。");
-    return;
+function initPlatformSession() {
+  window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.data?.type !== "rdfz:lesson-identity-changed") return;
+    fetchPlatformSession();
+  });
+
+  if (IS_HTTP_SERVER) {
+    const login = document.getElementById("btn-platform-login");
+    if (login) login.style.display = "inline-flex";
+    showPlatformBoundary("匿名本地草稿与登录后的服务端记录分开保存，不自动认领。点击「学生登录」后可保存课堂记录。");
+    fetchPlatformSession();
   }
-  return origSubmitPetToClass();
-};
-
-translateWithBackendAI = async function () {
-  if (platformSession.loggedIn && (!platformProgressReady || platformIdentityChanging)) {
-    showPlatformBoundary("请等待账号记录加载完成后再使用 AI 翻译。");
-    return;
-  }
-  return origTranslateWithBackendAI();
-};
-
-// Re-bind buttons to guarded wrappers
-document.getElementById("btn-platform-login").onclick = requestPlatformLogin;
-document.getElementById("btn-ws-submit-pet").onclick = submitPetToClass;
-document.getElementById("btn-ws-ai-translate").onclick = translateWithBackendAI;
-
-// Listen to host identity changes cleanly without reloading the iframe.
-window.addEventListener("message", event => {
-  if (event.source !== window.parent || event.data?.type !== "rdfz:lesson-identity-changed") return;
-  event.stopImmediatePropagation();
-  fetchPlatformSession();
-}, true);
-
-if (IS_HTTP_SERVER) {
-  const login = document.getElementById("btn-platform-login");
-  if (login) login.style.display = "inline-flex";
-  showPlatformBoundary("匿名本地草稿与登录后的服务端记录分开保存，不自动认领。点击「学生登录」后可保存课堂记录。");
-  // Trigger initial deduplicated session check cleanly
-  fetchPlatformSession();
 }

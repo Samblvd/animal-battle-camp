@@ -20,12 +20,9 @@
 
     <div class="header-right">
       <button class="btn btn-sm btn-sky" id="btn-chapter-lesson" title="随时温习本章 3 个核心词">📖 本章小课堂</button>
-      <button class="btn btn-sm" id="btn-open-lab" style="display:none;" title="批量蒙特卡洛仿真实验（通关30关解锁）">🧪 策略实验室</button>
-      <button class="btn btn-sm" id="btn-open-evo" style="display:none;" title="达尔文遗传演化沙盘（通关30关解锁）">🧬 种群演化</button>
       <button class="btn btn-sm btn-warn" id="btn-platform-login" style="display:none;">👤 学生登录</button>
       <button class="btn btn-sm btn-green" id="btn-teacher-board" style="display:none;">👨‍🏫 全班看板</button>
       <button class="btn btn-sm btn-purple" id="btn-goto-workshop" style="display:none;">🧪 自由工坊</button>
-      <button class="btn btn-sm btn-primary" id="btn-goto-royale" style="display:none;">🏆 大乱斗</button>
       <button class="icon-btn" id="btn-sound" title="开关音效">🔊</button>
     </div>
   </header>
@@ -115,11 +112,11 @@
           </div>
           <div id="ws-guide-box" style="display:none;background:linear-gradient(135deg,#ecfdf5,#fffbeb);border:2px solid #86efac;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.65;margin-bottom:10px;text-align:left;"></div>
 
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
-            <button class="btn btn-sm btn-green" id="tab-ws-text">✍️ 中文策略输入（支持10类高阶条件）</button>
-            <button class="btn btn-sm" id="tab-ws-blocks">🧩 积木式编程（Scratch 拖序调参 · 零AI依赖）</button>
-            <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室</button>
-            <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="tab-ws-blocks">🧩 积木式编程（推荐 · 零AI依赖）</button>
+              <button class="btn btn-sm btn-green" id="tab-ws-text">✍️ 中文策略输入（10类高阶条件）</button>
+            </div>
             <button class="btn btn-sm" id="btn-ws-guide">❓ 工坊教程</button>
           </div>
 
@@ -151,19 +148,26 @@
           </div>
 
           <div class="stage-footer spread">
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <button class="btn" id="btn-ws-back-map">🗺️ 回30关地图</button>
-              <button class="btn btn-warn" id="btn-ws-switch-pet">🐾 换一只宠物</button>
-              <button class="btn btn-code" id="btn-ws-peek-code">💻 看 Python</button>
-              <button class="btn btn-purple" id="btn-ws-ai-translate" style="display:none;">🤖 AI 深度翻译</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm" id="btn-ws-back-map">🗺️ 回30关地图</button>
+              <button class="btn btn-sm btn-warn" id="btn-ws-switch-pet">🐾 换宠物</button>
+              <button class="btn btn-sm btn-code" id="btn-ws-peek-code">💻 看 Python</button>
+              <button class="btn btn-sm btn-purple" id="btn-ws-ai-translate" style="display:none;">🤖 AI 深度翻译</button>
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <button class="btn btn-green" id="btn-ws-submit-pet" style="display:none;">📤 提交进全班大战</button>
-              <button class="btn btn-sky btn-xl" id="btn-ws-warmup">🎈 6 兽热身</button>
-              <button class="btn btn-primary btn-xl" id="btn-ws-royale">🏆 30 兽大乱斗！</button>
+              <button class="btn btn-sky btn-xl" id="btn-ws-warmup">🎈 6 兽试跑</button>
+              <button class="btn btn-primary btn-xl" id="btn-ws-submit-pet" style="display:none;">📤 提交进全班大战</button>
             </div>
           </div>
           <div id="ws-sync-status" style="font-size:14px;font-weight:800;color:var(--mint-dark);text-align:center;"></div>
+          <div style="margin-top:8px;padding:9px 12px;background:#f8f5ff;border:1.5px solid #e4dbff;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:13px;font-weight:900;color:#5b21b6;">🔬 进阶探索（调好策略后任选体验）：</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-primary" id="btn-ws-royale">🏆 个人 30 兽大乱斗</button>
+              <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室</button>
+              <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -217,7 +221,10 @@
       <div class="unlock-ribbon" id="rm-unlock" style="display:none;"></div>
       <div class="modal-stats" id="rm-stats" style="display:none;"></div>
       <div class="modal-msg" id="rm-msg"></div>
-      <div id="rm-code-slot" style="display:none;"></div>
+      <details id="rm-code-fold" style="display:none;width:100%;text-align:left;background:#faf5ec;border:1.5px solid #e6d4bc;border-radius:12px;padding:7px 10px;">
+        <summary style="cursor:pointer;font-weight:900;font-size:13.5px;color:#5b4b45;">💻 展开查看本关 Python 逻辑对照</summary>
+        <div id="rm-code-slot" style="margin-top:8px;"></div>
+      </details>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:4px;" id="rm-actions"></div>
     </div>
   </div>
@@ -260,9 +267,8 @@
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:10px 12px;">
-        <span style="font-size:14px;font-weight:900;">🌍 选择场地：</span>
+        <span style="font-size:14px;font-weight:900;">🌍 开赛场地：</span>
         <div id="teacher-biome-picks" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-        <button class="btn btn-sm btn-sky" id="btn-teacher-sync-biome">🌍 统一切换全班场地</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:14px;padding:9px 12px;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -286,10 +292,15 @@
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
         <button class="btn btn-sm btn-green" id="btn-teacher-answer-key">📖 答案与讲题思路手册</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
-        <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
-        <button class="btn btn-sm" id="btn-teacher-clear-all" style="color:#b91c1c;border-color:#fca5a5;">🧹 清空全部测试数据</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
       </div>
+      <details style="background:#faf7f2;border:1.5px solid #e6d7c3;border-radius:12px;padding:7px 12px;text-align:left;">
+        <summary style="cursor:pointer;font-size:13px;font-weight:900;color:#6b5a4e;">⚙️ 更多课堂设置（老师彩蛋角色 / 统一实验场地）</summary>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
+          <button class="btn btn-sm btn-sky" id="btn-teacher-sync-biome">🌍 统一切换全班实验场地为上方选中项</button>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -436,6 +447,9 @@
   <script src="engine.js"></script>
   <script src="codeview.js"></script>
   <script src="renderer.js"></script>
+  <script src="labs.js"></script>
+  <script src="stage_review.js"></script>
+  <script src="platform-session.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

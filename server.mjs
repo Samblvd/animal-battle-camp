@@ -19,13 +19,14 @@ async function withFileLock(key, fn) {
   const prev = writeLocks.get(key) || Promise.resolve();
   let release;
   const next = new Promise(r => { release = r; });
-  writeLocks.set(key, prev.then(() => next));
+  const tail = prev.then(() => next);
+  writeLocks.set(key, tail);
   await prev;
   try {
     return await fn();
   } finally {
     release();
-    if (writeLocks.get(key) === next) writeLocks.delete(key);
+    if (writeLocks.get(key) === tail) writeLocks.delete(key);
   }
 }
 
@@ -337,14 +338,15 @@ const server = http.createServer(async (req, res) => {
         completedCount: Number(body.completedCount) || 0,
         submittedAt: new Date().toISOString()
       };
-      await withFileLock("roster", async () => {
+      const rosterCount = await withFileLock("roster", async () => {
         const roster = await readJsonSafe(ROSTER_FILE, []);
         const idx = roster.findIndex(r => r.userKey === entry.userKey);
         if (idx >= 0) roster[idx] = entry;
         else roster.push(entry);
         await atomicWriteJson(ROSTER_FILE, roster);
+        return roster.length;
       });
-      return sendJson(res, 200, { ok: true, entry });
+      return sendJson(res, 200, { ok: true, entry, rosterCount });
     }
 
     if (pathname === "/api/class-roster" && req.method === "GET") {
@@ -367,38 +369,83 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { roster: safeRoster });
     }
 
-    // 5. Teacher Dashboard Summary (strictly teacher/author only!)
+    // 5. Teacher Dashboard Summary (strictly teacher/author only; merged lightweight summaries)
     if (pathname === "/api/teacher/summary" && req.method === "GET") {
       if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可查看全班进度" });
-      let students = [];
+      const rawStudents = [];
       try {
         const files = await fs.readdir(STUDENTS_DIR);
         for (const f of files) {
           if (!f.endsWith(".json")) continue;
           const rec = await readJsonSafe(path.join(STUDENTS_DIR, f), null);
-          if (rec) students.push(rec);
+          if (rec && rec.userKey) rawStudents.push(rec);
         }
       } catch {}
-      students.sort((a, b) => (b.completedLevels?.length || 0) - (a.completedLevels?.length || 0));
+      const roster = await readJsonSafe(ROSTER_FILE, []);
+      const rosterByKey = new Map();
+      for (const r of (Array.isArray(roster) ? roster : [])) {
+        if (r && r.userKey) rosterByKey.set(r.userKey, r);
+      }
+
       const failDistribution = {};
-      for (const s of students) {
+      const mergedMap = new Map();
+      for (const s of rawStudents) {
         if (s.levelFails && typeof s.levelFails === "object") {
           for (const [lid, cnt] of Object.entries(s.levelFails)) {
             const n = Number(cnt) || 0;
             if (n > 0) failDistribution[lid] = (failDistribution[lid] || 0) + n;
           }
         }
+        const rEntry = rosterByKey.get(s.userKey);
+        const rawStrat = String(s.playerStrategyText || rEntry?.strategyText || "").trim();
+        const strategySummary = rawStrat
+          ? rawStrat.slice(0, 60)
+          : (s.playerRulesSource === "blocks" && Array.isArray(s.playerRules) && s.playerRules.length
+            ? `积木策略（${s.playerRules.length}条规则）`
+            : "闯关中…");
+        mergedMap.set(s.userKey, {
+          userKey: s.userKey,
+          studentName: String(s.studentName || rEntry?.studentName || "同学").slice(0, 24),
+          className: String(s.className || "").slice(0, 32),
+          playerName: String(s.playerName || rEntry?.petName || "萌兽").slice(0, 16),
+          selectedAnimalId: String(s.selectedAnimalId || rEntry?.speciesId || "cat").slice(0, 20),
+          strategySummary,
+          completedCount: Array.isArray(s.completedLevels) ? s.completedLevels.length : 0,
+          currentLevelId: Math.min(30, Math.max(1, Number(s.currentLevelId) || 1)),
+          stageQuizScores: (s.stageQuizScores && typeof s.stageQuizScores === "object" && !Array.isArray(s.stageQuizScores)) ? s.stageQuizScores : {},
+          submittedToRoster: Boolean(rEntry)
+        });
       }
-      const roster = await readJsonSafe(ROSTER_FILE, []);
+      // Include roster-only accounts (submitted pet without progress file)
+      for (const [uk, r] of rosterByKey.entries()) {
+        if (mergedMap.has(uk)) continue;
+        mergedMap.set(uk, {
+          userKey: uk,
+          studentName: String(r.studentName || "已提交参战账号").slice(0, 24),
+          className: "",
+          playerName: String(r.petName || "萌兽").slice(0, 16),
+          selectedAnimalId: String(r.speciesId || "cat").slice(0, 20),
+          strategySummary: String(r.strategyText || "仅提交了参战作品").slice(0, 60),
+          completedCount: 0,
+          currentLevelId: 1,
+          stageQuizScores: {},
+          submittedToRoster: true
+        });
+      }
+      const students = [...mergedMap.values()].sort((a, b) =>
+        (b.completedCount - a.completedCount) || (Number(b.submittedToRoster) - Number(a.submittedToRoster))
+      );
       const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, currentMatch: null });
       return sendJson(res, 200, {
-        students, roster, failDistribution,
+        students,
+        rosterCount: rosterByKey.size,
+        failDistribution,
         unlockAll: Boolean(room.unlockAll),
         teacherBossUnlocked: Boolean(room.teacherBossUnlocked),
         classroomPaused: Boolean(room.classroomPaused),
         forceLevelId: room.forceLevelId || null,
         forceBiomeIdx: typeof room.forceBiomeIdx === "number" ? room.forceBiomeIdx : null,
-        currentMatch: room.currentMatch
+        activeMatchRound: room.currentMatch ? (Number(room.currentMatch.round) || 0) : 0
       });
     }
 
@@ -487,31 +534,13 @@ const server = http.createServer(async (req, res) => {
         try { await fs.unlink(file); } catch (err) { if (err?.code !== "ENOENT") throw err; }
       });
       await withFileLock("roster", async () => {
-        const roster = await readJsonSafe(ROSTER_FILE, []);
+        const rRead = await readJsonStrict(ROSTER_FILE);
+        if (!rRead.ok) throw rRead.error;
+        const roster = Array.isArray(rRead.data) ? rRead.data : [];
         const filtered = roster.filter(r => r && r.userKey !== targetKey);
         await atomicWriteJson(ROSTER_FILE, filtered);
       });
       return sendJson(res, 200, { ok: true, deleted: targetKey });
-    }
-
-    // 5c5. Teacher Cleanup: Clear all test accounts & roster before official class starts
-    if (pathname === "/api/teacher/clear-all" && req.method === "POST") {
-      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可清空班级测试数据" });
-      await withFileLock("roster", async () => {
-        try {
-          const files = await fs.readdir(STUDENTS_DIR);
-          for (const f of files) {
-            if (f.endsWith(".json")) {
-              try { await fs.unlink(path.join(STUDENTS_DIR, f)); } catch {}
-            }
-          }
-        } catch {}
-        await atomicWriteJson(ROSTER_FILE, []);
-      });
-      await withFileLock("room", async () => {
-        await atomicWriteJson(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, round: 0, currentMatch: null });
-      });
-      return sendJson(res, 200, { ok: true });
     }
 
     // 5d. Ultra-Lightweight Classroom Sync Poll (~220 bytes; NEVER returns roster or student PII!)

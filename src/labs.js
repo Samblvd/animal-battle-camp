@@ -81,6 +81,10 @@ function showLabGuide(key, forceShow = false) {
 let workshopEditorMode = "text"; // "text" | "blocks"
 let blockDraftRules = [];
 
+function resetBlockDraftCache(nextBlocks = []) {
+  blockDraftRules = Array.isArray(nextBlocks) ? nextBlocks.map(b => ({ ...b })) : [];
+}
+
 function normalizeRulesToBlocks(rules) {
   const list = Array.isArray(rules) && rules.length ? rules : compileChineseStrategy(PRESETS.reaper).rules;
   return list.map((r, i) => {
@@ -295,26 +299,7 @@ function setWorkshopEditorMode(mode) {
 // 2. AI STRATEGY LAB: HEADLESS MONTE CARLO BATCH SIMULATOR (10 / 30 / 100 RUNS)
 // -------------------------------------------------------------------------
 function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, biomeIdx, seed, botProfile = "mixed", totalWarriors = 20 }) {
-  const saved = {
-    headless: state.headless,
-    mode: state.mode,
-    activeLevelBattle: state.activeLevelBattle,
-    biomeIdx: state.biomeIdx,
-    running: state.running,
-    paused: state.paused,
-    matchOver: state.matchOver,
-    warriors: state.warriors,
-    orbs: state.orbs,
-    bullets: state.bullets,
-    eliminationsOrder: state.eliminationsOrder,
-    time: state.time,
-    maxMatchTime: state.maxMatchTime,
-    zone: state.zone,
-    seed: state.seed,
-    rng: state.rng
-  };
-
-  try {
+  return withSavedSimulationState(() => {
     state.headless = true;
     state.mode = "royale";
     state.activeLevelBattle = null;
@@ -348,14 +333,11 @@ function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, bi
       steps++;
     }
 
-    const alive = state.warriors.filter(w => w.alive).sort((a, b) => (b.kills * 100 + b.hp) - (a.kills * 100 + a.hp));
-    const ranking = [...alive, ...[...state.eliminationsOrder].reverse()];
+    const ranking = computeMatchRanking();
     const rank = ranking.findIndex(w => w.id === 0) + 1;
     const surv = playerW.alive ? state.time : playerW.deathTime;
     return { rank: rank || totalWarriors, surv, won: rank === 1, top3: rank <= 3, kills: playerW.kills, orbs: playerW.orbsEaten };
-  } finally {
-    Object.assign(state, saved);
-  }
+  });
 }
 
 function openStrategyLabModal() {
@@ -450,56 +432,59 @@ async function runStrategyLabExperiment(mode = "sweep") {
 
   const t0 = performance.now();
   const rows = [];
+  const runBatchGroup = async ({ label, rules, skillTrigger: trig, skillRange: sRange, count, progressOffset, totalMatches, yieldEvery }) => {
+    let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+    for (let r = 0; r < count; r++) {
+      if (myToken !== labRunningToken) return null;
+      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: trig, skillRange: sRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
+      sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
+      const done = progressOffset + r + 1;
+      if (done % yieldEvery === 0 || done === totalMatches) {
+        paintProgress(done, totalMatches);
+        await yieldFrame();
+      }
+    }
+    return {
+      label,
+      avgSurv: Number((sumSurv / count).toFixed(1)),
+      avgRank: Number((sumRank / count).toFixed(1)),
+      top3Rate: Number(((top3 / count) * 100).toFixed(1)),
+      winRate: Number(((wins / count) * 100).toFixed(1)),
+      avgKills: Number((sumKills / count).toFixed(2)),
+      avgOrbs: Number((sumOrbs / count).toFixed(1))
+    };
+  };
 
   if (mode === "single") {
     const useWorkshop = document.getElementById("lab-use-ws")?.checked;
     const rules = useWorkshop && state.playerRules && state.playerRules.length
       ? state.playerRules
       : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
-    let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
     const effTrig = useWorkshop ? (state.playerSkillTrigger || "enemy_close") : "enemy_close";
     const effRange = useWorkshop ? (state.playerSkillRange || getSpeciesDefaultSkillRange(speciesId)) : skillRange;
-    for (let r = 0; r < runs; r++) {
-      if (myToken !== labRunningToken) return;
-      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: effTrig, skillRange: effRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
-      sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
-      if ((r + 1) % 4 === 0 || r === runs - 1) { paintProgress(r + 1, runs); await yieldFrame(); }
-    }
-    rows.push({
+    const row = await runBatchGroup({
       label: useWorkshop ? "我的工坊策略" : `逃${fleeHp}%/追${chaseHp}%`,
-      avgSurv: Number((sumSurv / runs).toFixed(1)),
-      avgRank: Number((sumRank / runs).toFixed(1)),
-      top3Rate: Number(((top3 / runs) * 100).toFixed(1)),
-      winRate: Number(((wins / runs) * 100).toFixed(1)),
-      avgKills: Number((sumKills / runs).toFixed(2)),
-      avgOrbs: Number((sumOrbs / runs).toFixed(1))
+      rules, skillTrigger: effTrig, skillRange: effRange,
+      count: runs, progressOffset: 0, totalMatches: runs, yieldEvery: 4
     });
+    if (!row) return;
+    rows.push(row);
   } else {
     const sweepVals = [10, 20, 30, 40, 50, 60];
     const perPoint = Math.min(runs, 30);
     const totalMatches = sweepVals.length * perPoint;
-    let finished = 0;
     paintProgress(0, totalMatches);
     await yieldFrame();
-    for (const hp of sweepVals) {
+    for (let idx = 0; idx < sweepVals.length; idx++) {
+      const hp = sweepVals[idx];
       const rules = compileChineseStrategy(`涨潮往中间跑，体力不到 ${hp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
-      let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
-      for (let r = 0; r < perPoint; r++) {
-        if (myToken !== labRunningToken) return;
-        const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
-        sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
-        finished++;
-        if (finished % 5 === 0 || finished === totalMatches) { paintProgress(finished, totalMatches); await yieldFrame(); }
-      }
-      rows.push({
+      const row = await runBatchGroup({
         label: `${hp}%`,
-        avgSurv: Number((sumSurv / perPoint).toFixed(1)),
-        avgRank: Number((sumRank / perPoint).toFixed(1)),
-        top3Rate: Number(((top3 / perPoint) * 100).toFixed(1)),
-        winRate: Number(((wins / perPoint) * 100).toFixed(1)),
-        avgKills: Number((sumKills / perPoint).toFixed(2)),
-        avgOrbs: Number((sumOrbs / perPoint).toFixed(1))
+        rules, skillTrigger: "enemy_close", skillRange,
+        count: perPoint, progressOffset: idx * perPoint, totalMatches, yieldEvery: 5
       });
+      if (!row) return;
+      rows.push(row);
     }
   }
 
@@ -599,16 +584,7 @@ function evaluateAndBreedOneGeneration() {
   const gen = evoState.generation + 1;
   const rng = createRNG(90000 + gen * 131 + evoState.biomeIdx * 17);
 
-  // Save current arena state cleanly
-  const saved = {
-    headless: state.headless, mode: state.mode, activeLevelBattle: state.activeLevelBattle,
-    biomeIdx: state.biomeIdx, running: state.running, paused: state.paused, matchOver: state.matchOver,
-    warriors: state.warriors, orbs: state.orbs, bullets: state.bullets,
-    eliminationsOrder: state.eliminationsOrder, time: state.time, maxMatchTime: state.maxMatchTime,
-    zone: state.zone, seed: state.seed, rng: state.rng
-  };
-
-  try {
+  withSavedSimulationState(() => {
     state.headless = true;
     state.mode = "royale";
     state.activeLevelBattle = null;
@@ -630,8 +606,7 @@ function evaluateAndBreedOneGeneration() {
       let steps = 0;
       while (state.running && steps < 25 * 130) { stepSimulation(dt); steps++; }
 
-      const alive = state.warriors.filter(w => w.alive).sort((a, b) => (b.kills * 100 + b.hp) - (a.kills * 100 + a.hp));
-      const ranking = [...alive, ...[...state.eliminationsOrder].reverse()];
+      const ranking = computeMatchRanking();
       ranking.forEach((w, rIdx) => {
         const g = evoState.population[w.id];
         if (!g) return;
@@ -683,9 +658,7 @@ function evaluateAndBreedOneGeneration() {
     }
     while (nextPop.length < 30) nextPop.push(createRandomGenome(rng, nextPop.length));
     evoState.population = nextPop;
-  } finally {
-    Object.assign(state, saved);
-  }
+  });
 }
 
 function buildEvolutionChartSvg(history) {
@@ -784,9 +757,9 @@ function runEvoSteps(count = 1) {
 }
 
 // -------------------------------------------------------------------------
-// 5. WIRE ALL NEW LABS & DEBUGGER CONTROLS ON LOAD
+// 5. WIRE ALL ADVANCED LAB CONTROLS (invoked once from app.js init())
 // -------------------------------------------------------------------------
-(function bindAdvancedLabControls() {
+function bindAdvancedLabControls() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on("tab-ws-text", () => setWorkshopEditorMode("text"));
   on("tab-ws-blocks", () => setWorkshopEditorMode("blocks"));
@@ -800,8 +773,7 @@ function runEvoSteps(count = 1) {
     syncBlocksToPlayerRules(); renderBlockEditor(); sfx.boing();
   });
 
-  // Strategy Lab Modal
-  on("btn-open-lab", openStrategyLabModal);
+  // Strategy Lab Modal (launched from Free Workshop advanced strip)
   on("btn-ws-open-lab", openStrategyLabModal);
   on("btn-lab-guide", () => { showLabGuide("lab", true); sfx.boing(); });
   on("btn-lab-close", () => {
@@ -811,8 +783,7 @@ function runEvoSteps(count = 1) {
   on("btn-lab-run-single", () => runStrategyLabExperiment("single"));
   on("btn-lab-run-sweep", () => runStrategyLabExperiment("sweep"));
 
-  // Genetic Evolution Modal
-  on("btn-open-evo", openEvolutionLabModal);
+  // Genetic Evolution Modal (launched from Free Workshop advanced strip)
   on("btn-ws-open-evo", openEvolutionLabModal);
   on("btn-evo-guide", () => { showLabGuide("evo", true); sfx.boing(); });
   on("btn-evo-close", () => document.getElementById("evo-modal").classList.remove("open"));
@@ -822,4 +793,4 @@ function runEvoSteps(count = 1) {
 
   // Workshop guide button
   on("btn-ws-guide", () => { showLabGuide("workshop", true); sfx.boing(); });
-})();
+}

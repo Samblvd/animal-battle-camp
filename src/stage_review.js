@@ -744,7 +744,7 @@ function resumePausedStageReview() {
   return true;
 }
 
-(function bindStageReviewClose() {
+function bindStageReviewControls() {
   const closeBtn = document.getElementById("btn-sr-close");
   if (closeBtn) {
     closeBtn.onclick = () => {
@@ -767,4 +767,4 @@ function resumePausedStageReview() {
   if (tkOpen) {
     tkOpen.onclick = () => openTeacherAnswerKeyModal(0);
   }
-})();
+}

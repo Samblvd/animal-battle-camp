@@ -13,9 +13,9 @@
 
 服务逐请求读取 x-rdfz-user-role、x-rdfz-mode、x-rdfz-user-id、x-rdfz-user-name、x-rdfz-user-kind、x-rdfz-student-number、x-rdfz-class-id 和 x-rdfz-class-name；姓名与班名经过 decodeURIComponent。用户文件标识来自平台用户类型和用户 ID 的哈希，保留 guest 类型，不使用浏览器传入的用户 ID、旧 JWT 或白名单鉴权。平台还可能提供 x-rdfz-user-group 和 x-rdfz-school-id，现有业务不据此额外授权。
 
-匿名首页稳定展示显式「学生登录」按钮，不自动弹登录框。只有点击登录或主动触发需要身份的操作时发送 window.parent.postMessage({ type: 'rdfz:lesson-identity' }, '*')。身份变化通过来自父窗口的 rdfz:lesson-identity-changed 消息处理，取消等待中的同步并刷新页面，避免跨账号复用内存进度。
+匿名首页稳定展示显式「学生登录」按钮，不自动弹登录框。只有点击登录或主动触发需要身份的操作时发送 window.parent.postMessage({ type: 'rdfz:lesson-identity' }, '*')。身份变化通过来自父窗口的 rdfz:lesson-identity-changed 消息处理：平台身份检查与账号进度加载分离，相同身份的重复快照不会中断正在读取的账号进度或触发闪屏；仅在确认切换身份时取消等待中的保存并切换内存状态，避免跨账号复用或覆盖。
 
-src/platform-session.js 在现有控制器之后加载，集中维护身份切换和记录就绪边界。登录后从空白账号状态读取 GET /api/progress，成功后才允许同步、参战提交和 AI 翻译；读取失败暂停这些操作并提示刷新。匿名 localStorage 草稿与登录后的服务端记录分开保存，不自动认领。页面仍可匿名试玩；未登录写接口由服务端拒绝。进度使用 POST /api/progress，参战使用 POST /api/submit-pet，班级名单使用 GET /api/class-roster。
+build.mjs 按 data.js → compiler.js → levels.js → engine.js → codeview.js → renderer.js → labs.js → stage_review.js → platform-session.js → app.js 顺序拼接，使各模块定义完成后由 app.js 的 init() 统一绑定事件并启动 initPlatformSession()。src/platform-session.js 集中维护单一字段清单（buildProfileSnapshot / applyProfileSnapshot）、串行防重叠保存队列、身份切换和记录就绪边界。登录后从空白账号状态读取 GET /api/progress，成功后才允许同步、参战提交和 AI 翻译；读取失败暂停这些操作并提供明确重试按钮。匿名 localStorage 草稿与登录后的服务端记录分开保存，不自动认领。页面仍可匿名试玩；未登录写接口由服务端拒绝。进度使用 POST /api/progress，参战使用 POST /api/submit-pet（返回 rosterCount），班级名单使用 GET /api/class-roster（仅个人大乱斗按需读取），教师看板使用 GET /api/teacher/summary（由服务端合并进度与仅参战记录并返回轻量摘要，且支持单人删除 POST /api/teacher/delete-student，正式环境不提供全班批量清空接口）。
 
 数据统一存放在 process.env.DATA_DIR || './data' 下，平台按班级或共享作用域隔离数据目录。应用在其中使用 animal-battle-camp 子目录保存学生 JSON 与班级名单；不得将跨班数据放入其他固定目录。作用域由平台的数据目录隔离保证。
 

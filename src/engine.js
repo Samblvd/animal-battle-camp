@@ -74,6 +74,37 @@ function getTier(xp) { let t = EVO_TIERS[0]; for (const x of EVO_TIERS) if (xp >
 function formatTime(sec) { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
 function warriorPower(w) { return (w.hp / w.maxHp) * (w.stats.atk * 1.4 + w.stats.def * 1.1) * (1 + (w.level - 1) * 0.35); }
 
+function computeMatchRanking(warriors = state.warriors, eliminationsOrder = state.eliminationsOrder) {
+  const alive = warriors.filter(w => w.alive).sort((a, b) => (b.kills * 100 + b.hp) - (a.kills * 100 + a.hp));
+  return [...alive, ...[...eliminationsOrder].reverse()];
+}
+
+function withSavedSimulationState(fn) {
+  const saved = {
+    headless: state.headless,
+    mode: state.mode,
+    activeLevelBattle: state.activeLevelBattle,
+    biomeIdx: state.biomeIdx,
+    running: state.running,
+    paused: state.paused,
+    matchOver: state.matchOver,
+    warriors: state.warriors,
+    orbs: state.orbs,
+    bullets: state.bullets,
+    eliminationsOrder: state.eliminationsOrder,
+    time: state.time,
+    maxMatchTime: state.maxMatchTime,
+    zone: state.zone,
+    seed: state.seed,
+    rng: state.rng
+  };
+  try {
+    return fn();
+  } finally {
+    Object.assign(state, saved);
+  }
+}
+
 function generateDecos() {
   state.decos = [];
   for (let i = 0; i < 42; i++) {
