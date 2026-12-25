@@ -20,8 +20,8 @@
 
     <div class="header-right">
       <button class="btn btn-sm btn-sky" id="btn-chapter-lesson" title="随时温习本章 3 个核心词">📖 本章小课堂</button>
-      <button class="btn btn-sm" id="btn-open-lab" title="批量蒙特卡洛仿真实验">🧪 策略实验室</button>
-      <button class="btn btn-sm" id="btn-open-evo" title="达尔文遗传演化沙盘">🧬 种群演化</button>
+      <button class="btn btn-sm" id="btn-open-lab" style="display:none;" title="批量蒙特卡洛仿真实验（通关30关解锁）">🧪 策略实验室</button>
+      <button class="btn btn-sm" id="btn-open-evo" style="display:none;" title="达尔文遗传演化沙盘（通关30关解锁）">🧬 种群演化</button>
       <button class="btn btn-sm btn-warn" id="btn-platform-login" style="display:none;">👤 学生登录</button>
       <button class="btn btn-sm btn-green" id="btn-teacher-board" style="display:none;">👨‍🏫 全班看板</button>
       <button class="btn btn-sm btn-purple" id="btn-goto-workshop" style="display:none;">🧪 自由工坊</button>
@@ -316,8 +316,8 @@
           <option value="defensive">全员保守苟活</option>
         </select></label>
         <label>每组实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
-          <option value="10">10 次（快速）</option>
-          <option value="30" selected>30 次（推荐统计）</option>
+          <option value="10" selected>10 次（快速 · 推荐）</option>
+          <option value="30">30 次（标准统计）</option>
           <option value="100">100 次（大数定律）</option>
         </select></label>
         <label>逃跑血线 (%)<input type="number" id="lab-flee" min="5" max="95" value="35" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>

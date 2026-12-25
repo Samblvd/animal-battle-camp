@@ -412,109 +412,129 @@ function buildLabSvgChart(rows) {
   `;
 }
 
-function runStrategyLabExperiment(mode = "sweep") {
+let labRunningToken = 0;
+
+async function runStrategyLabExperiment(mode = "sweep") {
   const out = document.getElementById("lab-result-area");
   if (!out) return;
+  const myToken = ++labRunningToken;
   const speciesId = document.getElementById("lab-species").value;
   const biomeIdx = parseInt(document.getElementById("lab-biome").value, 10) || 0;
   const botProfile = document.getElementById("lab-bots").value || "mixed";
-  const runs = parseInt(document.getElementById("lab-runs").value, 10) || 20;
+  const runs = parseInt(document.getElementById("lab-runs").value, 10) || 10;
   const baseSeed = parseInt(document.getElementById("lab-seed").value, 10) || 202600;
   const fleeHp = parseInt(document.getElementById("lab-flee").value, 10) || 35;
   const chaseHp = parseInt(document.getElementById("lab-chase").value, 10) || 45;
   const skillRange = parseInt(document.getElementById("lab-srange").value, 10) || 240;
 
-  out.innerHTML = `<div style="padding:14px;text-align:center;font-weight:900;color:#6d28d9;">⏳ 正在高速无动画运行批量蒙特卡洛实验，请稍候...</div>`;
-
-  setTimeout(() => {
-    const t0 = performance.now();
-    const rows = [];
-
-    if (mode === "single") {
-      // Test student's CURRENT workshop rules (or custom slider rules)!
-      const useWorkshop = document.getElementById("lab-use-ws")?.checked;
-      const rules = useWorkshop && state.playerRules && state.playerRules.length
-        ? state.playerRules
-        : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
-      let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
-      for (let r = 0; r < runs; r++) {
-        const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 20 });
-        sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
-      }
-      rows.push({
-        label: useWorkshop ? "我的工坊策略" : `逃${fleeHp}%/追${chaseHp}%`,
-        avgSurv: Number((sumSurv / runs).toFixed(1)),
-        avgRank: Number((sumRank / runs).toFixed(1)),
-        top3Rate: Number(((top3 / runs) * 100).toFixed(1)),
-        winRate: Number(((wins / runs) * 100).toFixed(1)),
-        avgKills: Number((sumKills / runs).toFixed(2)),
-        avgOrbs: Number((sumOrbs / runs).toFixed(1))
-      });
-    } else {
-      // Sweep fleeHp across 10%, 20%, 30%, 40%, 50%, 60% with identical seeds per threshold (paired control!)
-      const sweepVals = [10, 20, 30, 40, 50, 60];
-      const perPoint = Math.min(runs, 40); // keep UI responsive even at 100-run setting (6 * 40 = 240 matches < 1s!)
-      for (const hp of sweepVals) {
-        const rules = compileChineseStrategy(`涨潮往中间跑，体力不到 ${hp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
-        let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
-        for (let r = 0; r < perPoint; r++) {
-          const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 20 });
-          sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
-        }
-        rows.push({
-          label: `${hp}%`,
-          avgSurv: Number((sumSurv / perPoint).toFixed(1)),
-          avgRank: Number((sumRank / perPoint).toFixed(1)),
-          top3Rate: Number(((top3 / perPoint) * 100).toFixed(1)),
-          winRate: Number(((wins / perPoint) * 100).toFixed(1)),
-          avgKills: Number((sumKills / perPoint).toFixed(2)),
-          avgOrbs: Number((sumOrbs / perPoint).toFixed(1))
-        });
-      }
-    }
-
-    const elapsed = Math.round(performance.now() - t0);
-    const bestSurvRow = [...rows].sort((a, b) => b.avgSurv - a.avgSurv)[0];
-    const bestWinRow = [...rows].sort((a, b) => b.winRate - a.winRate)[0];
-
+  const paintProgress = (done, total) => {
+    const pct = Math.min(100, Math.round((done / Math.max(1, total)) * 100));
     out.innerHTML = `
-      <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
-        ✅ 批量仿真完成（共 ${mode === "sweep" ? rows.length * Math.min(runs, 40) : runs} 场对局 · 耗时 ${elapsed}ms · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
-      </div>
-      ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
-      <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">
-        <thead>
-          <tr style="background:#f5ead6;color:#5a4632;">
-            <th style="padding:7px;">实验组</th>
-            <th style="padding:7px;">平均存活</th>
-            <th style="padding:7px;">平均排名</th>
-            <th style="padding:7px;">前三率</th>
-            <th style="padding:7px;">夺冠率</th>
-            <th style="padding:7px;">场均食物</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(r => `
-            <tr style="border-bottom:1px solid #f0e3ce;font-family:var(--mono);font-weight:800;">
-              <td style="padding:7px;font-family:inherit;font-weight:900;">${r.label}</td>
-              <td style="padding:7px;color:#0369a1;">${r.avgSurv}s</td>
-              <td style="padding:7px;">#${r.avgRank}</td>
-              <td style="padding:7px;color:#15803d;">${r.top3Rate}%</td>
-              <td style="padding:7px;color:#ea580c;">${r.winRate}%</td>
-              <td style="padding:7px;color:#7c3aed;">${r.avgOrbs}</td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-      <div style="margin-top:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.65;color:#4c1d95;">
-        <b>🔬 科学思考讨论题：</b><br/>
-        1. 本次实验中，平均存活最长的是 <b>${bestSurvRow.label}</b>（${bestSurvRow.avgSurv}s），夺冠率最高的是 <b>${bestWinRow.label}</b>（${bestWinRow.winRate}%）——为什么两者有时<b>并不是同一个参数</b>？<br/>
-        2. 如果把实验次数从 10 次调到 100 次，结果波动会发生什么变化？（大数定律）<br/>
-        3. 换到「🌋 甜甜火山岛」或「❄️ 冰激凌雪原」再扫频一次，最优参数会漂移吗？
+      <div style="padding:16px;text-align:center;">
+        <div style="font-weight:900;color:#6d28d9;margin-bottom:8px;">⏳ 正在无动画高速仿真：${done} / ${total} 场（${pct}%）</div>
+        <div style="height:12px;background:#efe2ce;border-radius:999px;overflow:hidden;max-width:360px;margin:0 auto;">
+          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#7c3aed,#f59e0b);transition:width 0.1s;"></div>
+        </div>
       </div>
     `;
-    sfx.win();
-  }, 30);
+  };
+  const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+
+  const t0 = performance.now();
+  const rows = [];
+
+  if (mode === "single") {
+    const useWorkshop = document.getElementById("lab-use-ws")?.checked;
+    const rules = useWorkshop && state.playerRules && state.playerRules.length
+      ? state.playerRules
+      : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
+    let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+    for (let r = 0; r < runs; r++) {
+      if (myToken !== labRunningToken) return;
+      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
+      sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
+      if ((r + 1) % 4 === 0 || r === runs - 1) { paintProgress(r + 1, runs); await yieldFrame(); }
+    }
+    rows.push({
+      label: useWorkshop ? "我的工坊策略" : `逃${fleeHp}%/追${chaseHp}%`,
+      avgSurv: Number((sumSurv / runs).toFixed(1)),
+      avgRank: Number((sumRank / runs).toFixed(1)),
+      top3Rate: Number(((top3 / runs) * 100).toFixed(1)),
+      winRate: Number(((wins / runs) * 100).toFixed(1)),
+      avgKills: Number((sumKills / runs).toFixed(2)),
+      avgOrbs: Number((sumOrbs / runs).toFixed(1))
+    });
+  } else {
+    const sweepVals = [10, 20, 30, 40, 50, 60];
+    const perPoint = Math.min(runs, 30);
+    const totalMatches = sweepVals.length * perPoint;
+    let finished = 0;
+    paintProgress(0, totalMatches);
+    await yieldFrame();
+    for (const hp of sweepVals) {
+      const rules = compileChineseStrategy(`涨潮往中间跑，体力不到 ${hp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
+      let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+      for (let r = 0; r < perPoint; r++) {
+        if (myToken !== labRunningToken) return;
+        const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
+        sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
+        finished++;
+        if (finished % 5 === 0 || finished === totalMatches) { paintProgress(finished, totalMatches); await yieldFrame(); }
+      }
+      rows.push({
+        label: `${hp}%`,
+        avgSurv: Number((sumSurv / perPoint).toFixed(1)),
+        avgRank: Number((sumRank / perPoint).toFixed(1)),
+        top3Rate: Number(((top3 / perPoint) * 100).toFixed(1)),
+        winRate: Number(((wins / perPoint) * 100).toFixed(1)),
+        avgKills: Number((sumKills / perPoint).toFixed(2)),
+        avgOrbs: Number((sumOrbs / perPoint).toFixed(1))
+      });
+    }
+  }
+
+  if (myToken !== labRunningToken) return;
+  const elapsed = Math.round(performance.now() - t0);
+  const bestSurvRow = [...rows].sort((a, b) => b.avgSurv - a.avgSurv)[0];
+  const bestWinRow = [...rows].sort((a, b) => b.winRate - a.winRate)[0];
+
+  out.innerHTML = `
+    <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
+      ✅ 批量仿真完成（共 ${mode === "sweep" ? rows.length * Math.min(runs, 30) : runs} 场对局 · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
+    </div>
+    ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
+    <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">
+      <thead>
+        <tr style="background:#f5ead6;color:#5a4632;">
+          <th style="padding:7px;">实验组</th>
+          <th style="padding:7px;">平均存活</th>
+          <th style="padding:7px;">平均排名</th>
+          <th style="padding:7px;">前三率</th>
+          <th style="padding:7px;">夺冠率</th>
+          <th style="padding:7px;">场均食物</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr style="border-bottom:1px solid #f0e3ce;font-family:var(--mono);font-weight:800;">
+            <td style="padding:7px;font-family:inherit;font-weight:900;">${r.label}</td>
+            <td style="padding:7px;color:#0369a1;">${r.avgSurv}s</td>
+            <td style="padding:7px;">#${r.avgRank}</td>
+            <td style="padding:7px;color:#15803d;">${r.top3Rate}%</td>
+            <td style="padding:7px;color:#ea580c;">${r.winRate}%</td>
+            <td style="padding:7px;color:#7c3aed;">${r.avgOrbs}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+    <div style="margin-top:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.65;color:#4c1d95;">
+      <b>🔬 科学思考讨论题：</b><br/>
+      1. 本次实验中，平均存活最长的是 <b>${bestSurvRow.label}</b>（${bestSurvRow.avgSurv}s），夺冠率最高的是 <b>${bestWinRow.label}</b>（${bestWinRow.winRate}%）——为什么两者有时<b>并不是同一个参数</b>？<br/>
+      2. 如果把实验次数从 10 次调到 100 次，结果波动会发生什么变化？（大数定律）<br/>
+      3. 换到「🌋 甜甜火山岛」或「❄️ 冰激凌雪原」再扫频一次，最优参数会漂移吗？
+    </div>
+  `;
+  sfx.win();
 }
 
 // -------------------------------------------------------------------------

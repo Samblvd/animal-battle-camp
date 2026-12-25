@@ -65,6 +65,7 @@ function updatePlatformUI() {
   if (teacherBtn) teacherBtn.style.display = platformSession.isTeacher ? "inline-flex" : "none";
   if (aiBtn) aiBtn.style.display = "inline-flex";
   if (subBtn) subBtn.style.display = "inline-flex";
+  updateHeaderBar();
   if (IS_HTTP_SERVER) startClassroomPoller();
 }
 
@@ -644,9 +645,13 @@ function updateHeaderBar() {
       : state.mode === "royale" && state.view === "arena" ? "🏆 30兽大乱斗"
       : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
 
-  const unlockedFree = classroomUnlockAll || isLevelCompleted(29) || isLevelCompleted(30) || doneCnt >= 29;
+  const unlockedFree = classroomUnlockAll || platformSession.isTeacher || isLevelCompleted(30) || doneCnt >= 30;
   document.getElementById("btn-goto-workshop").style.display = unlockedFree ? "inline-flex" : "none";
   document.getElementById("btn-goto-royale").style.display = unlockedFree ? "inline-flex" : "none";
+  const labBtn = document.getElementById("btn-open-lab");
+  const evoBtn = document.getElementById("btn-open-evo");
+  if (labBtn) labBtn.style.display = unlockedFree ? "inline-flex" : "none";
+  if (evoBtn) evoBtn.style.display = unlockedFree ? "inline-flex" : "none";
 }
 
 function addFeed(html, cls = "") {
