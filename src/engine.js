@@ -871,20 +871,51 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   }
 }
 
-function summarizeRuleExecution(player) {
+function summarizeRuleExecution(player, lvl = null) {
   if (!player || !Array.isArray(player.rules)) return "";
   const total = player.totalTicks || 0;
+  const lid = lvl?.id || 0;
+  const zeroExplain = `<br/><span style="color:#6d28d9;">💡 提示：被选中 <b>0 步</b>有三种可能：① 本局碰巧未出现该条件；② 条件成立过，但恰好每次都有更高优先级规则先满足；③ 代码被前置无条件规则挡死永远不可达。</span>`;
+
+  // Level 14: Boolean operator + physical range + skill activations vs engine-evaluated effective casts!
+  if (lid === 14) {
+    const op = player.skillOp || "and";
+    const rng = player.skillRange || getSpeciesDefaultSkillRange(player.speciesId);
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>本关参数执行记录</b>：运算符 <code>${escapeHtml(op)}</code> · 触发距离 <code>&lt; ${rng}px</code> · 技能共施放 <b>${player.skillsUsed}</b> 次（其中引擎判定射程内有效施放 <b>${player.skillsEffective}</b> 次，空放浪费 <b>${player.skillsWasted}</b> 次）。</div>`;
+  }
+
+  // Level 18: Report chicken & berry step counts explicitly!
+  if (lid === 18) {
+    const rChick = player.rules.find(r => r.condition?.type === "super_orb_near");
+    const rBerry = player.rules.find(r => r.condition?.type === "orb_near");
+    const cHits = rChick ? (player.ruleHits?.[rChick.id] || 0) : 0;
+    const bHits = rBerry ? (player.ruleHits?.[rBerry.id] || 0) : 0;
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>本关排序执行记录</b>（共 ${total} 模拟步）：抢烤鸡 <b>${cHits}</b> 步 · 采集普通草莓 <b>${bHits}</b> 步。当烤鸡与草莓同时出现时，排在前面的规则优先执行！</div>`;
+  }
+
+  // Level 22: Report kiting step count!
+  if (lid === 22) {
+    const rKite = player.rules.find(r => r.action?.type === "kite_enemy");
+    const kHits = rKite ? (player.ruleHits?.[rKite.id] || 0) : 0;
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>本关放风筝执行记录</b>：「边退边丢球放风筝」被选中 <b>${kHits}</b> / ${total} 个模拟步${kHits === 0 ? zeroExplain : ""}</div>`;
+  }
+
+  // Level 24: Report BOTH FLEE_HP & CHASE_HP step counts!
+  if (lid === 24) {
+    const rFlee = player.rules.find(r => r.condition?.type === "hp_below");
+    const rChase = player.rules.find(r => r.condition?.type === "weak_enemy_near");
+    const fHits = rFlee ? (player.ruleHits?.[rFlee.id] || 0) : 0;
+    const cHits = rChase ? (player.ruleHits?.[rChase.id] || 0) : 0;
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>双参数执行记录</b>（共 ${total} 模拟步）：逃跑撤退 <b>${fHits}</b> 步 · 残血追击 <b>${cHits}</b> 步。${(fHits === 0 || cHits === 0) ? zeroExplain : "两个参数在本局均得到了实际检验！"}</div>`;
+  }
+
   const tracked = player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze");
   if (!tracked.length) {
     return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1.5px solid #fed7aa;font-size:13px;color:#9a3412;">📊 过程记录：当前未编写有效策略规则（处于默认发呆状态，总模拟步数 ${total} 步）。</div>`;
   }
-  // Pick the most pedagogically meaningful target rule (escape / chase / storm / first non-fallback)
   const target = tracked.find(r => r.condition?.type === "hp_below" || r.condition?.type === "weak_enemy_near") || tracked[0];
   const hits = player.ruleHits?.[target.id] || 0;
-  const zeroHint = hits === 0
-    ? `<br/><span style="color:#6d28d9;">💡 思考：本局该规则被选中 <b>0 步</b>——注意区分「本局碰巧未出现该条件」与「代码被前面规则挡死永远不可达」！</span>`
-    : "";
-  return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>过程执行记录</b>：目标规则「${escapeHtml(target.label)}」在本局被选中 <b>${hits}</b> / ${total} 个模拟步${zeroHint}</div>`;
+  return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>过程执行记录</b>：目标规则「${escapeHtml(target.label)}」在本局被选中 <b>${hits}</b> / ${total} 个模拟步${hits === 0 ? zeroExplain : ""}</div>`;
 }
 
 function evaluateLevelBattleOutcome(lvl, player, rank) {
@@ -914,12 +945,26 @@ function evaluateLevelBattleOutcome(lvl, player, rank) {
     return { passed: ok, msg: ok ? "精准收割残血，拍晕 1 只对手通关！" : "还没拍晕残血对手哦！确保写了「专挑体力不到 50% 的追着拍」再试！" };
   }
   if (k === "ten_grad_exam") {
-    const hasRealRule = Boolean(player && Array.isArray(player.rules) && player.rules.some(r => !r.isFallback && r.action?.type !== "idle_daze"));
-    if (!hasRealRule) {
+    const customRules = (player && Array.isArray(player.rules))
+      ? player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze")
+      : [];
+    if (!customRules.length) {
       return { passed: false, msg: "⚠️ 你提交的是空白策略（原地发呆）！空白策略允许试玩观察，但毕业总考必须由你编写至少 1 条有效策略规则才能达标！" };
     }
     const ok = (player && player.alive) || rank <= 4;
-    return { passed: ok, msg: ok ? `太强了！用自己的有效策略拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
+    const totalCustomHits = customRules.reduce((sum, r) => sum + (player.ruleHits?.[r.id] || 0), 0);
+    if (ok && totalCustomHits === 0) {
+      const sampleRule = customRules[0];
+      const v = sampleRule.condition?.value;
+      const boundaryQuiz = (sampleRule.condition?.type === "hp_below" && Number.isFinite(v))
+        ? `<br/>🧪 <b>边界快问</b>：在无其他高优先规则时，体力 <b>${Math.max(1, v - 1)}% / ${v}% / ${Math.min(99, v + 1)}%</b> 中，只有 <b>${Math.max(1, v - 1)}%</b> 会触发你的规则（严格小于 &lt; ${v}%）。`
+        : "";
+      return {
+        passed: true,
+        msg: `生存挑战通过（第 ${rank} 名），工坊与实验室已解锁！但请注意：<b>本局你写的自主规则共被选中 0 步</b>（移动全由默认探索接管），尚未验证规则是否起作用，建议进工坊用能触发的场景做对照测试！${boundaryQuiz}`
+      };
+    }
+    return { passed: ok, msg: ok ? `太强了！用你编写的规则（共触发 ${totalCustomHits} 模拟步）拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
   }
   if (k === "six_top3") {
     const ok = (player && player.alive) || rank <= 3;

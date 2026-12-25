@@ -367,9 +367,16 @@ function openStrategyLabModal() {
   const modal = document.getElementById("lab-modal");
   if (!modal) return;
   const spSel = document.getElementById("lab-species");
+  const srIn = document.getElementById("lab-srange");
   if (spSel && !spSel.options.length) {
     spSel.innerHTML = ANIMALS.filter(a => !a.secret).map(a => `<option value="${a.id}">${a.emoji} ${a.name}</option>`).join("");
     spSel.value = state.selectedAnimalId;
+    spSel.onchange = () => {
+      if (srIn) srIn.value = String(getSpeciesDefaultSkillRange(spSel.value));
+    };
+  }
+  if (srIn && spSel) {
+    srIn.value = String(state.playerSkillRange || getSpeciesDefaultSkillRange(spSel.value));
   }
   const bioSel = document.getElementById("lab-biome");
   if (bioSel && !bioSel.options.length) {
@@ -451,7 +458,7 @@ async function runStrategyLabExperiment(mode = "sweep") {
       : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
     let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
     const effTrig = useWorkshop ? (state.playerSkillTrigger || "enemy_close") : "enemy_close";
-    const effRange = useWorkshop ? (state.playerSkillRange || skillRange) : skillRange;
+    const effRange = useWorkshop ? (state.playerSkillRange || getSpeciesDefaultSkillRange(speciesId)) : skillRange;
     for (let r = 0; r < runs; r++) {
       if (myToken !== labRunningToken) return;
       const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: effTrig, skillRange: effRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });

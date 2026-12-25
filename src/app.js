@@ -1432,8 +1432,8 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
         { num: `#${lvl.seed}`, lbl: "锁定同一种子" }
       ],
       msg: isTie
-        ? `在种子 <b>#${lvl.seed}</b> 下，20% 与 50% 血线存活时长几乎一致——<b>本次单次实验未观察到明显差异！</b>这说明单次实验样本远远不够，需要在【AI 策略实验室】增加实验次数（如 30/100 次）或更换环境条件！`
-        : `在种子 <b>#${lvl.seed}</b> 下，<b>${winnerId}% 血线</b>表现更久！但请思考：<b>仅凭 1 次随机种子的结果，就能断定 ${winnerId}% 永远更好吗？</b>后续我们会在【AI 策略实验室】跑 30~100 次做统计学检验！`,
+        ? `在种子 <b>#${lvl.seed}</b> 下，20% 与 50% 血线存活时长几乎一致——<b>本次单次实验打平！</b>请思考：能仅凭这一场就证明哪组在所有地图上都更好吗？后续可在【AI 策略实验室】跑多组种子做统计检验！`
+        : `在种子 <b>#${lvl.seed}</b> 下，<b>${winnerId}% 血线</b>表现更久！但请思考：<b>能仅凭这一场结果，就证明 ${winnerId}% 在所有地图上都更好吗？</b>后续我们会在【AI 策略实验室】跑 10~30 次做统计学检验！`,
       codeFn: () => getLevelCodeCard(lvl),
       buttons: [nextLevelButton(lvl.id)]
     });
@@ -1629,21 +1629,22 @@ function finishMatch(winner, earlyExit = false) {
   if (state.mode === "level_battle") {
     const lvl = getLevel(state.currentLevelId);
     const res = evaluateLevelBattleOutcome(lvl, player, rank);
-    const traceHtml = typeof summarizeRuleExecution === "function" ? summarizeRuleExecution(player) : "";
+    const traceHtml = typeof summarizeRuleExecution === "function" ? summarizeRuleExecution(player, lvl) : "";
     let migrationHtml = "";
     if (res.passed && lvl.id === 30 && player && typeof runHeadlessRoyaleTrial === "function") {
-      // Automatic cross-biome transfer check: freeze exact same strategy and re-test on Volcano Island!
-      const mig = runHeadlessRoyaleTrial({
+      // Strict controlled-variable transfer check: SAME headless simulator, SAME seed #202631, SAME 10 bots, ONLY biome changes!
+      const sharedCfg = {
         speciesId: player.speciesId,
         rules: player.rules,
         skillTrigger: player.skillTrigger,
         skillRange: player.skillRange || null,
-        biomeIdx: 1, // Volcano Island!
         seed: 202631,
         botProfile: "mixed",
         totalWarriors: 10
-      });
-      migrationHtml = `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#ecfdf5;border:1.5px solid #86efac;font-size:13px;color:#14532d;text-align:left;">🌍 <b>跨场地迁移复测（冻结同一策略）</b>：阳光草坪第 <b>#${rank}</b> 名 → 换成「🌋 甜甜火山岛」10兽复测得第 <b>#${mig.rank}</b> 名（存活 ${mig.surv.toFixed(1)}s）。思考：这套策略换到火山岛后，哪条结论还成立、哪条需要重新验证？</div>`;
+      };
+      const ctrlMeadow = runHeadlessRoyaleTrial({ ...sharedCfg, biomeIdx: 0 });
+      const ctrlVolcano = runHeadlessRoyaleTrial({ ...sharedCfg, biomeIdx: 1 });
+      migrationHtml = `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#ecfdf5;border:1.5px solid #86efac;font-size:13px;color:#14532d;text-align:left;">🌍 <b>控制变量跨场地对比（同种子 #202631 · 同对手 · 同策略，仅切换场地）</b>：🌿 阳光草坪第 <b>#${ctrlMeadow.rank}</b> 名（存活 ${ctrlMeadow.surv.toFixed(1)}s） → 🌋 甜甜火山岛第 <b>#${ctrlVolcano.rank}</b> 名（存活 ${ctrlVolcano.surv.toFixed(1)}s）。<br/><span style="color:#166534;">注：以上两组严格控制变量（独立于上方 25 秒毕业赛），且单一种子结果仅代表本组测试，可进【策略实验室】跑多组种子继续验证！</span></div>`;
     }
     if (res.passed) {
       markLevelCompleted(lvl.id);
@@ -1823,7 +1824,7 @@ function compileWorkshopStrategy(forceLocal = true) {
   state.playerRules = rules; state.playerGuesses = guesses;
 
   const tip = document.getElementById("ws-guess-tip");
-  if (guesses.length) { tip.style.display = "block"; tip.textContent = `⚠️ 发现模糊词！AI 瞎猜成了：${guesses[0].guessText}`; }
+  if (guesses.length) { tip.style.display = "block"; tip.textContent = `⚠️ 发现模糊词！${guesses[0].guessText}`; }
   else tip.style.display = "none";
 
   const nonFb = rules.filter(r => !r.isFallback);

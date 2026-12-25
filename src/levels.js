@@ -233,9 +233,9 @@ const LEVELS_30 = [
     seed: 202609,
     biomeIdx: 0,
     choices: [
-      { id: "20", icon: "🔥", text: "我猜 20% 血线活更久（拼到残血再跑）" },
-      { id: "50", icon: "🛡️", text: "我猜 50% 血线活更久（半血就提前开溜）" },
-      { id: "tie", icon: "⚖️", text: "我猜本次单场可能打平，或仅凭 1 场证据不足" }
+      { id: "20", icon: "🔥", text: "我猜本次 20% 血线存活更久" },
+      { id: "50", icon: "🛡️", text: "我猜本次 50% 血线存活更久" },
+      { id: "tie", icon: "⚖️", text: "我猜本次两组成绩打平" }
     ],
     codeConcept: "控制变量与随机种子 · Seed",
     codeEn: [
@@ -507,9 +507,9 @@ const LEVELS_30 = [
     title: "自己打字写一套「抢烤鸡 + 专追残血」秘籍！✍️",
     mission: "要求：① 写上<b>抢烤鸡</b>；② 写上<b>专追体力低于具体百分比（如 50%）的残血</b>，不能用模糊词！",
     placeholder: "例如：涨潮往中间跑，看到烤鸡优先抢，专挑体力不到 50% 的追着拍",
-    hintText: "提示：一定要给残血写上具体百分数（比如 50%），不然 AI 会瞎猜成 10% 哦！",
+    hintText: "提示：一定要给残血写上具体百分数（比如 50%），不然本地解析器会套用默认预设 10% 哦！",
     validate: (comp) => {
-      if (comp.guesses.length > 0) return `发现模糊词！AI 瞎猜成了：${comp.guesses[0].guessText}，请写上具体百分数（如 50%）！`;
+      if (comp.guesses.length > 0) return `发现模糊词！${comp.guesses[0].guessText} 请写上具体百分数（如 50%）！`;
       const hasChick = comp.rules.some(r => r.condition.type === "super_orb_near");
       const hasWeak = comp.rules.some(r => r.condition.type === "weak_enemy_near");
       if (!hasChick) return "别忘了加上「看到烤鸡优先抢」哦！";

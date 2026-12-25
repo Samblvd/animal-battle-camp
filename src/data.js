@@ -159,7 +159,7 @@ const BIOMES = [
   { id: "volcano",  icon: "🌋", name: "甜甜火山岛", shortRule: "烤鸡全在中间 · 拍人更痛 +20%", desc: "外圈没吃的，烤鸡全堆在中心！敢不敢冲中间抢大餐？",
     bg: "#ffd79d", bgAlt: "#fcc882", deco: "lava_center", stormFill: "rgba(255, 92, 92, 0.32)", stormStroke: "#ff5733",
     speedMul: 1.04, visionMul: 0.95, dmgMul: 1.2, xpMul: 1.15, healMul: 0.95, orbDensity: 1.0, centerOrbBias: 0.85, stormStart: 19, stormRate: 5.2, stormDmgMul: 1.2, fogOverlay: false, extraCoreDrop: 0 },
-  { id: "ice",      icon: "❄️", name: "冰激凌雪原", shortRule: "雪地走得慢 · 吃草莓回血翻倍", desc: "雪地脚滑走得慢，但每颗草莓回血翻倍，远程丢球超爽！",
+  { id: "ice",      icon: "❄️", name: "冰激凌雪原", shortRule: "雪地走得慢 · 吃草莓回血 1.85x", desc: "雪地脚滑走得慢（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍），远程丢球超稳！",
     bg: "#d8f3ff", bgAlt: "#c7ebfc", deco: "snow", stormFill: "rgba(99, 132, 255, 0.30)", stormStroke: "#4d7cff",
     speedMul: 0.78, visionMul: 1.08, dmgMul: 0.92, xpMul: 1.05, healMul: 1.85, orbDensity: 0.72, centerOrbBias: 0.45, stormStart: 28, stormRate: 3.8, stormDmgMul: 0.9, fogOverlay: false, extraCoreDrop: 0 },
   { id: "mushroom", icon: "🌙", name: "萤火蘑菇林", shortRule: "起雾看不远 · 拍晕多掉烤鸡", desc: "梦幻蘑菇林起雾啦！眼力好的小动物最占便宜！",

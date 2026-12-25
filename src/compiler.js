@@ -107,7 +107,7 @@ function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
   if (/(残血|没力气|体力低|体力少|血少|低于|小于|不到|不足|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
     const explicitPct = extractExplicitPercent(clause);
     if (strictFuzzy && explicitPct === null) {
-      guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+      guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 10% 才追击！" });
       return { type: "weak_enemy_near", value: 10, _guessed: true };
     }
     return { type: "weak_enemy_near", value: explicitPct ?? 45 };
@@ -115,7 +115,7 @@ function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
   if (/(危险|受伤|挨打|被打|快晕|没力气|半血|(?:体力|生命|血).*(?:少|低|不到|不足|小于|低于|残))/.test(clause)) {
     const explicitPct = extractExplicitPercent(clause);
     if (strictFuzzy && explicitPct === null) {
-      guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
+      guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 96% 时立即逃跑！" });
       return { type: "hp_below", value: 96, _guessed: true };
     }
     return { type: "hp_below", value: explicitPct ?? 35 };
@@ -195,10 +195,10 @@ function compileChineseStrategy(rawText, opts = {}) {
           rule = {
             condition: { type: "hp_below", value: 96 },
             action: { type: edge ? "flee_edge" : "flee_enemy" },
-            label: "⚠️ 掉 1 滴血就满场乱跑！（AI 瞎猜）",
+            label: "⚠️ 体力低于 96% 时逃跑（本地解析器默认预设）",
             guessed: true
           };
-          guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
+          guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 96% 时立即逃跑！" });
         } else {
           const pct = explicitPct !== null ? explicitPct : 35;
           rule = {
@@ -217,10 +217,10 @@ function compileChineseStrategy(rawText, opts = {}) {
           rule = {
             condition: { type: "weak_enemy_near", value: 10 },
             action: { type: "chase_weak" },
-            label: "⚠️ 只追快晕(<10%)的对手！（AI 瞎猜）",
+            label: "⚠️ 体力低于 10% 才追击（本地解析器默认预设）",
             guessed: true
           };
-          guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+          guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 10% 才追击！" });
         } else {
           const pct = explicitPct !== null ? explicitPct : 45;
           rule = { condition: { type: "weak_enemy_near", value: pct }, action: { type: "chase_weak" }, label: `🦊 发现残血(<${pct}%) → 追着拍` };

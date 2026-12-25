@@ -1151,7 +1151,7 @@ const BIOMES = [
   { id: "volcano",  icon: "🌋", name: "甜甜火山岛", shortRule: "烤鸡全在中间 · 拍人更痛 +20%", desc: "外圈没吃的，烤鸡全堆在中心！敢不敢冲中间抢大餐？",
     bg: "#ffd79d", bgAlt: "#fcc882", deco: "lava_center", stormFill: "rgba(255, 92, 92, 0.32)", stormStroke: "#ff5733",
     speedMul: 1.04, visionMul: 0.95, dmgMul: 1.2, xpMul: 1.15, healMul: 0.95, orbDensity: 1.0, centerOrbBias: 0.85, stormStart: 19, stormRate: 5.2, stormDmgMul: 1.2, fogOverlay: false, extraCoreDrop: 0 },
-  { id: "ice",      icon: "❄️", name: "冰激凌雪原", shortRule: "雪地走得慢 · 吃草莓回血翻倍", desc: "雪地脚滑走得慢，但每颗草莓回血翻倍，远程丢球超爽！",
+  { id: "ice",      icon: "❄️", name: "冰激凌雪原", shortRule: "雪地走得慢 · 吃草莓回血 1.85x", desc: "雪地脚滑走得慢（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍），远程丢球超稳！",
     bg: "#d8f3ff", bgAlt: "#c7ebfc", deco: "snow", stormFill: "rgba(99, 132, 255, 0.30)", stormStroke: "#4d7cff",
     speedMul: 0.78, visionMul: 1.08, dmgMul: 0.92, xpMul: 1.05, healMul: 1.85, orbDensity: 0.72, centerOrbBias: 0.45, stormStart: 28, stormRate: 3.8, stormDmgMul: 0.9, fogOverlay: false, extraCoreDrop: 0 },
   { id: "mushroom", icon: "🌙", name: "萤火蘑菇林", shortRule: "起雾看不远 · 拍晕多掉烤鸡", desc: "梦幻蘑菇林起雾啦！眼力好的小动物最占便宜！",
@@ -1332,7 +1332,7 @@ function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
   if (/(残血|没力气|体力低|体力少|血少|低于|小于|不到|不足|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
     const explicitPct = extractExplicitPercent(clause);
     if (strictFuzzy && explicitPct === null) {
-      guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+      guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 10% 才追击！" });
       return { type: "weak_enemy_near", value: 10, _guessed: true };
     }
     return { type: "weak_enemy_near", value: explicitPct ?? 45 };
@@ -1340,7 +1340,7 @@ function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
   if (/(危险|受伤|挨打|被打|快晕|没力气|半血|(?:体力|生命|血).*(?:少|低|不到|不足|小于|低于|残))/.test(clause)) {
     const explicitPct = extractExplicitPercent(clause);
     if (strictFuzzy && explicitPct === null) {
-      guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
+      guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 96% 时立即逃跑！" });
       return { type: "hp_below", value: 96, _guessed: true };
     }
     return { type: "hp_below", value: explicitPct ?? 35 };
@@ -1420,10 +1420,10 @@ function compileChineseStrategy(rawText, opts = {}) {
           rule = {
             condition: { type: "hp_below", value: 96 },
             action: { type: edge ? "flee_edge" : "flee_enemy" },
-            label: "⚠️ 掉 1 滴血就满场乱跑！（AI 瞎猜）",
+            label: "⚠️ 体力低于 96% 时逃跑（本地解析器默认预设）",
             guessed: true
           };
-          guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
+          guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 96% 时立即逃跑！" });
         } else {
           const pct = explicitPct !== null ? explicitPct : 35;
           rule = {
@@ -1442,10 +1442,10 @@ function compileChineseStrategy(rawText, opts = {}) {
           rule = {
             condition: { type: "weak_enemy_near", value: 10 },
             action: { type: "chase_weak" },
-            label: "⚠️ 只追快晕(<10%)的对手！（AI 瞎猜）",
+            label: "⚠️ 体力低于 10% 才追击（本地解析器默认预设）",
             guessed: true
           };
-          guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+          guesses.push({ sourceText: clause, guessText: "本地解析器默认预设为体力低于 10% 才追击！" });
         } else {
           const pct = explicitPct !== null ? explicitPct : 45;
           rule = { condition: { type: "weak_enemy_near", value: pct }, action: { type: "chase_weak" }, label: `🦊 发现残血(<${pct}%) → 追着拍` };
@@ -1730,9 +1730,9 @@ const LEVELS_30 = [
     seed: 202609,
     biomeIdx: 0,
     choices: [
-      { id: "20", icon: "🔥", text: "我猜 20% 血线活更久（拼到残血再跑）" },
-      { id: "50", icon: "🛡️", text: "我猜 50% 血线活更久（半血就提前开溜）" },
-      { id: "tie", icon: "⚖️", text: "我猜本次单场可能打平，或仅凭 1 场证据不足" }
+      { id: "20", icon: "🔥", text: "我猜本次 20% 血线存活更久" },
+      { id: "50", icon: "🛡️", text: "我猜本次 50% 血线存活更久" },
+      { id: "tie", icon: "⚖️", text: "我猜本次两组成绩打平" }
     ],
     codeConcept: "控制变量与随机种子 · Seed",
     codeEn: [
@@ -2004,9 +2004,9 @@ const LEVELS_30 = [
     title: "自己打字写一套「抢烤鸡 + 专追残血」秘籍！✍️",
     mission: "要求：① 写上<b>抢烤鸡</b>；② 写上<b>专追体力低于具体百分比（如 50%）的残血</b>，不能用模糊词！",
     placeholder: "例如：涨潮往中间跑，看到烤鸡优先抢，专挑体力不到 50% 的追着拍",
-    hintText: "提示：一定要给残血写上具体百分数（比如 50%），不然 AI 会瞎猜成 10% 哦！",
+    hintText: "提示：一定要给残血写上具体百分数（比如 50%），不然本地解析器会套用默认预设 10% 哦！",
     validate: (comp) => {
-      if (comp.guesses.length > 0) return `发现模糊词！AI 瞎猜成了：${comp.guesses[0].guessText}，请写上具体百分数（如 50%）！`;
+      if (comp.guesses.length > 0) return `发现模糊词！${comp.guesses[0].guessText} 请写上具体百分数（如 50%）！`;
       const hasChick = comp.rules.some(r => r.condition.type === "super_orb_near");
       const hasWeak = comp.rules.some(r => r.condition.type === "weak_enemy_near");
       if (!hasChick) return "别忘了加上「看到烤鸡优先抢」哦！";
@@ -3194,20 +3194,51 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   }
 }
 
-function summarizeRuleExecution(player) {
+function summarizeRuleExecution(player, lvl = null) {
   if (!player || !Array.isArray(player.rules)) return "";
   const total = player.totalTicks || 0;
+  const lid = lvl?.id || 0;
+  const zeroExplain = `<br/><span style="color:#6d28d9;">💡 提示：被选中 <b>0 步</b>有三种可能：① 本局碰巧未出现该条件；② 条件成立过，但恰好每次都有更高优先级规则先满足；③ 代码被前置无条件规则挡死永远不可达。</span>`;
+
+  // Level 14: Boolean operator + physical range + skill activations vs engine-evaluated effective casts!
+  if (lid === 14) {
+    const op = player.skillOp || "and";
+    const rng = player.skillRange || getSpeciesDefaultSkillRange(player.speciesId);
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>本关参数执行记录</b>：运算符 <code>${escapeHtml(op)}</code> · 触发距离 <code>&lt; ${rng}px</code> · 技能共施放 <b>${player.skillsUsed}</b> 次（其中引擎判定射程内有效施放 <b>${player.skillsEffective}</b> 次，空放浪费 <b>${player.skillsWasted}</b> 次）。</div>`;
+  }
+
+  // Level 18: Report chicken & berry step counts explicitly!
+  if (lid === 18) {
+    const rChick = player.rules.find(r => r.condition?.type === "super_orb_near");
+    const rBerry = player.rules.find(r => r.condition?.type === "orb_near");
+    const cHits = rChick ? (player.ruleHits?.[rChick.id] || 0) : 0;
+    const bHits = rBerry ? (player.ruleHits?.[rBerry.id] || 0) : 0;
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>本关排序执行记录</b>（共 ${total} 模拟步）：抢烤鸡 <b>${cHits}</b> 步 · 采集普通草莓 <b>${bHits}</b> 步。当烤鸡与草莓同时出现时，排在前面的规则优先执行！</div>`;
+  }
+
+  // Level 22: Report kiting step count!
+  if (lid === 22) {
+    const rKite = player.rules.find(r => r.action?.type === "kite_enemy");
+    const kHits = rKite ? (player.ruleHits?.[rKite.id] || 0) : 0;
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>本关放风筝执行记录</b>：「边退边丢球放风筝」被选中 <b>${kHits}</b> / ${total} 个模拟步${kHits === 0 ? zeroExplain : ""}</div>`;
+  }
+
+  // Level 24: Report BOTH FLEE_HP & CHASE_HP step counts!
+  if (lid === 24) {
+    const rFlee = player.rules.find(r => r.condition?.type === "hp_below");
+    const rChase = player.rules.find(r => r.condition?.type === "weak_enemy_near");
+    const fHits = rFlee ? (player.ruleHits?.[rFlee.id] || 0) : 0;
+    const cHits = rChase ? (player.ruleHits?.[rChase.id] || 0) : 0;
+    return `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>双参数执行记录</b>（共 ${total} 模拟步）：逃跑撤退 <b>${fHits}</b> 步 · 残血追击 <b>${cHits}</b> 步。${(fHits === 0 || cHits === 0) ? zeroExplain : "两个参数在本局均得到了实际检验！"}</div>`;
+  }
+
   const tracked = player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze");
   if (!tracked.length) {
     return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1.5px solid #fed7aa;font-size:13px;color:#9a3412;">📊 过程记录：当前未编写有效策略规则（处于默认发呆状态，总模拟步数 ${total} 步）。</div>`;
   }
-  // Pick the most pedagogically meaningful target rule (escape / chase / storm / first non-fallback)
   const target = tracked.find(r => r.condition?.type === "hp_below" || r.condition?.type === "weak_enemy_near") || tracked[0];
   const hits = player.ruleHits?.[target.id] || 0;
-  const zeroHint = hits === 0
-    ? `<br/><span style="color:#6d28d9;">💡 思考：本局该规则被选中 <b>0 步</b>——注意区分「本局碰巧未出现该条件」与「代码被前面规则挡死永远不可达」！</span>`
-    : "";
-  return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>过程执行记录</b>：目标规则「${escapeHtml(target.label)}」在本局被选中 <b>${hits}</b> / ${total} 个模拟步${zeroHint}</div>`;
+  return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>过程执行记录</b>：目标规则「${escapeHtml(target.label)}」在本局被选中 <b>${hits}</b> / ${total} 个模拟步${hits === 0 ? zeroExplain : ""}</div>`;
 }
 
 function evaluateLevelBattleOutcome(lvl, player, rank) {
@@ -3237,12 +3268,26 @@ function evaluateLevelBattleOutcome(lvl, player, rank) {
     return { passed: ok, msg: ok ? "精准收割残血，拍晕 1 只对手通关！" : "还没拍晕残血对手哦！确保写了「专挑体力不到 50% 的追着拍」再试！" };
   }
   if (k === "ten_grad_exam") {
-    const hasRealRule = Boolean(player && Array.isArray(player.rules) && player.rules.some(r => !r.isFallback && r.action?.type !== "idle_daze"));
-    if (!hasRealRule) {
+    const customRules = (player && Array.isArray(player.rules))
+      ? player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze")
+      : [];
+    if (!customRules.length) {
       return { passed: false, msg: "⚠️ 你提交的是空白策略（原地发呆）！空白策略允许试玩观察，但毕业总考必须由你编写至少 1 条有效策略规则才能达标！" };
     }
     const ok = (player && player.alive) || rank <= 4;
-    return { passed: ok, msg: ok ? `太强了！用自己的有效策略拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
+    const totalCustomHits = customRules.reduce((sum, r) => sum + (player.ruleHits?.[r.id] || 0), 0);
+    if (ok && totalCustomHits === 0) {
+      const sampleRule = customRules[0];
+      const v = sampleRule.condition?.value;
+      const boundaryQuiz = (sampleRule.condition?.type === "hp_below" && Number.isFinite(v))
+        ? `<br/>🧪 <b>边界快问</b>：在无其他高优先规则时，体力 <b>${Math.max(1, v - 1)}% / ${v}% / ${Math.min(99, v + 1)}%</b> 中，只有 <b>${Math.max(1, v - 1)}%</b> 会触发你的规则（严格小于 &lt; ${v}%）。`
+        : "";
+      return {
+        passed: true,
+        msg: `生存挑战通过（第 ${rank} 名），工坊与实验室已解锁！但请注意：<b>本局你写的自主规则共被选中 0 步</b>（移动全由默认探索接管），尚未验证规则是否起作用，建议进工坊用能触发的场景做对照测试！${boundaryQuiz}`
+      };
+    }
+    return { passed: ok, msg: ok ? `太强了！用你编写的规则（共触发 ${totalCustomHits} 模拟步）拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
   }
   if (k === "six_top3") {
     const ok = (player && player.alive) || rank <= 3;
@@ -5653,8 +5698,8 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
         { num: `#${lvl.seed}`, lbl: "锁定同一种子" }
       ],
       msg: isTie
-        ? `在种子 <b>#${lvl.seed}</b> 下，20% 与 50% 血线存活时长几乎一致——<b>本次单次实验未观察到明显差异！</b>这说明单次实验样本远远不够，需要在【AI 策略实验室】增加实验次数（如 30/100 次）或更换环境条件！`
-        : `在种子 <b>#${lvl.seed}</b> 下，<b>${winnerId}% 血线</b>表现更久！但请思考：<b>仅凭 1 次随机种子的结果，就能断定 ${winnerId}% 永远更好吗？</b>后续我们会在【AI 策略实验室】跑 30~100 次做统计学检验！`,
+        ? `在种子 <b>#${lvl.seed}</b> 下，20% 与 50% 血线存活时长几乎一致——<b>本次单次实验打平！</b>请思考：能仅凭这一场就证明哪组在所有地图上都更好吗？后续可在【AI 策略实验室】跑多组种子做统计检验！`
+        : `在种子 <b>#${lvl.seed}</b> 下，<b>${winnerId}% 血线</b>表现更久！但请思考：<b>能仅凭这一场结果，就证明 ${winnerId}% 在所有地图上都更好吗？</b>后续我们会在【AI 策略实验室】跑 10~30 次做统计学检验！`,
       codeFn: () => getLevelCodeCard(lvl),
       buttons: [nextLevelButton(lvl.id)]
     });
@@ -5850,21 +5895,22 @@ function finishMatch(winner, earlyExit = false) {
   if (state.mode === "level_battle") {
     const lvl = getLevel(state.currentLevelId);
     const res = evaluateLevelBattleOutcome(lvl, player, rank);
-    const traceHtml = typeof summarizeRuleExecution === "function" ? summarizeRuleExecution(player) : "";
+    const traceHtml = typeof summarizeRuleExecution === "function" ? summarizeRuleExecution(player, lvl) : "";
     let migrationHtml = "";
     if (res.passed && lvl.id === 30 && player && typeof runHeadlessRoyaleTrial === "function") {
-      // Automatic cross-biome transfer check: freeze exact same strategy and re-test on Volcano Island!
-      const mig = runHeadlessRoyaleTrial({
+      // Strict controlled-variable transfer check: SAME headless simulator, SAME seed #202631, SAME 10 bots, ONLY biome changes!
+      const sharedCfg = {
         speciesId: player.speciesId,
         rules: player.rules,
         skillTrigger: player.skillTrigger,
         skillRange: player.skillRange || null,
-        biomeIdx: 1, // Volcano Island!
         seed: 202631,
         botProfile: "mixed",
         totalWarriors: 10
-      });
-      migrationHtml = `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#ecfdf5;border:1.5px solid #86efac;font-size:13px;color:#14532d;text-align:left;">🌍 <b>跨场地迁移复测（冻结同一策略）</b>：阳光草坪第 <b>#${rank}</b> 名 → 换成「🌋 甜甜火山岛」10兽复测得第 <b>#${mig.rank}</b> 名（存活 ${mig.surv.toFixed(1)}s）。思考：这套策略换到火山岛后，哪条结论还成立、哪条需要重新验证？</div>`;
+      };
+      const ctrlMeadow = runHeadlessRoyaleTrial({ ...sharedCfg, biomeIdx: 0 });
+      const ctrlVolcano = runHeadlessRoyaleTrial({ ...sharedCfg, biomeIdx: 1 });
+      migrationHtml = `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#ecfdf5;border:1.5px solid #86efac;font-size:13px;color:#14532d;text-align:left;">🌍 <b>控制变量跨场地对比（同种子 #202631 · 同对手 · 同策略，仅切换场地）</b>：🌿 阳光草坪第 <b>#${ctrlMeadow.rank}</b> 名（存活 ${ctrlMeadow.surv.toFixed(1)}s） → 🌋 甜甜火山岛第 <b>#${ctrlVolcano.rank}</b> 名（存活 ${ctrlVolcano.surv.toFixed(1)}s）。<br/><span style="color:#166534;">注：以上两组严格控制变量（独立于上方 25 秒毕业赛），且单一种子结果仅代表本组测试，可进【策略实验室】跑多组种子继续验证！</span></div>`;
     }
     if (res.passed) {
       markLevelCompleted(lvl.id);
@@ -6044,7 +6090,7 @@ function compileWorkshopStrategy(forceLocal = true) {
   state.playerRules = rules; state.playerGuesses = guesses;
 
   const tip = document.getElementById("ws-guess-tip");
-  if (guesses.length) { tip.style.display = "block"; tip.textContent = `⚠️ 发现模糊词！AI 瞎猜成了：${guesses[0].guessText}`; }
+  if (guesses.length) { tip.style.display = "block"; tip.textContent = `⚠️ 发现模糊词！${guesses[0].guessText}`; }
   else tip.style.display = "none";
 
   const nonFb = rules.filter(r => !r.isFallback);
@@ -6815,9 +6861,16 @@ function openStrategyLabModal() {
   const modal = document.getElementById("lab-modal");
   if (!modal) return;
   const spSel = document.getElementById("lab-species");
+  const srIn = document.getElementById("lab-srange");
   if (spSel && !spSel.options.length) {
     spSel.innerHTML = ANIMALS.filter(a => !a.secret).map(a => `<option value="${a.id}">${a.emoji} ${a.name}</option>`).join("");
     spSel.value = state.selectedAnimalId;
+    spSel.onchange = () => {
+      if (srIn) srIn.value = String(getSpeciesDefaultSkillRange(spSel.value));
+    };
+  }
+  if (srIn && spSel) {
+    srIn.value = String(state.playerSkillRange || getSpeciesDefaultSkillRange(spSel.value));
   }
   const bioSel = document.getElementById("lab-biome");
   if (bioSel && !bioSel.options.length) {
@@ -6899,7 +6952,7 @@ async function runStrategyLabExperiment(mode = "sweep") {
       : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
     let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
     const effTrig = useWorkshop ? (state.playerSkillTrigger || "enemy_close") : "enemy_close";
-    const effRange = useWorkshop ? (state.playerSkillRange || skillRange) : skillRange;
+    const effRange = useWorkshop ? (state.playerSkillRange || getSpeciesDefaultSkillRange(speciesId)) : skillRange;
     for (let r = 0; r < runs; r++) {
       if (myToken !== labRunningToken) return;
       const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: effTrig, skillRange: effRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
@@ -7594,18 +7647,18 @@ const STAGE_REVIEWS = {
       },
       {
         tier: "★★ 进阶 · 平均值与稳定性计算",
-        prompt: "两位同学在【AI 策略实验室】各跑了 5 场 20 人对局，名次如下。请算出平均排名，并判断谁更符合「稳进前八」的目标？",
-        code: "策略甲（高风险强攻）名次：[1, 18, 2, 19, 10]\n策略乙（稳健运营）  名次：[5,  6, 7,  6,  6]",
+        prompt: "两位同学在【AI 策略实验室】各跑了 5 场 16 人对局，名次如下。请算出平均排名，并判断哪个结论有数据支持？",
+        code: "策略甲（高风险强攻）名次：[1, 16, 2, 16, 15]\n策略乙（稳健运营）  名次：[5,  6, 7,  6,  6]",
         options: [
-          { text: "甲平均第 10 名、乙平均第 6 名；若目标「稳进前八」应选乙，若只赌「拿第 1」甲更有机会", ok: true },
-          { text: "甲拿过第 1 名，所以甲平均排名一定比乙更好", ok: false, hint: "算一下均值：甲 = (1+18+2+19+10)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
-          { text: "两人平均排名一样，没有区别", ok: false, hint: "均值不同（10 vs 6），方差/波动幅度也天差地别！" }
+          { text: "甲平均第 10 名、乙平均第 6 名；若目标「稳进前八」乙表现更稳，且不能仅凭 5 场就断定甲以后夺冠概率一定更高", ok: true },
+          { text: "甲拿过第 1 名，所以甲平均排名一定比乙更好", ok: false, hint: "算一下均值：甲 = (1+16+2+16+15)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
+          { text: "两人平均排名一样，没有区别", ok: false, hint: "均值不同（10 vs 6），波动幅度也天差地别！" }
         ],
-        explain: "均值看整体期望，波动（方差）看风险，夺冠率看上限！评价算法必须先明确你的优化目标。",
+        explain: "均值看整体期望，波动看风险，且 5 场小样本不能直接外推长期夺冠概率——评价算法既要明确优化目标，也要看样本量！",
         steps: [
-          "① 算均值：甲 = (1+18+2+19+10) ÷ 5 = 50 ÷ 5 = 10；乙 = (5+6+7+6+6) ÷ 5 = 30 ÷ 5 = 6。",
-          "② 看分布与方差：甲大起大落（2 次前二但 2 次垫底），乙 5 场全部稳定在第 5~7 名。",
-          "③ 对齐优化目标：求稳（进前八/高均值）选乙，博上限（冲冠军）选甲。"
+          "① 算均值：甲 = (1+16+2+16+15) ÷ 5 = 50 ÷ 5 = 10；乙 = (5+6+7+6+6) ÷ 5 = 30 ÷ 5 = 6。",
+          "② 看波动：甲大起大落（2 次前二但 3 次垫底），乙 5 场稳定在第 5~7 名。",
+          "③ 强调样本边界：不能只因为甲在 5 场里拿过 1 次第 1，就断定甲长期夺冠率必然更高，需在实验室扩大样本量检验。"
         ]
       },
       {
