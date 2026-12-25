@@ -75,7 +75,10 @@ function formatTime(sec) { const s = Math.max(0, Math.floor(sec)); return `${Str
 function warriorPower(w) { return (w.hp / w.maxHp) * (w.stats.atk * 1.4 + w.stats.def * 1.1) * (1 + (w.level - 1) * 0.35); }
 
 function computeMatchRanking(warriors = state.warriors, eliminationsOrder = state.eliminationsOrder) {
-  const alive = warriors.filter(w => w.alive).sort((a, b) => (b.kills * 100 + b.hp) - (a.kills * 100 + a.hp));
+  const alive = warriors.filter(w => w.alive).sort((a, b) =>
+    (b.kills * 150 + b.xp * 2.2 + (b.hp / Math.max(1, b.maxHp)) * 100) -
+    (a.kills * 150 + a.xp * 2.2 + (a.hp / Math.max(1, a.maxHp)) * 100)
+  );
   return [...alive, ...[...eliminationsOrder].reverse()];
 }
 
@@ -423,7 +426,7 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   if (w.rageT > 0) w.rageT = Math.max(0, w.rageT - dt);
   if (w.slowT > 0) w.slowT = Math.max(0, w.slowT - dt);
   if (w.skillCd > 0) w.skillCd = Math.max(0, w.skillCd - dt);
-  if (state.time - w.lastHitTime > 3.8 && w.hp < w.maxHp && !inStormRisk && bKind !== "drowning_cat" && bKind !== "spam_bear" && bKind !== "heal_cat_duel") {
+  if (state.time - w.lastHitTime > 3.8 && w.hp < w.maxHp && !inStormRisk && bKind !== "drowning_cat" && bKind !== "spam_bear" && bKind !== "heal_cat_duel" && bKind !== "three_bears") {
     w.hp = Math.min(w.maxHp, w.hp + 4.8 * dt);
   }
 
@@ -433,6 +436,8 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   const myPow = warriorPower(w);
   for (const o of aliveWarriors) {
     if (o.id === w.id || o.stealthT > 0) continue;
+    // In three_bears, the 3 chasing bears team up against the player rather than shooting each other!
+    if (bKind === "three_bears" && !w.isPlayer && !o.isPlayer) continue;
     const d = dist(w, o);
     if (d <= vision) {
       enemiesNearCount++;
@@ -548,17 +553,16 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
     dx = (state.zone.x + Math.cos(a) * r) - w.x; dy = (state.zone.y + Math.sin(a) * r) - w.y;
     if (nearestEnemy && nearestDist < shootRange * 0.9) fireTarget = nearestEnemy;
   } else {
-    w.roamAngle += rand(-1.2, 1.2) * dt;
-    const pull = distToCenter > state.zone.radius * 0.65 ? 1.5 : 0.35;
-    dx = Math.cos(w.roamAngle) + ((state.zone.x - w.x) / 300) * pull;
-    dy = Math.sin(w.roamAngle) + ((state.zone.y - w.y) / 300) * pull;
-    if (nearestEnemy && nearestDist < shootRange) fireTarget = nearestEnemy;
+    // Honest fallback wandering: relaxed stroll with NO secret storm avoidance and NO free offensive auto-shooting!
+    w.roamAngle += rand(-1.4, 1.4) * dt;
+    dx = Math.cos(w.roamAngle);
+    dy = Math.sin(w.roamAngle);
   }
 
   if (w.x < 45) dx += 1.8; if (w.x > WORLD_W - 45) dx -= 1.8;
   if (w.y < 45) dy += 1.8; if (w.y > WORLD_H - 45) dy -= 1.8;
   const len = Math.hypot(dx, dy) || 1;
-  const moveScale = act === "idle_daze" ? 0.22 : 1;
+  const moveScale = act === "idle_daze" ? 0.22 : (act === "roam_center" ? 0.62 : 1);
   const accel = Math.min(1, dt * 6.5);
   w.vx += ((dx / len) * maxSpeed * moveScale - w.vx) * accel;
   w.vy += ((dy / len) * maxSpeed * moveScale - w.vy) * accel;
@@ -656,12 +660,18 @@ function stepSimulation(dt) {
         const ang = rand(-0.65, 0.65), r = state.zone.radius + rand(45, 110);
         spawnOrb(false, clamp(state.zone.x + Math.cos(ang) * r, 40, WORLD_W - 40), clamp(state.zone.y + Math.sin(ang) * r, 40, WORLD_H - 40), 2);
       }
-    } else if (bKind === "beach_survive" || bKind === "v0_test") {
+    } else if (bKind === "beach_survive") {
+      state.zone.radius = Math.max(135, state.zone.radius - 22 * dt);
+      if (state.orbs.length < 16 && state.rng() < dt * 6) spawnOrb(false);
+    } else if (bKind === "v0_test") {
       state.zone.radius = Math.max(140, state.zone.radius - 16 * dt);
       if (state.orbs.length < 18 && state.rng() < dt * 6) spawnOrb(false);
     } else if (bKind === "six_skirmish" || bKind === "six_top3" || bKind === "ten_grad_exam" || bKind === "escape_trial" || bKind === "fuzzy_showcase") {
-      if (state.time > 6) state.zone.radius = Math.max(110, state.zone.radius - 7 * dt);
-      if (state.orbs.length < 20 && state.rng() < dt * 7) spawnOrb(state.rng() < 0.2);
+      const startT = (state.biomeIdx === 1 || bKind === "ten_grad_exam") ? 2 : 4;
+      const rate = (state.biomeIdx === 1 || bKind === "ten_grad_exam") ? 17 : 13;
+      if (state.time > startT) state.zone.radius = Math.max(95, state.zone.radius - rate * dt);
+      const superProb = bKind === "ten_grad_exam" ? 0.08 : 0.14;
+      if (state.orbs.length < 24 && state.rng() < dt * 7) spawnOrb(state.rng() < superProb);
     }
     if (state.time >= state.maxMatchTime) {
       if (state.headless) { state.running = false; state.matchOver = true; }
@@ -683,7 +693,7 @@ function stepSimulation(dt) {
     if (w.hitFlash > 0) w.hitFlash = Math.max(0, w.hitFlash - dt * 5);
     evaluateAndSteer(w, dt, alive);
     if (Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
-      const mul = bKind === "drowning_cat" ? 6.2 : 1;
+      const mul = bKind === "drowning_cat" ? 6.2 : (bKind === "beach_survive" ? 4.8 : (bKind === "six_top3" || bKind === "ten_grad_exam" ? 5.2 : 1));
       const sd = (7 + (state.time > 95 ? 14 : (state.time > 60 ? 5 : 0))) * b.stormDmgMul * mul * dt;
       w.hp -= sd; w.stormDamageTaken += sd; w.lastHitTime = state.time;
       if (w.hp <= 0) eliminateWarrior(w, null);
@@ -751,7 +761,7 @@ function stepSimulation(dt) {
 
   const rem = state.warriors.filter(w => w.alive);
   if (state.headless) {
-    if (rem.length <= 1 || state.time >= state.maxMatchTime) {
+    if ((bKind === "drowning_cat" ? !state.warriors[0].alive : rem.length <= 1) || state.time >= state.maxMatchTime) {
       state.running = false; state.matchOver = true;
     }
     return;
@@ -805,13 +815,14 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
     state.warriors = [createWarrior(0, 1, "贪吃大橘", "cat", getAnimal("cat").stats, "", fullRules, { isPlayer: true, skillTrigger: "none", x: WORLD_W / 2 + 375, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 158 })];
     for (let i = 0; i < 14; i++) { const ang = -0.55 + (i / 13) * 1.1, rr = 385 + (i % 3) * 32; spawnOrb(false, WORLD_W / 2 + Math.cos(ang) * rr, WORLD_H / 2 + Math.sin(ang) * rr, 2); }
   } else if (k === "beach_survive" || k === "fuzzy_showcase" || k === "escape_trial") {
-    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 460, minRadius: 130 };
+    const isBeach = k === "beach_survive";
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: isBeach ? 340 : 460, minRadius: 130 };
     const botCnt = b.bots || 3;
     const isEscapeLab = k === "escape_trial";
     state.warriors = [createWarrior(0, botCnt + 1, myName, mySpId, mySp.stats, "", rules, {
-      isPlayer: true, skillTrigger: isEscapeLab ? "none" : skill,
-      x: WORLD_W / 2, y: WORLD_H / 2,
-      hpOverride: isEscapeLab ? 230 : null,
+      isPlayer: true, skillTrigger: (isEscapeLab || isBeach) ? "none" : skill,
+      x: isBeach ? WORLD_W / 2 + 390 : WORLD_W / 2, y: WORLD_H / 2,
+      hpOverride: isEscapeLab ? 230 : (isBeach ? 250 : null),
       startHp: isEscapeLab ? 145 : null
     })];
     const botStrat = isEscapeLab ? PRESETS.berserker : PRESETS.turtle;
@@ -819,7 +830,8 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
     for (let i = 0; i < botCnt; i++) {
       const sp = ANIMALS[(i + 3) % ANIMALS.length];
       const ang = (i / botCnt) * Math.PI * 2;
-      state.warriors.push(createWarrior(i + 1, botCnt + 1, sp.name, sp.id, isEscapeLab ? { spd: 5, atk: 8, vis: 8, def: 4 } : sp.stats, botStrat, isEscapeLab ? huntPlayer : compileChineseStrategy(botStrat).rules, {
+      const bStats = isEscapeLab ? { spd: 5, atk: 8, vis: 8, def: 4 } : (isBeach ? { ...sp.stats, atk: 2.5 } : sp.stats);
+      state.warriors.push(createWarrior(i + 1, botCnt + 1, sp.name, sp.id, bStats, botStrat, isEscapeLab ? huntPlayer : compileChineseStrategy(botStrat).rules, {
         isPlayer: false,
         skillTrigger: isEscapeLab ? "none" : sp.skill.bestTrigger,
         x: isEscapeLab ? WORLD_W / 2 + Math.cos(ang) * 185 : null,
@@ -829,13 +841,16 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
     for (let i = 0; i < 20; i++) spawnOrb(i < 2);
   } else if (k === "three_bears") {
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 520, minRadius: 200 };
-    state.warriors = [createWarrior(0, 4, myName, mySpId, { spd: 8, atk: 5, vis: 5, def: 4 }, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2, y: WORLD_H / 2, hpOverride: 260 })];
+    state.warriors = [createWarrior(0, 4, myName, mySpId, { spd: 8.4, atk: 5, vis: 5, def: 4 }, "", rules, { isPlayer: true, skillTrigger: "none", x: WORLD_W / 2, y: WORLD_H / 2, hpOverride: 240, startHp: 160 })];
     const chase = [{ id: "b", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 围追堵截" }];
     for (let i = 0; i < 3; i++) {
       const ang = (i / 3) * Math.PI * 2;
-      state.warriors.push(createWarrior(i + 1, 4, `追兵棕熊${i + 1}`, "bear", { spd: 4, atk: 6, vis: 7, def: 6 }, "", chase, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + Math.cos(ang) * 260, y: WORLD_H / 2 + Math.sin(ang) * 200, hpOverride: 380 }));
+      state.warriors.push(createWarrior(i + 1, 4, `追兵棕熊${i + 1}`, "bear", { spd: 5.2, atk: 6.5, vis: 5, def: 6 }, "", chase, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + Math.cos(ang) * 185, y: WORLD_H / 2 + Math.sin(ang) * 145, hpOverride: 440 }));
     }
-    for (let i = 0; i < 16; i++) spawnOrb(false);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2, r = 250 + (i % 3) * 35;
+      spawnOrb(false, clamp(WORLD_W / 2 + Math.cos(a) * r, 50, WORLD_W - 50), clamp(WORLD_H / 2 + Math.sin(a) * r * 0.72, 50, WORLD_H - 50));
+    }
   } else if (k === "spam_bear") {
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 560, minRadius: 240 };
     const bearRules = [{ id: "c3_a", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 冲上去拍晕" }];
@@ -854,8 +869,9 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   } else if (k === "hero_skill_duel") {
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 520, minRadius: 160 };
     const atkR = [{ id: "ha", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🥊 擂台单挑" }];
-    const hero = createWarrior(0, 2, myName, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 260, y: WORLD_H / 2, initialSkillCd: 1.0, hpOverride: 265 });
-    const boss = createWarrior(1, 2, "擂主·铁头鸭", "duck", { spd: 5, atk: 6, vis: 5, def: 4 }, "", atkR, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 260, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 215 });
+    const heroStats = { ...mySp.stats, atk: Math.max(6.5, mySp.stats.atk) };
+    const hero = createWarrior(0, 2, myName, mySpId, heroStats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 260, y: WORLD_H / 2, initialSkillCd: 1.0, hpOverride: 310 });
+    const boss = createWarrior(1, 2, "擂主·铁头鸭", "duck", { spd: 5, atk: 6.6, vis: 6, def: 4 }, "", atkR, { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 260, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 285 });
     state.warriors = [hero, boss];
     for (let i = 0; i < 8; i++) spawnOrb(i < 2);
   } else if (k === "zombie_fox") {
@@ -886,19 +902,26 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 380, minRadius: 50 };
     const hero = createWarrior(0, 2, `${myName} (进化版)`, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 160, y: WORLD_H / 2 });
     const v0Rules = compileChineseStrategy("", { strictFuzzy: true }).rules;
-    const oldSelf = createWarrior(1, 2, `第1关的自己 (v0)`, mySpId, mySp.stats, "", v0Rules, { isPlayer: false, skillTrigger: "spam", x: WORLD_W / 2 + 160, y: WORLD_H / 2, hpOverride: 190 });
+    const oldSelf = createWarrior(1, 2, `第1关的自己 (v0)`, mySpId, mySp.stats, "", v0Rules, { isPlayer: false, skillTrigger: "spam", x: WORLD_W / 2 + 160, y: WORLD_H / 2, hpOverride: 270 });
     state.warriors = [hero, oldSelf];
     for (let i = 0; i < 10; i++) spawnOrb(i < 2);
   } else if (k === "six_skirmish" || k === "six_top3" || k === "ten_grad_exam") {
     const total = k === "ten_grad_exam" ? 10 : 6;
-    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: total > 6 ? 600 : 520, minRadius: 80 };
+    const isOuterTest = (k === "six_top3" || k === "ten_grad_exam") && lvl.id !== 28;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: isOuterTest ? 410 : 520, minRadius: 80 };
     const fullRules = rules.some(r => r.condition.type === "always") ? rules : [...rules, { id: "fb", priority: rules.length + 1, condition: { type: "always" }, action: { type: "roam_center" }, label: "🐾 四处逛逛" }];
-    state.warriors = [createWarrior(0, total, myName, mySpId, mySp.stats, "", fullRules, { isPlayer: true, skillTrigger: skill })];
+    const playerHpBoost = Math.max(295, 195 + mySp.stats.def * 30);
+    const pStats = { ...mySp.stats, spd: Math.max(5.8, mySp.stats.spd) };
+    state.warriors = [createWarrior(0, total, myName, mySpId, pStats, "", fullRules, {
+      isPlayer: true, skillTrigger: skill, hpOverride: playerHpBoost,
+      x: isOuterTest ? WORLD_W / 2 + 468 : null, y: isOuterTest ? WORLD_H / 2 : null
+    })];
     for (let i = 1; i < total; i++) {
       const sp = ANIMALS[(i + 1) % ANIMALS.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-      state.warriors.push(createWarrior(i, total, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+      const botStats = { ...sp.stats, atk: Math.max(2.5, sp.stats.atk * 0.62), spd: Math.min(5.2, sp.stats.spd) };
+      state.warriors.push(createWarrior(i, total, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, botStats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
     }
-    for (let i = 0; i < (total > 6 ? 28 : 20); i++) spawnOrb(i < 3);
+    for (let i = 0; i < (total > 6 ? 30 : 22); i++) spawnOrb(i < (k === "ten_grad_exam" ? 1 : 2));
   }
 }
 
@@ -966,10 +989,25 @@ function evaluateLevelBattleOutcome(lvl, player, rank) {
     const ok = player && player.alive && rival && !rival.alive && player.skillsEffective >= 1;
     return { passed: ok, msg: ok ? "绝招精准命中，漂亮反杀对手！" : "绝招还是放早浪费冷却或射程不对啦！回去调参再试一次！" };
   }
-  if (k === "hero_skill_duel" || k === "duel_v0") {
+  if (k === "hero_skill_duel") {
+    const rival = state.warriors.find(w => !w.isPlayer);
+    const ok = player && player.alive && rival && !rival.alive && player.skillsEffective >= 1;
+    return {
+      passed: ok,
+      msg: ok
+        ? "绝招命中、完胜擂主！"
+        : "还没击败擂主或未有效触发绝招！单靠「追残血」不会主动打满血对手，请加上主动战斗规则（如冲上去拍/放风筝）并选好绝招条件！"
+    };
+  }
+  if (k === "duel_v0") {
     const rival = state.warriors.find(w => !w.isPlayer);
     const ok = player && player.alive && rival && !rival.alive;
-    return { passed: ok, msg: ok ? "完胜对手！这就是代码与逻辑进化的威力！" : "差点就赢了！检查一下绝招条件和秘籍再来一局！" };
+    return {
+      passed: ok,
+      msg: ok
+        ? "完胜第 1 关的呆呆兽！这就是代码与逻辑进化的威力！"
+        : "还没拍晕满血呆呆兽！只写「追残血」不会主动出击，请加上「放风筝」或「遇到对手冲上去拍」等进攻规则再来！"
+    };
   }
   if (k === "finish_weak_trial") {
     const ok = player && player.alive && player.kills >= 1;
@@ -980,29 +1018,28 @@ function evaluateLevelBattleOutcome(lvl, player, rank) {
       ? player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze")
       : [];
     if (!customRules.length) {
-      return { passed: false, msg: "⚠️ 你提交的是空白策略（原地发呆）！空白策略允许试玩观察，但毕业总考必须由你编写至少 1 条有效策略规则才能达标！" };
+      return { passed: false, msg: "⚠️ 你提交的是空白策略（原地发呆）！毕业总考必须由你编写有效策略规则才能达标！" };
     }
-    const ok = (player && player.alive) || rank <= 4;
     const totalCustomHits = customRules.reduce((sum, r) => sum + (player.ruleHits?.[r.id] || 0), 0);
-    if (ok && totalCustomHits === 0) {
-      const sampleRule = customRules[0];
-      const v = sampleRule.condition?.value;
-      const boundaryQuiz = (sampleRule.condition?.type === "hp_below" && Number.isFinite(v))
-        ? `<br/>🧪 <b>边界快问</b>：在无其他高优先规则时，体力 <b>${Math.max(1, v - 1)}% / ${v}% / ${Math.min(99, v + 1)}%</b> 中，只有 <b>${Math.max(1, v - 1)}%</b> 会触发你的规则（严格小于 &lt; ${v}%）。`
-        : "";
-      return {
-        passed: true,
-        msg: `生存挑战通过（第 ${rank} 名），工坊与实验室已解锁！但请注意：<b>本局你写的自主规则共被选中 0 步</b>（移动全由默认探索接管），尚未验证规则是否起作用，建议进工坊用能触发的场景做对照测试！${boundaryQuiz}`
-      };
+    const ok = Boolean(player && player.alive && rank <= 4 && totalCustomHits > 0);
+    if (!ok) {
+      const stormTip = player && player.stormDamageTaken > 60 ? "🌊 本局受涨潮伤害过多，请把「涨潮往中间跑」排在第 1 条！" : "";
+      const hitTip = totalCustomHits === 0 ? "你写的规则本局触发 0 步，萌兽一直在随机探索！" : "";
+      return { passed: false, msg: `本场第 ${rank} 名（需存活并打进前 4 名）。${stormTip}${hitTip || "请补充完整的「躲涨潮 + 残血撤退 + 吃草莓发育 + 抢烤鸡/追残血」组合策略再战！"}` };
     }
-    return { passed: ok, msg: ok ? `太强了！用你编写的规则（共触发 ${totalCustomHits} 模拟步）拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
+    return { passed: true, msg: `太强了！用你编写的完整策略（共触发 ${totalCustomHits} 模拟步）拿到第 ${rank} 名，正式毕业！` };
   }
   if (k === "six_top3") {
-    const ok = (player && player.alive) || rank <= 3;
-    return { passed: ok, msg: ok ? `太强了！拿到第 ${rank} 名，顺利通过本关考验！` : `本场第 ${rank} 名，差一点进前 3 名！微调秘籍再战一次！` };
+    const ok = lvl.id === 28 ? Boolean(player && player.alive) : Boolean(player && player.alive && rank <= 3);
+    if (!ok) {
+      const stormTip = player && player.stormDamageTaken > 60 ? "🌊 你被涨潮水圈消耗了大量体力，检查有没有把「涨潮往中间跑」排在第 1 条！" : "";
+      return { passed: false, msg: `本场第 ${rank} 名${lvl.id === 28 ? "（未能活满 15 秒）" : "（需存活并打进前 3 名）"}。${stormTip || "请补充躲涨潮、残血撤退与吃草莓发育规则后再战！"}` };
+    }
+    return { passed: true, msg: `太强了！拿到第 ${rank} 名，顺利通过本关考验！` };
   }
-  const ok = player && player.alive;
-  return { passed: ok, msg: ok ? `稳稳活满 ${lvl.battle.durationSec} 秒，漂亮通关！` : `撑了 ${Math.round(player ? player.deathTime : 0)} 秒晕倒了，再微调一下试试！` };
+  const ok = Boolean(player && player.alive);
+  const stormTip = (!ok && player && player.stormDamageTaken > 60) ? "（🌊 涨潮伤害致命！记得写「涨潮往中间跑」）" : "";
+  return { passed: ok, msg: ok ? `稳稳活满 ${lvl.battle.durationSec} 秒，漂亮通关！` : `撑了 ${Math.round(player ? player.deathTime : 0)} 秒晕倒了${stormTip}，调整规则顺序或血线再试试！` };
 }
 
 function setupWarmupMatch(playerName, sameSeed = true) {
