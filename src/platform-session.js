@@ -49,12 +49,15 @@ function resetInMemoryProfile() {
     playerStats: { ...getAnimal("cat").stats },
     playerStrategyText: "",
     playerSkillTrigger: "hp_65",
+    playerSkillRange: null,
+    playerRulesSource: "local",
     playerRules: [],
     playerGuesses: [],
-    versions: [],
     bestRank: null,
     bestSurv: 0,
     lastWarmupSurv: null,
+    levelFails: {},
+    stageQuizScores: {},
     studentNote: "",
     levelDraftRules: [],
     levelDraftSkill: "spam",
@@ -115,6 +118,8 @@ loadServerProgress = async function (seq) {
       }
       state.bestRank = Number(progress.bestRank) > 0 ? Number(progress.bestRank) : null;
       state.bestSurv = Math.max(0, Number(progress.bestSurv) || 0);
+      state.levelFails = (progress.levelFails && typeof progress.levelFails === "object" && !Array.isArray(progress.levelFails)) ? progress.levelFails : {};
+      state.stageQuizScores = (progress.stageQuizScores && typeof progress.stageQuizScores === "object" && !Array.isArray(progress.stageQuizScores)) ? progress.stageQuizScores : {};
     }
     platformProgressReady = true;
     updateHeaderBar();

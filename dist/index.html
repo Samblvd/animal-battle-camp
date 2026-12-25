@@ -848,6 +848,7 @@ body.bigscreen-mode header { display: none; }
       <div id="teacher-board-body" style="text-align:left;max-height:42vh;overflow-y:auto;"></div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
+        <button class="btn btn-sm btn-green" id="btn-teacher-answer-key">📖 答案与讲题思路手册</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
         <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
@@ -923,6 +924,20 @@ body.bigscreen-mode header { display: none; }
         <button class="btn btn-sm" id="btn-sr-close">✕ 稍后再看</button>
       </div>
       <div id="stage-review-body" style="max-height:76vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- TEACHER-ONLY ANSWER KEY & THINKING STEPS MODAL -->
+  <div class="modal-backdrop" id="teacher-key-modal" style="z-index:1005;">
+    <div class="modal" style="max-width:820px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">📖 教师专属 · 全套题目答案与思考步骤手册</h3>
+        <button class="btn btn-sm" id="btn-tk-close">✕ 关闭</button>
+      </div>
+      <div style="font-size:12.8px;font-weight:800;color:#854d0e;background:#fefce8;border:1.5px solid #fde047;border-radius:10px;padding:7px 11px;">
+        🔒 此手册仅教师身份可见，学生端无入口；包含全部 8 道闯关问答 + 18 道阶段进阶随堂题的标准答案与三步讲解引导。
+      </div>
+      <div id="teacher-key-body" style="max-height:66vh;overflow-y:auto;padding-right:4px;"></div>
     </div>
   </div>
 
@@ -2352,10 +2367,11 @@ const state = {
   playerRulesSource: "local",
   playerRules: [],
   playerGuesses: [],
-  versions: [],
   bestRank: null,
   bestSurv: 0,
   lastWarmupSurv: null,
+  levelFails: {},
+  stageQuizScores: {},
   studentNote: "",
 
   // Transient per-level interactive state
@@ -4430,6 +4446,7 @@ function scheduleServerSync() {
           bestRank: state.bestRank,
           bestSurv: state.bestSurv,
           levelFails: state.levelFails || {},
+          stageQuizScores: state.stageQuizScores || {},
           studentNote: state.studentNote
         })
       });
@@ -4582,6 +4599,7 @@ async function openTeacherDashboard() {
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
+        const quizSum = s.stageQuizScores ? Object.values(s.stageQuizScores).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;margin-bottom:8px;">
             <div>
@@ -4590,7 +4608,7 @@ async function openTeacherDashboard() {
             </div>
             <div style="text-align:right;flex-shrink:0;">
               <div style="font-family:var(--mono);font-weight:900;color:var(--orange-dark);font-size:16px;">${done} / 30 关</div>
-              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}</div>
+              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizSum > 0 ? ` · 随堂题 ${quizSum}/18` : ""}</div>
             </div>
           </div>
         `;
@@ -4768,6 +4786,8 @@ function saveProgress() {
         playerSkillTrigger: state.playerSkillTrigger,
         bestRank: state.bestRank,
         bestSurv: state.bestSurv,
+        levelFails: state.levelFails || {},
+        stageQuizScores: state.stageQuizScores || {},
         studentNote: state.studentNote
       }));
     }
@@ -4793,6 +4813,8 @@ function loadProgress() {
     if (d.playerSkillTrigger) state.playerSkillTrigger = d.playerSkillTrigger;
     if (d.bestRank) state.bestRank = d.bestRank;
     if (d.bestSurv) state.bestSurv = d.bestSurv;
+    if (d.levelFails && typeof d.levelFails === "object") state.levelFails = d.levelFails;
+    if (d.stageQuizScores && typeof d.stageQuizScores === "object") state.stageQuizScores = d.stageQuizScores;
     if (d.studentNote) state.studentNote = d.studentNote;
   } catch (_) {}
 }
@@ -5090,6 +5112,25 @@ function renderAdoptLevel(card, lvl, headerHtml) {
 
 // --- Type 2: Quiz Unlock ---
 function renderQuizLevel(card, lvl, headerHtml) {
+  const teacherHintHtml = platformSession.isTeacher ? (() => {
+    const okIdx = lvl.options.findIndex(o => o.ok);
+    const ans = lvl.options[okIdx];
+    const wrongs = lvl.options.filter(o => !o.ok);
+    return `
+      <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;text-align:left;">
+        <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与讲题思路）</summary>
+        <div style="margin-top:6px;line-height:1.65;color:#422006;">
+          <div><b>✅ 正确答案：选项 ${["A", "B", "C"][okIdx] || ""} ·</b> ${escapeHtml(ans ? ans.text : "")}</div>
+          <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>
+            ① 先让学生读上方代码中的变量/条件顺序，独立预测分支走向。<br/>
+            ② 核心知识点：${escapeHtml(lvl.takeaway || "")}<br/>
+            ③ 误区纠偏：${wrongs.map(w => escapeHtml(w.hint || "")).filter(Boolean).join("；")}
+          </div>
+        </div>
+      </details>
+    `;
+  })() : "";
+
   card.innerHTML = `
     ${headerHtml}
     ${lvl.promptCodeEn ? `<div id="lvl-prompt-code">${getPromptCodeCard(lvl)}</div>` : ""}
@@ -5102,6 +5143,7 @@ function renderQuizLevel(card, lvl, headerHtml) {
         </button>
       `).join("")}
     </div>
+    ${teacherHintHtml}
   `;
 
   card.querySelectorAll("#quiz-options button").forEach(btn => {
@@ -5767,8 +5809,8 @@ function finishMatch(winner, earlyExit = false) {
     const csp = champ ? getAnimal(champ.speciesId) : null;
     sfx.win();
     const btns = [];
-    if (platformSession.role === "teacher" || !IS_HTTP_SERVER) {
-      btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { closeModal("result-modal"); openTeacherDashboard(); } });
+    if (platformSession.isTeacher || !IS_HTTP_SERVER) {
+      btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openTeacherDashboard(); } });
     }
     btns.push({ label: "🌍 换新场地看一局", cls: "", onClick: () => openNextBiomeModal() });
     openBigModal({
@@ -5954,10 +5996,8 @@ function openMapModal() {
 }
 
 let pickerDraftAnimalId = "cat";
-let pickerReturnContext = "workshop"; // "workshop" | "royale" | "biome"
 
-function openPetPickerModal(ctx = "workshop") {
-  pickerReturnContext = ctx;
+function openPetPickerModal() {
   pickerDraftAnimalId = state.selectedAnimalId;
   if (state.view === "arena") state.paused = true;
   document.getElementById("result-modal").classList.remove("open");
@@ -7068,7 +7108,12 @@ const STAGE_REVIEWS = {
           { text: "先吃草莓（eat_berry），不会去攻击敌人", ok: true },
           { text: "同时吃草莓并攻击敌人", ok: false, hint: "if / elif 一旦命中第 1 个 True 就会立刻 return，一回合只能执行一条分支！" }
         ],
-        explain: "因为 near_berry 排在 enemy_near 前面且为 True，程序命中后直接 return，这就是条件分支的「短路机制」。"
+        explain: "因为 near_berry 排在 enemy_near 前面且为 True，程序命中后直接 return，这就是条件分支的「短路机制」。",
+        steps: [
+          "① 逐项代入条件：in_storm=False（安全圈内）、near_berry=True、enemy_near=True。",
+          "② 按从上往下顺序查：第 1 行 False 跳过，第 2 行 near_berry 命中 True。",
+          "③ 遇到 return 立刻结束本回合决策，第 3 行不会再执行，排除「同时执行」误区。"
+        ]
       },
       {
         tier: "★★ 进阶 · 调整优先级",
@@ -7079,7 +7124,12 @@ const STAGE_REVIEWS = {
           { text: "把 elif in_storm 改成 else: run_to_center()", ok: false, hint: "改成 else 后，只要 near_chicken 还排在上面，看到烤鸡照样不会进 else！" },
           { text: "再多复制一行 elif in_storm 放在最下面", ok: false, hint: "排在下面的分支永远抢不过上面已经成立的 if 哦！" }
         ],
-        explain: "保命规则的优先级必须高于资源收集规则，否则高价值食物会截断生存逻辑。"
+        explain: "保命规则的优先级必须高于资源收集规则，否则高价值食物会截断生存逻辑。",
+        steps: [
+          "① 定位冲突场景：near_chicken 和 in_storm 同时为 True。",
+          "② 谁排第 1 行谁胜出：当前烤鸡在第 1 行，所以永远先抢烤鸡。",
+          "③ 唯一根治法是调换顺序把 in_storm 放到最顶层，而不是改成 else 或在底部重复添加。"
+        ]
       },
       {
         tier: "★★★ 挑战 · 定位隐藏截断",
@@ -7090,7 +7140,12 @@ const STAGE_REVIEWS = {
           { text: "第 1 条 if True 永远成立，导致第 2、3 条变成永远执行不到的「死代码」", ok: true },
           { text: "flee_edge() 必须写在第 3 条才能生效", ok: false, hint: "问题出在第 1 条无条件拦截了一切，而不是第 2、3 条的相对顺序。" }
         ],
-        explain: "兜底条件（if True / else）必须永远放在最后，否则它会像一堵墙把后面的所有逻辑彻底遮死！"
+        explain: "兜底条件（if True / else）必须永远放在最后，否则它会像一堵墙把后面的所有逻辑彻底遮死！",
+        steps: [
+          "① 审视第 1 行条件表达式：True 是恒真常量，任何时刻都成立。",
+          "② 因为第 1 行每次都命中并 return，控制流永远不会进入第 2、3 行。",
+          "③ 引出工程概念「死代码 / Dead Code」，强调兜底分支必须置于末尾。"
+        ]
       }
     ]
   },
@@ -7112,7 +7167,12 @@ const STAGE_REVIEWS = {
           { text: "不会逃跑，会去吃草莓（因为 35 < 35 为 False）", ok: true },
           { text: "程序会报错卡死", ok: false, hint: "35 < 35 是合法的比较运算，结果会明确返回 False。" }
         ],
-        explain: "编程中 < 和 <= 在边界点（正好 35%）结果完全相反，边界测试是工程师排查 Bug 的必修课！"
+        explain: "编程中 < 和 <= 在边界点（正好 35%）结果完全相反，边界测试是工程师排查 Bug 的必修课！",
+        steps: [
+          "① 代入变量：DANGER_HP = 35，pet.hp_pct = 35。",
+          "② 计算比较表达式：严格小于 35 < 35 的布尔结果为 False。",
+          "③ 分支落入 else，执行 eat_berry()；顺带对比 <= 35 的差异。"
+        ]
       },
       {
         tier: "★★ 进阶 · 循环计算",
@@ -7123,7 +7183,12 @@ const STAGE_REVIEWS = {
           { text: "24 次", ok: false, hint: "再算一下：12 ÷ 0.2 = ?" },
           { text: "60 次", ok: true }
         ],
-        explain: "12 ÷ 0.2 = 60 次！正是靠高速循环（游戏里通常每秒 60 次），智能体才能对瞬息万变的战场做出连续反应。"
+        explain: "12 ÷ 0.2 = 60 次！正是靠高速循环（游戏里通常每秒 60 次），智能体才能对瞬息万变的战场做出连续反应。",
+        steps: [
+          "① 先算频率：每 0.2 秒 1 次，即每秒 1 ÷ 0.2 = 5 次（5 Hz）。",
+          "② 再乘总时长：5 次/秒 × 12 秒 = 60 次。",
+          "③ 联系课堂引擎：本项目实际以 60 Hz（每帧 1/60 秒）执行感知-决策循环。"
+        ]
       },
       {
         tier: "★★★ 挑战 · 量化权衡推演",
@@ -7134,7 +7199,12 @@ const STAGE_REVIEWS = {
           { text: "设 92% 时地图刷出来的草莓更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，地图刷出的草莓完全一样！" },
           { text: "逃跑线越低越好，设成 0% 肯定能吃到最多食物且永远不死", ok: false, hint: "设成 0% 会彻底放弃保命，面对围攻很快被淘汰，反而没时间吃食物！" }
         ],
-        explain: "阈值太高会错失发育机会（机会成本），太低会增加死亡风险——好参数是在生存与资源收益之间找到平衡点！"
+        explain: "阈值太高会错失发育机会（机会成本），太低会增加死亡风险——好参数是在生存与资源收益之间找到平衡点！",
+        steps: [
+          "① 先排除环境干扰：种子锁定后两场地图与刷球完全一致，差异只能来自代码。",
+          "② 分析时间分配：92% 导致几乎全程满足 hp < 92，程序反复 return flee，无法进入下方的吃草莓分支。",
+          "③ 总结 Trade-off：不是越小越好，0% 会丧失保命能力，要在安全与发育间权衡。"
+        ]
       }
     ]
   },
@@ -7156,7 +7226,12 @@ const STAGE_REVIEWS = {
           { text: "A 为 False，B 为 True", ok: true },
           { text: "A 和 B 都是 False", ok: false, hint: "B 用的是 or，只要左边 skill_ready 为 True，整体就是 True！" }
         ],
-        explain: "True and False = False（阻止空放），True or False = True（照样空放！）。这就是第 14 关为什么写错 or 会挥空巴掌。"
+        explain: "True and False = False（阻止空放），True or False = True（照样空放！）。这就是第 14 关为什么写错 or 会挥空巴掌。",
+        steps: [
+          "① 分别算左右两边：左 skill_ready = True；右 420 < 260 = False。",
+          "② 查真值表：True and False = False；True or False = True。",
+          "③ 对应实战：用 and 才能把技能锁在有效物理射程内。"
+        ]
       },
       {
         tier: "★★ 进阶 · 复合布尔推演",
@@ -7167,7 +7242,12 @@ const STAGE_REVIEWS = {
           { text: "不成立（False），因为 strong_enemy_near 是 False", ok: false, hint: "注意前面有 not！not False 反转之后变成了 True！" },
           { text: "不成立（False），因为 hp_pct 需要大于 60", ok: false, hint: "仔细看代码：条件是 hp_pct > 50，55 > 50 是成立的哦！" }
         ],
-        explain: "三项分别求值为 True、not False (= True)、True，用 and 连接后整体为 True！"
+        explain: "三项分别求值为 True、not False (= True)、True，用 and 连接后整体为 True！",
+        steps: [
+          "① 拆成 3 个原子条件：3 >= 3 (True)、strong_enemy_near (False)、55 > 50 (True)。",
+          "② 处理括号内一元运算 not：not False 翻转为 True。",
+          "③ 合并：True and True and True = True，因此执行 charge_attack()。"
+        ]
       },
       {
         tier: "★★★ 挑战 · 构造反例",
@@ -7178,7 +7258,12 @@ const STAGE_REVIEWS = {
           { text: "hp_pct = 100（满血），但刚好有敌人走近（enemy_near = True）", ok: true },
           { text: "hp_pct = 100，附近没敌人，且技能还在冷却", ok: false, hint: "技能在冷却时 skill_ready 为 False，根本不会触发。" }
         ],
-        explain: "括号里用了 or：只要 enemy_near 为 True，即使满血 100% 也会触发回血白白浪费冷却！写复合条件时一定要验证极端反例。"
+        explain: "括号里用了 or：只要 enemy_near 为 True，即使满血 100% 也会触发回血白白浪费冷却！写复合条件时一定要验证极端反例。",
+        steps: [
+          "① 要触发「满血乱放」，需要 hp_pct = 100 但整个 if 仍为 True。",
+          "② 此时 hp_pct < 65 为 False；由于括号里是 or，只需另一侧 enemy_near = True 即可让括号整体为 True。",
+          "③ 教学生「构造反例法」：看到 or 立刻问自己“如果左边为假、右边为真会出什么怪事？”。"
+        ]
       }
     ]
   },
@@ -7200,7 +7285,12 @@ const STAGE_REVIEWS = {
           { text: "方案 B（追满血熊），打架永远最赚", ok: false, hint: "算一下期望：掉 60 血可能直接淘汰，收益远不如稳稳吃烤鸡升级！" },
           { text: "两者收益完全相同", ok: false, hint: "一个稳赚属性和血量，一个大概率亏血淘汰，差距非常大！" }
         ],
-        explain: "把「抢烤鸡」排在普通打架前面，本质上是把高期望收益/低成本的行为赋予更高优先级。"
+        explain: "把「抢烤鸡」排在普通打架前面，本质上是把高期望收益/低成本的行为赋予更高优先级。",
+        steps: [
+          "① 比较确定性收益与风险：方案 A 稳赚回血与升级经验，几乎零损耗。",
+          "② 评估方案 B 期望值：成功率 < 20%，失败代价是高额掉血甚至出局。",
+          "③ 映射到编程：用规则优先级编码决策树的期望收益排序。"
+        ]
       },
       {
         tier: "★★ 进阶 · 单步日志排错",
@@ -7211,7 +7301,12 @@ const STAGE_REVIEWS = {
           { text: "#1 寻找食物条件成立且优先级更高，截断了后面的 #2 撤退规则", ok: true },
           { text: "游戏卡顿导致 #2 丢失了", ok: false, hint: "这是确定性的优先级截断现象，调换 #1 和 #2 顺序立刻解决！" }
         ],
-        explain: "单步调试里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！"
+        explain: "单步调试里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！",
+        steps: [
+          "① 读传感器：HP=23% (<30% 成立)，食物=2 颗 (>0 成立)。",
+          "② 读执行追踪：#1 先被评估且为 True，直接 return 执行，#2 标黄为 blocked。",
+          "③ 总结调试方法：先看数据再看 Trace，不靠猜，直接定位冲突行。"
+        ]
       },
       {
         tier: "★★★ 挑战 · 回归测试思维",
@@ -7222,7 +7317,12 @@ const STAGE_REVIEWS = {
           { text: "先在相同种子 #202620 上做回归对比，再跑多组随机种子检验是否普遍变强", ok: true },
           { text: "看代码行数变多了，就说明一定更强", ok: false, hint: "代码行数多不等于逻辑更优，冗余规则甚至可能互相冲突！" }
         ],
-        explain: "先「同种子回归测试」验证 Bug 确实修好，再「多种子批量测试」防止过拟合单张地图——这是软件工程黄金标准！"
+        explain: "先「同种子回归测试」验证 Bug 确实修好，再「多种子批量测试」防止过拟合单张地图——这是软件工程黄金标准！",
+        steps: [
+          "① 第一步（回归测试）：锁死旧种子 #202620，验证原先翻车的场景是否确实修复。",
+          "② 第二步（泛化检验）：防止只针对 #202620 调参过拟合，需在多组新种子批量跑统计。",
+          "③ 引导学生体会“单次赢 ≠ 策略强”的工程严谨性。"
+        ]
       }
     ]
   },
@@ -7244,7 +7344,12 @@ const STAGE_REVIEWS = {
           { text: "战力 115 的对手", ok: false, hint: "又是边界判断！115 > 115 是 False 哦！" },
           { text: "战力 125 的对手", ok: true }
         ],
-        explain: "100 × 1.15 = 115，只有严格大于 115（如 125）才会判定为惹不起的强敌。"
+        explain: "100 × 1.15 = 115，只有严格大于 115（如 125）才会判定为惹不起的强敌。",
+        steps: [
+          "① 计算阈值：100 × 1.15 = 115。",
+          "② 检查符号：严格大于 >，因此 110 和 115 均为 False。",
+          "③ 仅 125 > 115 为 True；顺带讲解为何乘 1.15（留出滞回缓冲区，避免实力相近时来回抖动）。"
+        ]
       },
       {
         tier: "★★ 进阶 · 多参数冲突分析",
@@ -7255,7 +7360,12 @@ const STAGE_REVIEWS = {
           { text: "会一直追死对手绝不撤退", ok: false, hint: "逃跑排在追击前面，一旦自己血量降到 65% 以下，逃跑就会接管控制权！" },
           { text: "两个参数互相抵消，原地不动", ok: false, hint: "不会不动，而是刚冲上去挨两下打就触发 65% 逃跑线撤退了！" }
         ],
-        explain: "参数不是孤立存在的：过高的逃跑线会打断激进的追击线，导致「敢追但不敢收尾」的策略内耗。"
+        explain: "参数不是孤立存在的：过高的逃跑线会打断激进的追击线，导致「敢追但不敢收尾」的策略内耗。",
+        steps: [
+          "① 模拟对拼过程：初始满血时命中 chase_weak 冲上去交换伤害。",
+          "② 自己很快掉血到 64%，立刻命中更高优先级的 pet.hp_pct < 65 转为逃跑。",
+          "③ 引导结论：进攻参数和撤退参数必须协同设计，避免相互打架。"
+        ]
       },
       {
         tier: "★★★ 挑战 · 阶段化复合策略推演",
@@ -7266,7 +7376,12 @@ const STAGE_REVIEWS = {
           { text: "远离撤退（被 2 个敌人包夹，优先保命避战）", ok: true },
           { text: "追击残血", ok: false, hint: "场上还剩 18 人，不满足 <= 5 只的条件。" }
         ],
-        explain: "虽然处于前 20 秒发育期，但第 1 条「防被多人包夹」优先级更高，避免了前期被集火淘汰——这正是高阶智能体的精细分层！"
+        explain: "虽然处于前 20 秒发育期，但第 1 条「防被多人包夹」优先级更高，避免了前期被集火淘汰——这正是高阶智能体的精细分层！",
+        steps: [
+          "① 列出全部状态变量：time=15, alive=18, enemies_near=2, hp=100%。",
+          "② 逐行核对：第 1 条 2 >= 2 (True)；第 2 条 15 < 20 (True)；第 3 条 18 <= 5 (False)。",
+          "③ 两条同时为 True 时取优先级最高的第 1 条 → 远离撤退。"
+        ]
       }
     ]
   },
@@ -7288,7 +7403,12 @@ const STAGE_REVIEWS = {
           { text: "不公平，违背了「控制变量法」，应固定相同场地与相同策略，只改变动物种类", ok: true },
           { text: "只要多跑 100 场就公平了", ok: false, hint: "实验设计本身存在混杂变量，跑再多场也无法剥离物种与场地的各自影响！" }
         ],
-        explain: "控制变量是科学实验的底线：每次只改变你想研究的自变量，其余条件严格保持一致。"
+        explain: "控制变量是科学实验的底线：每次只改变你想研究的自变量，其余条件严格保持一致。",
+        steps: [
+          "① 找出研究目标：比较「物种」（自变量）在火山岛上的表现。",
+          "② 盘点实验差异：同时改了物种、策略、场地 3 个变量，存在严重混杂。",
+          "③ 给出修正方案：固定场地=火山岛、策略一致、随机种子配对，仅替换物种。"
+        ]
       },
       {
         tier: "★★ 进阶 · 平均值与稳定性计算",
@@ -7299,7 +7419,12 @@ const STAGE_REVIEWS = {
           { text: "甲拿过第 1 名，所以甲平均排名一定比乙更好", ok: false, hint: "算一下均值：甲 = (1+18+2+19+10)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
           { text: "两人平均排名一样，没有区别", ok: false, hint: "均值不同（10 vs 6），方差/波动幅度也天差地别！" }
         ],
-        explain: "均值看整体期望，波动（方差）看风险，夺冠率看上限！评价算法必须先明确你的优化目标。"
+        explain: "均值看整体期望，波动（方差）看风险，夺冠率看上限！评价算法必须先明确你的优化目标。",
+        steps: [
+          "① 算均值：甲 = (1+18+2+19+10) ÷ 5 = 50 ÷ 5 = 10；乙 = (5+6+7+6+6) ÷ 5 = 30 ÷ 5 = 6。",
+          "② 看分布与方差：甲大起大落（2 次前二但 2 次垫底），乙 5 场全部稳定在第 5~7 名。",
+          "③ 对齐优化目标：求稳（进前八/高均值）选乙，博上限（冲冠军）选甲。"
+        ]
       },
       {
         tier: "★★★ 挑战 · 科学证据推理",
@@ -7310,7 +7435,12 @@ const STAGE_REVIEWS = {
           { text: "证明了「没有免费午餐定理」", ok: false, hint: "一次局部对战结果远不足以证明数学定理，不能夸大推理！" },
           { text: "仅说明在本次特定种子下 20% 表现更久，需在多种子下跑 30~100 次批量统计再下结论", ok: true }
         ],
-        explain: "尊重数据边界、不做过度推断，并用批量重复实验检验假设——恭喜你已具备真正的科学营研究素养！"
+        explain: "尊重数据边界、不做过度推断，并用批量重复实验检验假设——恭喜你已具备真正的科学营研究素养！",
+        steps: [
+          "① 识别证据范围：这里只有 N=1 次样本，且仅代表 #202609 这一张具体地图。",
+          "② 识破两类典型谬误：以偏概全（A）与过度拔高/概念乱用（B）。",
+          "③ 衔接实操：引导学生立刻打开【AI 策略实验室】跑 30/100 次统计亲自验证！"
+        ]
       }
     ]
   }
@@ -7526,6 +7656,20 @@ function openStageReviewModal(chapterId, onComplete = null) {
             </button>
           `).join("")}
         </div>
+        ${(typeof platformSession !== "undefined" && platformSession.isTeacher) ? (() => {
+          const okIdx = q.options.findIndex(o => o.ok);
+          const ansLetter = ["A", "B", "C"][okIdx] || "";
+          const ansText = q.options[okIdx]?.text || "";
+          return `
+            <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;">
+              <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与思考步骤）</summary>
+              <div style="margin-top:6px;line-height:1.65;color:#422006;">
+                <div><b>✅ 正确答案：${ansLetter}.</b> ${escapeHtml(ansText)}</div>
+                <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>${(q.steps || []).map(s => escapeHtml(s)).join("<br/>")}</div>
+              </div>
+            </details>
+          `;
+        })() : ""}
         <div id="sr-next-wrap" style="display:none;text-align:center;margin-top:10px;">
           <button class="btn btn-green btn-xl" id="btn-sr-next">${qIdx === rev.questions.length - 1 ? "🏅 领取本阶段知识勋章 →" : "下一题（难度升级！）→"}</button>
         </div>
@@ -7566,6 +7710,94 @@ function openStageReviewModal(chapterId, onComplete = null) {
   renderStep();
 }
 
+// =========================================================================
+// TEACHER-ONLY COMPLETE ANSWER KEY & THINKING STEPS HANDBOOK
+// Strictly visible ONLY when platformSession.isTeacher === true!
+// =========================================================================
+function openTeacherAnswerKeyModal(filterCh = 0) {
+  if (typeof platformSession === "undefined" || !platformSession.isTeacher) return;
+  const modal = document.getElementById("teacher-key-modal");
+  const body = document.getElementById("teacher-key-body");
+  if (!modal || !body) return;
+
+  const paintKey = (chFilter) => {
+    const chaptersToShow = chFilter === 0 ? [1, 2, 3, 4, 5, 6] : [chFilter];
+    const tabsHtml = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        <button class="btn btn-sm ${chFilter === 0 ? "btn-green" : ""} tk-tab" data-ch="0">📚 全部 26 题</button>
+        ${[1, 2, 3, 4, 5, 6].map(c => `<button class="btn btn-sm ${chFilter === c ? "btn-green" : ""} tk-tab" data-ch="${c}">第 ${c} 章</button>`).join("")}
+      </div>
+    `;
+
+    const sectionsHtml = chaptersToShow.map(chId => {
+      const chInfo = CHAPTERS.find(c => c.id === chId);
+      const rev = STAGE_REVIEWS[chId];
+      const campQuizzes = LEVELS_30.filter(l => l.chapter === chId && l.type === "quiz_unlock");
+      const labLevels = LEVELS_30.filter(l => l.chapter === chId && (l.type === "param_lab" || l.type === "experiment_ab" || l.type === "code_edit"));
+
+      const campHtml = campQuizzes.map(l => {
+        const okIdx = l.options.findIndex(o => o.ok);
+        const ans = l.options[okIdx];
+        const wrongs = l.options.filter(o => !o.ok);
+        return `
+          <div style="background:#fff;border:1.5px solid #e5d8c5;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+            <div style="font-weight:900;font-size:14px;color:#b45309;">【第 ${l.id} 关 · 闯关问答】${escapeHtml(l.title)}</div>
+            ${l.promptCodeEn ? `<pre style="background:#1e1b2e;color:#e2e8f0;padding:7px 10px;border-radius:8px;font-size:12px;margin:6px 0;white-space:pre-wrap;">${escapeHtml(l.promptCodeEn.join("\n"))}</pre>` : ""}
+            <div style="font-size:13.2px;color:#15803d;font-weight:900;">✅ 正确答案：选项 ${["A", "B", "C"][okIdx]} · ${escapeHtml(ans ? ans.text : "")}</div>
+            <div style="font-size:12.8px;color:#4a3d38;margin-top:4px;line-height:1.6;">
+              <b>🧭 思考与讲解步骤：</b><br/>
+              ① 引导读题：让学生先读代码片段中的变量值或条件顺序，再预测输出。<br/>
+              ② 核心知识点：${escapeHtml(l.takeaway || "")}<br/>
+              ③ 常见误区点拨：${wrongs.map(w => `选「${escapeHtml(w.text.slice(0, 18))}…」→ ${escapeHtml(w.hint || "")}`).join("；")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const labGuideHtml = labLevels.map(l => `
+        <div style="background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:9px 12px;margin-bottom:8px;font-size:13px;line-height:1.55;">
+          <div style="font-weight:900;color:#5b21b6;">【第 ${l.id} 关 · 探究/调参】${escapeHtml(l.title)}</div>
+          <div style="color:#4c1d95;margin-top:3px;">
+            <b>🧭 课堂引导要点：</b>允许学生先填极端错误参数看真实物理后果，再结合数据收敛。本关核心概念：<b>${escapeHtml(l.codeConcept || "")}</b>。
+          </div>
+        </div>
+      `).join("");
+
+      const stageHtml = rev ? rev.questions.map((q, qi) => {
+        const okIdx = q.options.findIndex(o => o.ok);
+        return `
+          <div style="background:#fefce8;border:1.5px solid #fde047;border-radius:12px;padding:10px 12px;margin-bottom:8px;">
+            <div style="font-weight:900;font-size:14px;color:#854d0e;">【阶段 ${chId} 随堂题 ${qi + 1}/3 · ${q.tier}】${escapeHtml(q.prompt)}</div>
+            <pre style="background:#1e1b2e;color:#e2e8f0;padding:7px 10px;border-radius:8px;font-size:12px;margin:6px 0;white-space:pre-wrap;">${escapeHtml(q.code)}</pre>
+            <div style="font-size:13.2px;color:#15803d;font-weight:900;">✅ 正确答案：${["A", "B", "C"][okIdx]}. ${escapeHtml(q.options[okIdx]?.text || "")}</div>
+            <div style="font-size:12.8px;color:#422006;margin-top:4px;line-height:1.6;">
+              <b>🧭 三步思考引导：</b><br/>
+              ${(q.steps || []).map(s => escapeHtml(s)).join("<br/>")}
+            </div>
+          </div>
+        `;
+      }).join("") : "";
+
+      return `
+        <div style="margin-bottom:16px;">
+          <div style="font-size:16px;font-weight:900;color:#2b2122;padding:6px 10px;background:#f5ead6;border-radius:10px;margin-bottom:8px;">
+            ${chInfo ? `${chInfo.icon} ${chInfo.title}` : `第 ${chId} 章`}
+          </div>
+          ${campHtml}${labGuideHtml}${stageHtml}
+        </div>
+      `;
+    }).join("");
+
+    body.innerHTML = tabsHtml + sectionsHtml;
+    body.querySelectorAll(".tk-tab").forEach(btn => {
+      btn.onclick = () => paintKey(parseInt(btn.dataset.ch, 10));
+    });
+  };
+
+  paintKey(filterCh);
+  modal.classList.add("open");
+}
+
 (function bindStageReviewClose() {
   const closeBtn = document.getElementById("btn-sr-close");
   if (closeBtn) {
@@ -7573,6 +7805,14 @@ function openStageReviewModal(chapterId, onComplete = null) {
       clearInterval(stageAnimTimer);
       document.getElementById("stage-review-modal").classList.remove("open");
     };
+  }
+  const tkClose = document.getElementById("btn-tk-close");
+  if (tkClose) {
+    tkClose.onclick = () => document.getElementById("teacher-key-modal").classList.remove("open");
+  }
+  const tkOpen = document.getElementById("btn-teacher-answer-key");
+  if (tkOpen) {
+    tkOpen.onclick = () => openTeacherAnswerKeyModal(0);
   }
 })();
 
@@ -7629,12 +7869,15 @@ function resetInMemoryProfile() {
     playerStats: { ...getAnimal("cat").stats },
     playerStrategyText: "",
     playerSkillTrigger: "hp_65",
+    playerSkillRange: null,
+    playerRulesSource: "local",
     playerRules: [],
     playerGuesses: [],
-    versions: [],
     bestRank: null,
     bestSurv: 0,
     lastWarmupSurv: null,
+    levelFails: {},
+    stageQuizScores: {},
     studentNote: "",
     levelDraftRules: [],
     levelDraftSkill: "spam",
@@ -7695,6 +7938,8 @@ loadServerProgress = async function (seq) {
       }
       state.bestRank = Number(progress.bestRank) > 0 ? Number(progress.bestRank) : null;
       state.bestSurv = Math.max(0, Number(progress.bestSurv) || 0);
+      state.levelFails = (progress.levelFails && typeof progress.levelFails === "object" && !Array.isArray(progress.levelFails)) ? progress.levelFails : {};
+      state.stageQuizScores = (progress.stageQuizScores && typeof progress.stageQuizScores === "object" && !Array.isArray(progress.stageQuizScores)) ? progress.stageQuizScores : {};
     }
     platformProgressReady = true;
     updateHeaderBar();

@@ -49,10 +49,11 @@ const state = {
   playerRulesSource: "local",
   playerRules: [],
   playerGuesses: [],
-  versions: [],
   bestRank: null,
   bestSurv: 0,
   lastWarmupSurv: null,
+  levelFails: {},
+  stageQuizScores: {},
   studentNote: "",
 
   // Transient per-level interactive state

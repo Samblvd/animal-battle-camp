@@ -239,6 +239,7 @@ function scheduleServerSync() {
           bestRank: state.bestRank,
           bestSurv: state.bestSurv,
           levelFails: state.levelFails || {},
+          stageQuizScores: state.stageQuizScores || {},
           studentNote: state.studentNote
         })
       });
@@ -391,6 +392,7 @@ async function openTeacherDashboard() {
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
+        const quizSum = s.stageQuizScores ? Object.values(s.stageQuizScores).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;margin-bottom:8px;">
             <div>
@@ -399,7 +401,7 @@ async function openTeacherDashboard() {
             </div>
             <div style="text-align:right;flex-shrink:0;">
               <div style="font-family:var(--mono);font-weight:900;color:var(--orange-dark);font-size:16px;">${done} / 30 关</div>
-              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}</div>
+              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizSum > 0 ? ` · 随堂题 ${quizSum}/18` : ""}</div>
             </div>
           </div>
         `;
@@ -577,6 +579,8 @@ function saveProgress() {
         playerSkillTrigger: state.playerSkillTrigger,
         bestRank: state.bestRank,
         bestSurv: state.bestSurv,
+        levelFails: state.levelFails || {},
+        stageQuizScores: state.stageQuizScores || {},
         studentNote: state.studentNote
       }));
     }
@@ -602,6 +606,8 @@ function loadProgress() {
     if (d.playerSkillTrigger) state.playerSkillTrigger = d.playerSkillTrigger;
     if (d.bestRank) state.bestRank = d.bestRank;
     if (d.bestSurv) state.bestSurv = d.bestSurv;
+    if (d.levelFails && typeof d.levelFails === "object") state.levelFails = d.levelFails;
+    if (d.stageQuizScores && typeof d.stageQuizScores === "object") state.stageQuizScores = d.stageQuizScores;
     if (d.studentNote) state.studentNote = d.studentNote;
   } catch (_) {}
 }
@@ -899,6 +905,25 @@ function renderAdoptLevel(card, lvl, headerHtml) {
 
 // --- Type 2: Quiz Unlock ---
 function renderQuizLevel(card, lvl, headerHtml) {
+  const teacherHintHtml = platformSession.isTeacher ? (() => {
+    const okIdx = lvl.options.findIndex(o => o.ok);
+    const ans = lvl.options[okIdx];
+    const wrongs = lvl.options.filter(o => !o.ok);
+    return `
+      <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;text-align:left;">
+        <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与讲题思路）</summary>
+        <div style="margin-top:6px;line-height:1.65;color:#422006;">
+          <div><b>✅ 正确答案：选项 ${["A", "B", "C"][okIdx] || ""} ·</b> ${escapeHtml(ans ? ans.text : "")}</div>
+          <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>
+            ① 先让学生读上方代码中的变量/条件顺序，独立预测分支走向。<br/>
+            ② 核心知识点：${escapeHtml(lvl.takeaway || "")}<br/>
+            ③ 误区纠偏：${wrongs.map(w => escapeHtml(w.hint || "")).filter(Boolean).join("；")}
+          </div>
+        </div>
+      </details>
+    `;
+  })() : "";
+
   card.innerHTML = `
     ${headerHtml}
     ${lvl.promptCodeEn ? `<div id="lvl-prompt-code">${getPromptCodeCard(lvl)}</div>` : ""}
@@ -911,6 +936,7 @@ function renderQuizLevel(card, lvl, headerHtml) {
         </button>
       `).join("")}
     </div>
+    ${teacherHintHtml}
   `;
 
   card.querySelectorAll("#quiz-options button").forEach(btn => {
@@ -1576,8 +1602,8 @@ function finishMatch(winner, earlyExit = false) {
     const csp = champ ? getAnimal(champ.speciesId) : null;
     sfx.win();
     const btns = [];
-    if (platformSession.role === "teacher" || !IS_HTTP_SERVER) {
-      btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { closeModal("result-modal"); openTeacherDashboard(); } });
+    if (platformSession.isTeacher || !IS_HTTP_SERVER) {
+      btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openTeacherDashboard(); } });
     }
     btns.push({ label: "🌍 换新场地看一局", cls: "", onClick: () => openNextBiomeModal() });
     openBigModal({
@@ -1763,10 +1789,8 @@ function openMapModal() {
 }
 
 let pickerDraftAnimalId = "cat";
-let pickerReturnContext = "workshop"; // "workshop" | "royale" | "biome"
 
-function openPetPickerModal(ctx = "workshop") {
-  pickerReturnContext = ctx;
+function openPetPickerModal() {
   pickerDraftAnimalId = state.selectedAnimalId;
   if (state.view === "arena") state.paused = true;
   document.getElementById("result-modal").classList.remove("open");

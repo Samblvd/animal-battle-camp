@@ -292,6 +292,7 @@
       <div id="teacher-board-body" style="text-align:left;max-height:42vh;overflow-y:auto;"></div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
+        <button class="btn btn-sm btn-green" id="btn-teacher-answer-key">📖 答案与讲题思路手册</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
         <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
@@ -367,6 +368,20 @@
         <button class="btn btn-sm" id="btn-sr-close">✕ 稍后再看</button>
       </div>
       <div id="stage-review-body" style="max-height:76vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- TEACHER-ONLY ANSWER KEY & THINKING STEPS MODAL -->
+  <div class="modal-backdrop" id="teacher-key-modal" style="z-index:1005;">
+    <div class="modal" style="max-width:820px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">📖 教师专属 · 全套题目答案与思考步骤手册</h3>
+        <button class="btn btn-sm" id="btn-tk-close">✕ 关闭</button>
+      </div>
+      <div style="font-size:12.8px;font-weight:800;color:#854d0e;background:#fefce8;border:1.5px solid #fde047;border-radius:10px;padding:7px 11px;">
+        🔒 此手册仅教师身份可见，学生端无入口；包含全部 8 道闯关问答 + 18 道阶段进阶随堂题的标准答案与三步讲解引导。
+      </div>
+      <div id="teacher-key-body" style="max-height:66vh;overflow-y:auto;padding-right:4px;"></div>
     </div>
   </div>
 

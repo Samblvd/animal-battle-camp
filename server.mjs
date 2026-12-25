@@ -216,6 +216,7 @@ const server = http.createServer(async (req, res) => {
           bestRank: body.bestRank ? Number(body.bestRank) : null,
           bestSurv: Number(body.bestSurv) || 0,
           levelFails: (body.levelFails && typeof body.levelFails === "object" && !Array.isArray(body.levelFails)) ? body.levelFails : {},
+          stageQuizScores: (body.stageQuizScores && typeof body.stageQuizScores === "object" && !Array.isArray(body.stageQuizScores)) ? body.stageQuizScores : {},
           studentNote: String(body.studentNote || "").slice(0, 400)
         };
         await withFileLock(session.userKey, () => atomicWriteJson(file, record));
