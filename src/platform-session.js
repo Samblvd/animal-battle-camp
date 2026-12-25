@@ -53,7 +53,9 @@ function resetInMemoryProfile() {
     playerSkillRange: null,
     playerRulesSource: "local",
     playerRules: [],
+    blockDraftRules: [],
     playerGuesses: [],
+    progressRev: 0,
     bestRank: null,
     bestSurv: 0,
     lastWarmupSurv: null,
@@ -107,8 +109,23 @@ loadServerProgress = async function (seq) {
         ? progress.completedLevels.filter(id => Number.isInteger(id) && id >= 1 && id <= 30) : [];
       state.seenChapterLessons = Array.isArray(progress.seenChapterLessons)
         ? progress.seenChapterLessons.filter(id => Number.isInteger(id) && id >= 1 && id <= 6) : [];
+      state.seenLabGuides = Array.isArray(progress.seenLabGuides)
+        ? progress.seenLabGuides.map(s => String(s)).slice(0, 10) : [];
+      state.progressRev = Number(progress.progressRev) || 0;
       for (const [key, limit] of [["playerName", 16], ["playerStrategyText", 600], ["studentNote", 400]]) {
         if (typeof progress[key] === "string" && progress[key].trim()) state[key] = progress[key].slice(0, limit);
+      }
+      if (["local", "blocks", "ai"].includes(progress.playerRulesSource)) {
+        state.playerRulesSource = progress.playerRulesSource;
+      }
+      if (Array.isArray(progress.playerRules) && progress.playerRules.length) {
+        state.playerRules = progress.playerRules;
+      }
+      if (Array.isArray(progress.blockDraftRules) && progress.blockDraftRules.length) {
+        state.blockDraftRules = progress.blockDraftRules;
+      }
+      if (Number.isFinite(Number(progress.playerSkillRange)) && Number(progress.playerSkillRange) >= 50) {
+        state.playerSkillRange = Number(progress.playerSkillRange);
       }
       if (typeof progress.selectedAnimalId === "string" && ANIMALS.some(a => a.id === progress.selectedAnimalId)) {
         state.selectedAnimalId = progress.selectedAnimalId;

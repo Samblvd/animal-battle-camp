@@ -139,7 +139,7 @@ async function pollClassroomState() {
       const isFresh = lastForceLevelSeq !== 0 || (Date.now() - Number(data.forceLevelSeq) < 25000);
       lastForceLevelSeq = data.forceLevelSeq;
       if (isFresh && !platformSession.isTeacher) {
-        classroomUnlockAll = true;
+        // Jump student to the teacher-selected level WITHOUT auto-unlocking advanced labs/workshop!
         openLevel(Number(data.forceLevelId), true);
         showGlobalToast(`📍 老师已带领全班统一跳转到 第 ${data.forceLevelId} 关！`);
       }
@@ -154,15 +154,17 @@ async function pollClassroomState() {
         showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
       }
     }
-    const m = data.currentMatch;
-    if (m && m.matchId && m.matchId !== lastHandledMatchId) {
-      const ageMs = Date.now() - (Number(m.startedAt) || 0);
-      // Auto-join if teacher started this synchronized match within the last 30 seconds!
-      if (ageMs >= -5000 && ageMs <= 30000) {
-        lastHandledMatchId = m.matchId;
-        launchSynchronizedRoyale(m);
-      } else {
-        lastHandledMatchId = m.matchId;
+    // Authenticated one-shot match fetch: anonymous visitors NEVER auto-join or receive roster data!
+    const meta = data.matchMeta;
+    if (meta && meta.matchId && meta.matchId !== lastHandledMatchId) {
+      const ageMs = Date.now() - (Number(meta.startedAt) || 0);
+      lastHandledMatchId = meta.matchId;
+      if (platformSession.loggedIn && ageMs >= -5000 && ageMs <= 30000) {
+        const mRes = await fetch(`./api/match/data?matchId=${encodeURIComponent(meta.matchId)}`, { credentials: "same-origin", cache: "no-store" });
+        if (mRes.ok) {
+          const { match } = await mRes.json();
+          if (match) launchSynchronizedRoyale(match);
+        }
       }
     }
   } catch (_) {}
@@ -175,21 +177,29 @@ function startClassroomPoller() {
 }
 
 function launchSynchronizedRoyale(syncMatch) {
+  // Pause any in-progress chapter review and dismiss all modals so nothing blocks the live match!
+  if (typeof pauseStageReviewForMatch === "function") pauseStageReviewForMatch();
+  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("open");
+  });
+
   switchView("arena");
   document.body.classList.remove("mode-compact");
   setupRoyaleMatch(state.playerName, false, [], syncMatch, platformSession.userKey);
 
   const b = currentBiome();
+  const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = `🔥 全班同步第${syncMatch.round || 1}轮`;
-  document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
+  document.getElementById("btn-arena-switch-pet").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
   document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
-  document.getElementById("btn-arena-award").style.display = "inline-flex";
+  document.getElementById("btn-arena-award").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
 
-  addFeed(`🔥 老师开启了全班同步 30 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
-  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · 30 块屏幕同局实时决战！`);
+  addFeed(`🔥 老师开启了全班同步 ${totalCnt} 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
+  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · ${totalCnt} 兽同局实时决战！`);
   sfx.win();
   updateArenaHUD();
   renderLeaderboard();
@@ -225,18 +235,24 @@ function scheduleServerSync() {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(async () => {
     try {
-      await fetch("./api/progress", {
+      const res = await fetch("./api/progress", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          baseRev: Number(state.progressRev) || 0,
           currentLevelId: state.currentLevelId,
           completedLevels: state.completedLevels,
           seenChapterLessons: state.seenChapterLessons,
+          seenLabGuides: state.seenLabGuides || [],
           playerName: state.playerName,
           selectedAnimalId: state.selectedAnimalId,
           playerStrategyText: state.playerStrategyText,
+          playerRulesSource: state.playerRulesSource || "local",
+          playerRules: state.playerRules || [],
+          blockDraftRules: state.blockDraftRules || [],
           playerSkillTrigger: state.playerSkillTrigger,
+          playerSkillRange: state.playerSkillRange || null,
           bestRank: state.bestRank,
           bestSurv: state.bestSurv,
           levelFails: state.levelFails || {},
@@ -244,7 +260,17 @@ function scheduleServerSync() {
           studentNote: state.studentNote
         })
       });
-    } catch (_) {}
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (typeof data.progressRev === "number") state.progressRev = data.progressRev;
+      } else if (res.status === 409) {
+        showGlobalToast("⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止覆盖！请刷新页面同步最新进度。");
+      } else {
+        showGlobalToast(`⚠️ 云端保存失败（HTTP ${res.status}），当前修改暂仅保存在本机，请稍后重试！`);
+      }
+    } catch (_) {
+      showGlobalToast("⚠️ 网络中断，当前修改仅保存在本机，恢复网络后将自动重试同步。");
+    }
   }, 500);
 }
 
@@ -393,7 +419,11 @@ async function openTeacherDashboard() {
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
-        const quizSum = s.stageQuizScores ? Object.values(s.stageQuizScores).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+        const quizEntries = s.stageQuizScores && typeof s.stageQuizScores === "object" ? Object.entries(s.stageQuizScores) : [];
+        const quizSum = quizEntries.reduce((a, [, v]) => a + (Number(v) || 0), 0);
+        const quizLabel = quizEntries.length > 0
+          ? ` · 各章最佳首次命中 ${quizSum}/18（已答 ${quizEntries.length}/6 章）`
+          : " · 随堂题未作答";
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;margin-bottom:8px;">
             <div>
@@ -402,7 +432,7 @@ async function openTeacherDashboard() {
             </div>
             <div style="text-align:right;flex-shrink:0;">
               <div style="font-family:var(--mono);font-weight:900;color:var(--orange-dark);font-size:16px;">${done} / 30 关</div>
-              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizSum > 0 ? ` · 随堂题 ${quizSum}/18` : ""}</div>
+              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizLabel}</div>
             </div>
           </div>
         `;
@@ -578,7 +608,11 @@ function saveProgress() {
         playerName: state.playerName,
         selectedAnimalId: state.selectedAnimalId,
         playerStrategyText: state.playerStrategyText,
+        playerRulesSource: state.playerRulesSource || "local",
+        playerRules: state.playerRules || [],
+        blockDraftRules: state.blockDraftRules || [],
         playerSkillTrigger: state.playerSkillTrigger,
+        playerSkillRange: state.playerSkillRange || null,
         bestRank: state.bestRank,
         bestSurv: state.bestSurv,
         levelFails: state.levelFails || {},
@@ -606,7 +640,11 @@ function loadProgress() {
       state.playerStats = { ...getAnimal(d.selectedAnimalId).stats };
     }
     if (d.playerStrategyText) state.playerStrategyText = d.playerStrategyText;
+    if (["local", "blocks", "ai"].includes(d.playerRulesSource)) state.playerRulesSource = d.playerRulesSource;
+    if (Array.isArray(d.playerRules) && d.playerRules.length) state.playerRules = d.playerRules;
+    if (Array.isArray(d.blockDraftRules) && d.blockDraftRules.length) state.blockDraftRules = d.blockDraftRules;
     if (d.playerSkillTrigger) state.playerSkillTrigger = d.playerSkillTrigger;
+    if (Number.isFinite(Number(d.playerSkillRange)) && Number(d.playerSkillRange) >= 50) state.playerSkillRange = Number(d.playerSkillRange);
     if (d.bestRank) state.bestRank = d.bestRank;
     if (d.bestSurv) state.bestSurv = d.bestSurv;
     if (d.levelFails && typeof d.levelFails === "object") state.levelFails = d.levelFails;
@@ -637,6 +675,10 @@ function highestUnlockedLevel() {
   return Math.min(30, Math.max(...state.completedLevels) + 1);
 }
 
+function isAdvancedUnlocked() {
+  return Boolean(classroomUnlockAll || platformSession.isTeacher || isLevelCompleted(30) || state.completedLevels.length >= 30);
+}
+
 function updateHeaderBar() {
   const doneCnt = state.completedLevels.length;
   const pct = Math.max(4, Math.round((doneCnt / 30) * 100));
@@ -644,10 +686,10 @@ function updateHeaderBar() {
   document.getElementById("camp-label").textContent =
     state.view === "workshop" ? "🧪 自由驯兽工坊"
       : state.view === "award" ? "🏅 我的进化奖状"
-      : state.mode === "royale" && state.view === "arena" ? "🏆 30兽大乱斗"
+      : state.mode === "royale" && state.view === "arena" ? `🏆 ${state.warriors.length || 30}兽大乱斗`
       : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
 
-  const unlockedFree = classroomUnlockAll || platformSession.isTeacher || isLevelCompleted(30) || doneCnt >= 30;
+  const unlockedFree = isAdvancedUnlocked();
   document.getElementById("btn-goto-workshop").style.display = unlockedFree ? "inline-flex" : "none";
   document.getElementById("btn-goto-royale").style.display = unlockedFree ? "inline-flex" : "none";
   const labBtn = document.getElementById("btn-open-lab");
@@ -1112,20 +1154,21 @@ function renderTypeLevel(card, lvl, headerHtml) {
 // --- Type 5b: L8 Parameter Tuning 3-Trial Scientific Experiment Table ---
 function renderParamLabLevel(card, lvl, headerHtml) {
   const trials = [
-    { hp: "", surv: null, orbs: null },
-    { hp: "", surv: null, orbs: null },
-    { hp: "", surv: null, orbs: null }
+    { hp: "", ranHp: null, surv: null, orbs: null },
+    { hp: "", ranHp: null, surv: null, orbs: null },
+    { hp: "", ranHp: null, surv: null, orbs: null }
   ];
   let chosenHp = 35;
 
   const paint = () => {
-    const doneCount = trials.filter(t => t.surv !== null).length;
+    const validTrial = (t) => t.surv !== null && t.ranHp !== null && String(t.hp).trim() === String(t.ranHp);
+    const doneCount = trials.filter(validTrial).length;
     card.innerHTML = `
       ${headerHtml}
       <div class="mission-banner info">${lvl.mission}</div>
       <div style="background:#fffaf1;border:2px solid #ecd9be;border-radius:16px;padding:14px;">
         <div style="font-size:14.5px;font-weight:900;color:#7a5a30;margin-bottom:10px;">
-          📊 固定种子 #${lvl.seed} · 控制变量实验记录表（支持 5~95 任意数字，故意试试极端值也很有收获！）
+          📊 固定种子 #${lvl.seed} · 控制变量实验记录表（支持 5~95 任意数字；修改阈值后需重新运行该行）
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:14.5px;text-align:center;">
           <thead>
@@ -1138,30 +1181,32 @@ function renderParamLabLevel(card, lvl, headerHtml) {
             </tr>
           </thead>
           <tbody>
-            ${trials.map((t, i) => `
+            ${trials.map((t, i) => {
+              const okRow = validTrial(t);
+              return `
               <tr style="border-bottom:1.5px solid #f0e3ce;">
                 <td style="padding:9px;font-weight:900;">第 ${i + 1} 次</td>
                 <td style="padding:9px;">
                   <input type="number" min="5" max="95" class="lab-hp-in" data-ti="${i}" value="${escapeHtml(t.hp)}" placeholder="5~95"
                     style="width:82px;padding:6px 8px;border:2px solid #d6c3a5;border-radius:10px;font-weight:900;text-align:center;font-size:15px;" /> %
                 </td>
-                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${t.surv !== null ? "var(--mint-dark)" : "var(--muted)"};">
-                  ${t.surv !== null ? `${t.surv} 秒` : "待运行"}
+                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${okRow ? "var(--mint-dark)" : "var(--muted)"};">
+                  ${okRow ? `${t.surv} 秒` : "待运行"}
                 </td>
-                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${t.orbs !== null ? "var(--orange-dark)" : "var(--muted)"};">
-                  ${t.orbs !== null ? `${t.orbs} 颗` : "待运行"}
+                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${okRow ? "var(--orange-dark)" : "var(--muted)"};">
+                  ${okRow ? `${t.orbs} 颗` : "待运行"}
                 </td>
                 <td style="padding:9px;">
-                  <button class="btn btn-sm btn-green lab-run-btn" data-ti="${i}">▶ 运行实验</button>
+                  <button class="btn btn-sm btn-green lab-run-btn" data-ti="${i}">${okRow ? "↻ 重跑" : "▶ 运行实验"}</button>
                 </td>
-              </tr>
-            `).join("")}
+              </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </div>
       <div class="mission-banner feedback-err" id="param-lab-fb" style="display:none;"></div>
       <div id="param-lab-reflect" style="display:${doneCount >= 3 ? "flex" : "none"};flex-direction:column;gap:10px;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:16px;padding:14px;">
-        <div style="font-size:15px;font-weight:900;color:#6d28d9;">🧠 实验总结（完成 3 次实验后解锁提交）：</div>
+        <div style="font-size:15px;font-weight:900;color:#6d28d9;">🧠 实验总结（完成 3 次有效实验后解锁提交）：</div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14.5px;font-weight:800;">
           <span>我最终选择的逃跑阈值：</span>
           <input type="number" id="param-lab-final-hp" min="5" max="95" value="${chosenHp}" style="width:76px;padding:6px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" /> %
@@ -1174,7 +1219,25 @@ function renderParamLabLevel(card, lvl, headerHtml) {
     `;
 
     card.querySelectorAll(".lab-hp-in").forEach(el => {
-      el.oninput = () => { trials[parseInt(el.dataset.ti, 10)].hp = el.value.trim(); };
+      el.oninput = () => {
+        const ti = parseInt(el.dataset.ti, 10);
+        const nextVal = el.value.trim();
+        trials[ti].hp = nextVal;
+        if (trials[ti].ranHp !== null && String(trials[ti].ranHp) !== nextVal) {
+          // Clear stale results immediately when parameter changes after running!
+          trials[ti].ranHp = null;
+          trials[ti].surv = null;
+          trials[ti].orbs = null;
+          const refl = document.getElementById("param-lab-reflect");
+          if (refl) refl.style.display = "none";
+          const tr = el.closest("tr");
+          if (tr) {
+            const tds = tr.querySelectorAll("td");
+            if (tds[2]) { tds[2].textContent = "需重跑"; tds[2].style.color = "var(--muted)"; }
+            if (tds[3]) { tds[3].textContent = "需重跑"; tds[3].style.color = "var(--muted)"; }
+          }
+        }
+      };
     });
     card.querySelectorAll(".lab-run-btn").forEach(btn => {
       btn.onclick = () => {
@@ -1188,7 +1251,6 @@ function renderParamLabLevel(card, lvl, headerHtml) {
           return;
         }
         fb.style.display = "none";
-        // Deterministic headless simulation on fixed seed
         const prevHeadless = state.headless;
         state.headless = true;
         const rules = compileChineseStrategy(`涨潮大圈来了往中间跑，体力不到 ${val}% 就绕边开溜，平时吃草莓长大`).rules;
@@ -1197,6 +1259,8 @@ function renderParamLabLevel(card, lvl, headerHtml) {
         const maxTicks = Math.round((lvl.durationSec || 22) * 60);
         while (state.running && ticks < maxTicks) { stepSimulation(FIXED_DT); ticks++; }
         const pl = state.warriors[0];
+        trials[idx].hp = String(val);
+        trials[idx].ranHp = val;
         trials[idx].surv = Number((pl.alive ? state.time : pl.deathTime).toFixed(1));
         trials[idx].orbs = pl.orbsEaten || 0;
         state.running = false;
@@ -1210,9 +1274,12 @@ function renderParamLabLevel(card, lvl, headerHtml) {
     const finBtn = document.getElementById("btn-param-lab-finish");
     if (finBtn) {
       finBtn.onclick = () => {
+        const fb = document.getElementById("param-lab-fb");
+        if (trials.filter(validTrial).length < 3) {
+          fb.style.display = "block"; fb.textContent = "你有修改过但尚未重新运行的实验行，请全部运行后再提交！"; sfx.oops(); return;
+        }
         const finalHp = parseInt(document.getElementById("param-lab-final-hp").value, 10);
         const reason = (document.getElementById("param-lab-reason").value || "").trim();
-        const fb = document.getElementById("param-lab-fb");
         if (isNaN(finalHp) || finalHp < 5 || finalHp > 95) {
           fb.style.display = "block"; fb.textContent = "最终阈值请输入 5~95 之间的数字！"; sfx.oops(); return;
         }
@@ -1229,7 +1296,7 @@ function renderParamLabLevel(card, lvl, headerHtml) {
           emoji: "🔬",
           title: "第 8 关实验报告完成！",
           msgType: "good",
-          stats: trials.map((t, i) => ({ num: `${t.surv}s / ${t.orbs}果`, lbl: `实验${i + 1} (${t.hp}%)` })),
+          stats: trials.map((t, i) => ({ num: `${t.surv}s / ${t.orbs}果`, lbl: `实验${i + 1} (${t.ranHp}%)` })),
           msg: `你最终选择了 <b>${finalHp}%</b>，理由：「${escapeHtml(reason)}」。<br/>这就是工程决策：<b>没有绝对完美的参数，只有针对目标的权衡（Trade-off）！</b>`,
           codeFn: () => getLevelCodeCard(lvl, { hp: finalHp }),
           buttons: [nextLevelButton(lvl.id)]
@@ -1634,18 +1701,25 @@ function finishMatch(winner, earlyExit = false) {
   if (surv > state.bestSurv) state.bestSurv = surv;
   saveProgress();
   if (rank === 1) sfx.win();
+  const royaleBtns = [];
+  if (typeof pausedStageReviewSession !== "undefined" && pausedStageReviewSession) {
+    royaleBtns.push({ label: "🎓 继续未完成的阶段小结", cls: "btn-purple btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); resumePausedStageReview(); } });
+  }
+  if (isAdvancedUnlocked()) {
+    royaleBtns.push({ label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal() });
+    royaleBtns.push({ label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() });
+    royaleBtns.push({ label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() });
+    royaleBtns.push({ label: "🏅 领进化奖状", cls: "btn-purple", onClick: () => openAwardView() });
+  } else {
+    royaleBtns.push({ label: `← 回到第 ${state.currentLevelId} 关继续闯关`, cls: "btn-primary btn-xl", onClick: () => openLevel(state.currentLevelId) });
+  }
   openBigModal({
     emoji: rank === 1 ? "👑" : (rank <= 5 ? "🎉" : "🐾"),
-    title: rank === 1 ? "全场第 1 名 · 吃鸡冠军！" : `30 兽大乱斗 · 第 ${rank} 名！`,
+    title: rank === 1 ? "全场第 1 名 · 吃鸡冠军！" : `全班 ${state.warriors.length} 兽大乱斗 · 第 ${rank} 名！`,
     msgType: rank <= 5 ? "good" : "",
     stats: [{ num: `#${rank}`, lbl: "全班排名" }, { num: `${surv}s`, lbl: "存活" }, { num: `${player.kills}`, lbl: "拍晕" }],
-    msg: rank === 1 ? `你在 <b>${b.icon} ${b.name}</b> 称霸全场！换张新地图挑战连冠？` : `在 <b>${b.icon} ${b.name}</b> 被 <b>${player.killedBy}</b> 拍晕啦！换张生态地图或调一句秘籍复仇吧！`,
-    buttons: [
-      { label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal("royale") },
-      { label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() },
-      { label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() },
-      { label: "🏅 领进化奖状", cls: "btn-purple", onClick: () => openAwardView() }
-    ]
+    msg: rank === 1 ? `你在 <b>${b.icon} ${b.name}</b> 称霸全场！` : `在 <b>${b.icon} ${b.name}</b> 被 <b>${player.killedBy}</b> 拍晕啦！`,
+    buttons: royaleBtns
   });
 }
 
@@ -1653,6 +1727,11 @@ function finishMatch(winner, earlyExit = false) {
 // FREE WORKSHOP, AWARD VIEW & 30-LEVEL MAP
 // =========================================================================
 function openWorkshop() {
+  if (!isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入自由工坊！");
+    openLevel(state.currentLevelId);
+    return;
+  }
   switchView("workshop");
   if (typeof showLabGuide === "function") showLabGuide("workshop", false);
   const sp = getAnimal(state.selectedAnimalId);
@@ -1687,7 +1766,16 @@ function openWorkshop() {
     });
   };
   paintPills();
-  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
+  if (state.playerRulesSource === "blocks" && typeof setWorkshopEditorMode === "function") {
+    setWorkshopEditorMode("blocks");
+  } else if (state.playerRulesSource === "ai" && state.playerRules && state.playerRules.length) {
+    const wrap = document.getElementById("ws-brain-rules");
+    if (wrap) {
+      wrap.innerHTML = state.playerRules.map(r => `
+        <div class="brain-rule"><span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span><span style="flex:1;">${escapeHtml(r.label)}</span></div>
+      `).join("");
+    }
+  } else {
     compileWorkshopStrategy(true);
   }
 }
@@ -2032,7 +2120,12 @@ function init() {
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {
-    if (state.mode === "level_battle") openLevel(state.currentLevelId);
+    if (typeof pausedStageReviewSession !== "undefined" && pausedStageReviewSession) {
+      state.running = false;
+      resumePausedStageReview();
+      return;
+    }
+    if (state.mode === "level_battle" || !isAdvancedUnlocked()) openLevel(state.currentLevelId);
     else openWorkshop();
   };
   document.getElementById("btn-pause").onclick = () => {
@@ -2090,7 +2183,6 @@ function loop(ts) {
     uiTick += dt;
     if (uiTick >= 0.14) {
       uiTick = 0; updateArenaHUD(); renderLeaderboard();
-      if (typeof renderDebugDrawer === "function") renderDebugDrawer();
     }
   }
   requestAnimationFrame(loop);

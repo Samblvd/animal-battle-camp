@@ -109,12 +109,12 @@ const STAGE_REVIEWS = {
         code: "Trial A: DANGER_HP = 92  -> 存活 22s, 食物 14\nTrial B: DANGER_HP = 45  -> 存活 22s, 食物 34",
         options: [
           { text: "92% 过高，轻微擦伤就长期停留在「逃跑分支」，挤占了「觅食分支」的执行时间", ok: true },
-          { text: "设 92% 时地图刷出来的草莓更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，地图刷出的草莓完全一样！" },
+          { text: "设 92% 时地图一开始刷出来的草莓就更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，两场起始地图布局完全一致（后续补给才会随采集动态补充）！" },
           { text: "逃跑线越低越好，设成 0% 肯定能吃到最多食物且永远不死", ok: false, hint: "设成 0% 会彻底放弃保命，面对围攻很快被淘汰，反而没时间吃食物！" }
         ],
         explain: "阈值太高会错失发育机会（机会成本），太低会增加死亡风险——好参数是在生存与资源收益之间找到平衡点！",
         steps: [
-          "① 先排除环境干扰：种子锁定后两场地图与刷球完全一致，差异只能来自代码。",
+          "① 先排除起始条件干扰：锁定同一种子后两场起始地图与对手完全一致（后续补给会受场上剩余食物数量动态影响）。",
           "② 分析时间分配：92% 导致几乎全程满足 hp < 92，程序反复 return flee，无法进入下方的吃草莓分支。",
           "③ 总结 Trade-off：不是越小越好，0% 会丧失保命能力，要在安全与发育间权衡。"
         ]
@@ -186,7 +186,7 @@ const STAGE_REVIEWS = {
     badge: "🏅 Debug 侦探",
     title: "阶段四总结 · 组合条件、成本收益与调试",
     keywords: ["死代码排查", "单步追踪 Trace", "成本收益分析", "回归测试"],
-    summary: "优秀程序员 70% 的时间都在 Debug！通过「单步调试」观察每条规则是 ✅ 执行、⚠️ 被截断 还是 ⬜ 未成立，配合成本收益计算，就能迅速把混乱的策略变成精密机器。",
+    summary: "优秀程序员 70% 的时间都在 Debug！通过观察规则执行日志（哪条 ✅ 执行、哪条 ⚠️ 被截断、哪条 ⬜ 未成立），配合成本收益计算，就能迅速把混乱的策略变成精密机器。",
     animType: "debug_trace",
     questions: [
       {
@@ -206,15 +206,15 @@ const STAGE_REVIEWS = {
         ]
       },
       {
-        tier: "★★ 进阶 · 单步日志排错",
-        prompt: "你暂停比赛打开「🐛 单步调试」，看到如下实时追踪日志。为什么血量只剩 23% 了，小动物却没逃跑？",
+        tier: "★★ 进阶 · 执行日志排错",
+        prompt: "查看萌兽的规则执行日志，发现如下记录。为什么血量只剩 23% 了，小动物却没逃跑？",
         code: "❤️ 生命值：23%   🍓 附近食物：2 颗\n#1 如果 附近有食物 → 寻找食物    ✅ 命中执行\n#2 如果 生命值 < 30% → 撤退      ⚠️ 已成立但被前一条截断！",
         options: [
           { text: "生命值 < 30% 的条件写错了，23% 不满足条件", ok: false, hint: "日志明确写着第 #2 条「已成立」，只是被 #1 截断了！" },
           { text: "#1 寻找食物条件成立且优先级更高，截断了后面的 #2 撤退规则", ok: true },
           { text: "游戏卡顿导致 #2 丢失了", ok: false, hint: "这是确定性的优先级截断现象，调换 #1 和 #2 顺序立刻解决！" }
         ],
-        explain: "单步调试里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！",
+        explain: "规则追踪日志里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！",
         steps: [
           "① 读传感器：HP=23% (<30% 成立)，食物=2 颗 (>0 成立)。",
           "② 读执行追踪：#1 先被评估且为 True，直接 return 执行，#2 标黄为 blocked。",
@@ -500,7 +500,10 @@ function startStageAnimation(animType) {
   stageAnimTimer = setInterval(tick, 1700);
 }
 
-function openStageReviewModal(chapterId, onComplete = null) {
+let activeStageReviewSession = null;
+let pausedStageReviewSession = null;
+
+function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
   const rev = STAGE_REVIEWS[chapterId];
   const modal = document.getElementById("stage-review-modal");
   const body = document.getElementById("stage-review-body");
@@ -509,16 +512,29 @@ function openStageReviewModal(chapterId, onComplete = null) {
     return;
   }
 
-  let qIdx = 0;
-  let firstTryCorrect = 0;
-  let hadWrongOnCurrent = false;
+  let qIdx = resumeFrom ? (resumeFrom.qIdx || 0) : 0;
+  let firstTryCorrect = resumeFrom ? (resumeFrom.firstTryCorrect || 0) : 0;
+  let hadWrongOnCurrent = resumeFrom ? Boolean(resumeFrom.hadWrongOnCurrent) : false;
+
+  const syncSession = () => {
+    activeStageReviewSession = { chapterId, onComplete, qIdx, firstTryCorrect, hadWrongOnCurrent };
+  };
+  syncSession();
+
+  const closeBtn = document.getElementById("btn-sr-close");
+  if (closeBtn) {
+    closeBtn.textContent = onComplete ? "⏭ 跳过小结直接继续" : "✕ 返回地图";
+  }
 
   const renderStep = () => {
+    syncSession();
     const q = rev.questions[qIdx];
     const isDone = qIdx >= rev.questions.length;
 
     if (isDone) {
       clearInterval(stageAnimTimer);
+      activeStageReviewSession = null;
+      pausedStageReviewSession = null;
       state.stageQuizScores = state.stageQuizScores || {};
       state.stageQuizScores[chapterId] = Math.max(state.stageQuizScores[chapterId] || 0, firstTryCorrect);
       saveProgress();
@@ -711,12 +727,36 @@ function openTeacherAnswerKeyModal(filterCh = 0) {
   modal.classList.add("open");
 }
 
+function pauseStageReviewForMatch() {
+  const modal = document.getElementById("stage-review-modal");
+  if (modal && modal.classList.contains("open") && activeStageReviewSession) {
+    pausedStageReviewSession = { ...activeStageReviewSession };
+    clearInterval(stageAnimTimer);
+    modal.classList.remove("open");
+  }
+}
+
+function resumePausedStageReview() {
+  if (!pausedStageReviewSession) return false;
+  const s = pausedStageReviewSession;
+  pausedStageReviewSession = null;
+  openStageReviewModal(s.chapterId, s.onComplete, s);
+  return true;
+}
+
 (function bindStageReviewClose() {
   const closeBtn = document.getElementById("btn-sr-close");
   if (closeBtn) {
     closeBtn.onclick = () => {
       clearInterval(stageAnimTimer);
       document.getElementById("stage-review-modal").classList.remove("open");
+      const sess = activeStageReviewSession;
+      activeStageReviewSession = null;
+      if (sess && typeof sess.onComplete === "function") {
+        sess.onComplete();
+      } else if (typeof openMapModal === "function") {
+        openMapModal();
+      }
     };
   }
   const tkClose = document.getElementById("btn-tk-close");

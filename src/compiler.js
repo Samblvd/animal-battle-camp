@@ -7,10 +7,10 @@ function getAnimal(id) {
 
 const BLOCK_CONDITIONS = [
   { type: "in_storm",          label: "🌊 在涨潮圈外",               hasVal: false },
-  { type: "hp_below",          label: "❤️ 生命值低于 (%)",          hasVal: true, def: 35, min: 5, max: 95, unit: "%" },
-  { type: "hp_above",          label: "💚 生命值高于 (%)",          hasVal: true, def: 70, min: 10, max: 95, unit: "%" },
-  { type: "time_below",        label: "⏱️ 开局前 N 秒内",           hasVal: true, def: 20, min: 5, max: 120, unit: "秒" },
-  { type: "time_above",        label: "⏳ 比赛超过 N 秒",           hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
+  { type: "hp_below",          label: "❤️ 生命值低于 (< %)",        hasVal: true, def: 35, min: 5, max: 95, unit: "%" },
+  { type: "hp_above",          label: "💚 生命值 ≥ (%)",            hasVal: true, def: 70, min: 10, max: 95, unit: "%" },
+  { type: "time_below",        label: "⏱️ 开局前 N 秒内 (<)",       hasVal: true, def: 20, min: 5, max: 120, unit: "秒" },
+  { type: "time_above",        label: "⏳ 比赛时间 ≥ N 秒",         hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
   { type: "enemies_near_gte",  label: "👾 附近敌人数 ≥",            hasVal: true, def: 2, min: 1, max: 10, unit: "个" },
   { type: "alive_lte",         label: "🏆 场上剩余动物 ≤",          hasVal: true, def: 5, min: 2, max: 30, unit: "只" },
   { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 5, unit: "级" },

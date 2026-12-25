@@ -45,6 +45,66 @@ async function readJsonSafe(filePath, fallback) {
   }
 }
 
+async function readJsonStrict(filePath) {
+  try {
+    const raw = await fs.readFile(filePath, "utf8");
+    return { ok: true, missing: false, data: JSON.parse(raw) };
+  } catch (err) {
+    if (err && err.code === "ENOENT") return { ok: true, missing: true, data: null };
+    return { ok: false, missing: false, error: err };
+  }
+}
+
+function sanitizeCompiledRules(rules) {
+  if (!Array.isArray(rules)) return null;
+  return rules.slice(0, 14).map((r, i) => ({
+    id: String(r?.id || `cr_${i}`).slice(0, 24),
+    priority: i + 1,
+    condition: r?.condition && typeof r.condition === "object" ? r.condition : { type: "always" },
+    action: r?.action && typeof r.action === "object" ? r.action : { type: "roam_center" },
+    label: String(r?.label || "策略规则").slice(0, 80),
+    isFallback: Boolean(r?.isFallback)
+  }));
+}
+
+function sanitizeBlockDraft(blocks) {
+  if (!Array.isArray(blocks)) return null;
+  return blocks.slice(0, 14).map((b, i) => ({
+    id: String(b?.id || `blk_${i}`).slice(0, 28),
+    c1Type: String(b?.c1Type || "always").slice(0, 24),
+    c1Val: Number.isFinite(Number(b?.c1Val)) ? Number(b.c1Val) : 35,
+    useAnd: Boolean(b?.useAnd),
+    c2Type: String(b?.c2Type || "enemy_near").slice(0, 24),
+    c2Val: Number.isFinite(Number(b?.c2Val)) ? Number(b.c2Val) : 200,
+    actType: String(b?.actType || "roam_center").slice(0, 24)
+  }));
+}
+
+function buildPublicMatchForViewer(match, viewerSession) {
+  if (!match) return null;
+  const roster = Array.isArray(match.roster) ? match.roster : [];
+  return {
+    matchId: match.matchId,
+    round: match.round,
+    seed: match.seed,
+    biomeIdx: match.biomeIdx,
+    startedAt: match.startedAt,
+    roster: roster.map((peer, idx) => {
+      const isMe = Boolean(viewerSession?.userKey && peer.userKey === viewerSession.userKey);
+      const safePet = String(peer.petName || `萌兽${idx + 1}`).slice(0, 14);
+      return {
+        slotId: idx,
+        isMe,
+        displayName: isMe ? safePet : (viewerSession?.isTeacher ? `${peer.studentName}·${safePet}` : `${safePet}#${idx + 1}`),
+        speciesId: peer.speciesId || "cat",
+        compiledRules: peer.compiledRules || null,
+        skillTrigger: peer.skillTrigger || "hp_65",
+        skillRange: peer.skillRange || null
+      };
+    })
+  };
+}
+
 function safeDecode(val) {
   if (!val) return "";
   try { return decodeURIComponent(String(val)); } catch { return String(val); }
@@ -195,32 +255,59 @@ const server = http.createServer(async (req, res) => {
       if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录学生账号" });
       const file = path.join(STUDENTS_DIR, `${session.userKey}.json`);
       if (req.method === "GET") {
-        const data = await readJsonSafe(file, null);
-        return sendJson(res, 200, { progress: data });
+        const resRead = await readJsonStrict(file);
+        if (!resRead.ok) {
+          return sendJson(res, 500, { error: "学生档案读取异常（文件损坏或暂时不可读），已暂停覆盖保护本地数据" });
+        }
+        return sendJson(res, 200, { progress: resRead.missing ? null : resRead.data });
       }
       if (req.method === "POST") {
         const body = await readJsonBody(req);
-        const record = {
-          userKey: session.userKey,
-          studentName: session.student.name,
-          className: session.student.className,
-          studentNumber: session.student.studentNumber || "",
-          updatedAt: new Date().toISOString(),
-          currentLevelId: Number(body.currentLevelId) || 1,
-          completedLevels: Array.isArray(body.completedLevels) ? body.completedLevels.slice(0, 30) : [],
-          seenChapterLessons: Array.isArray(body.seenChapterLessons) ? body.seenChapterLessons.slice(0, 6) : [],
-          playerName: String(body.playerName || session.student.name).slice(0, 16),
-          selectedAnimalId: String(body.selectedAnimalId || "cat").slice(0, 20),
-          playerStrategyText: String(body.playerStrategyText || "").slice(0, 600),
-          playerSkillTrigger: String(body.playerSkillTrigger || "hp_65").slice(0, 20),
-          bestRank: body.bestRank ? Number(body.bestRank) : null,
-          bestSurv: Number(body.bestSurv) || 0,
-          levelFails: (body.levelFails && typeof body.levelFails === "object" && !Array.isArray(body.levelFails)) ? body.levelFails : {},
-          stageQuizScores: (body.stageQuizScores && typeof body.stageQuizScores === "object" && !Array.isArray(body.stageQuizScores)) ? body.stageQuizScores : {},
-          studentNote: String(body.studentNote || "").slice(0, 400)
-        };
-        await withFileLock(session.userKey, () => atomicWriteJson(file, record));
-        return sendJson(res, 200, { ok: true, updatedAt: record.updatedAt });
+        const result = await withFileLock(session.userKey, async () => {
+          const prevRead = await readJsonStrict(file);
+          if (!prevRead.ok) {
+            return { status: 500, payload: { error: "服务端档案读取异常，为防止覆盖已拒绝写入" } };
+          }
+          const prev = prevRead.data;
+          const prevRev = Number(prev?.progressRev) || 0;
+          const baseRev = Number(body.baseRev);
+          if (prev && Number.isFinite(baseRev) && baseRev < prevRev) {
+            return { status: 409, payload: { error: "云端已有更新的进度记录，已阻止旧快照覆盖", progress: prev } };
+          }
+          const nextRev = prevRev + 1;
+          const completedLevels = Array.isArray(body.completedLevels)
+            ? [...new Set(body.completedLevels.map(Number).filter(n => n >= 1 && n <= 30))]
+            : [];
+          const skillRange = Number(body.playerSkillRange);
+          const record = {
+            userKey: session.userKey,
+            studentName: session.student.name,
+            className: session.student.className,
+            studentNumber: session.student.studentNumber || "",
+            progressRev: nextRev,
+            updatedAt: new Date().toISOString(),
+            currentLevelId: Math.min(30, Math.max(1, Number(body.currentLevelId) || 1)),
+            completedLevels,
+            seenChapterLessons: Array.isArray(body.seenChapterLessons) ? body.seenChapterLessons.slice(0, 6) : [],
+            seenLabGuides: Array.isArray(body.seenLabGuides) ? body.seenLabGuides.slice(0, 10).map(s => String(s).slice(0, 20)) : [],
+            playerName: String(body.playerName || session.student.name).slice(0, 16),
+            selectedAnimalId: String(body.selectedAnimalId || "cat").slice(0, 20),
+            playerStrategyText: String(body.playerStrategyText || "").slice(0, 600),
+            playerRulesSource: ["local", "blocks", "ai"].includes(body.playerRulesSource) ? body.playerRulesSource : "local",
+            playerRules: sanitizeCompiledRules(body.playerRules),
+            blockDraftRules: sanitizeBlockDraft(body.blockDraftRules),
+            playerSkillTrigger: String(body.playerSkillTrigger || "hp_65").slice(0, 20),
+            playerSkillRange: Number.isFinite(skillRange) && skillRange >= 50 && skillRange <= 900 ? Math.round(skillRange) : null,
+            bestRank: body.bestRank ? Number(body.bestRank) : null,
+            bestSurv: Number(body.bestSurv) || 0,
+            levelFails: (body.levelFails && typeof body.levelFails === "object" && !Array.isArray(body.levelFails)) ? body.levelFails : {},
+            stageQuizScores: (body.stageQuizScores && typeof body.stageQuizScores === "object" && !Array.isArray(body.stageQuizScores)) ? body.stageQuizScores : {},
+            studentNote: String(body.studentNote || "").slice(0, 400)
+          };
+          await atomicWriteJson(file, record);
+          return { status: 200, payload: { ok: true, progressRev: nextRev, updatedAt: record.updatedAt } };
+        });
+        return sendJson(res, result.status, result.payload);
       }
     }
 
@@ -263,7 +350,21 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/class-roster" && req.method === "GET") {
       if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录查看班级参战名单" });
       const roster = await readJsonSafe(ROSTER_FILE, []);
-      return sendJson(res, 200, { roster });
+      const safeRoster = roster.map((r, idx) => {
+        const isMe = Boolean(session.userKey && r.userKey === session.userKey);
+        const safePet = String(r.petName || `萌兽${idx + 1}`).slice(0, 14);
+        return {
+          slotId: idx,
+          isMe,
+          displayName: isMe ? safePet : (session.isTeacher ? `${r.studentName}·${safePet}` : `${safePet}#${idx + 1}`),
+          petName: safePet,
+          speciesId: r.speciesId || "cat",
+          compiledRules: r.compiledRules || null,
+          skillTrigger: r.skillTrigger || "hp_65",
+          skillRange: r.skillRange || null
+        };
+      });
+      return sendJson(res, 200, { roster: safeRoster });
     }
 
     // 5. Teacher Dashboard Summary (strictly teacher/author only!)
@@ -322,7 +423,7 @@ const server = http.createServer(async (req, res) => {
         await atomicWriteJson(ROOM_FILE, { ...room, round: nextRound, currentMatch: nextMatch });
         return nextMatch;
       });
-      return sendJson(res, 200, { ok: true, match });
+      return sendJson(res, 200, { ok: true, match: buildPublicMatchForViewer(match, session) });
     }
 
     // 5c. Teacher Broadcast: Toggle unlock-all so whole class can enter Free Workshop together
@@ -361,7 +462,7 @@ const server = http.createServer(async (req, res) => {
           const lid = Math.max(1, Math.min(30, Number(body.forceLevelId) || 1));
           next.forceLevelId = lid;
           next.forceLevelSeq = Date.now();
-          next.unlockAll = true; // ensure all students can access the target level!
+          // Level jump does NOT auto-enable unlockAll!
         }
         if (body.forceBiomeIdx !== undefined && body.forceBiomeIdx !== null) {
           next.forceBiomeIdx = Math.max(0, Math.min(4, Number(body.forceBiomeIdx) || 0));
@@ -373,10 +474,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, room: updated });
     }
 
-    // 5d. Lightweight Classroom Sync Poll (polled every 2s by all classroom clients, including pre-login students)
+    // 5d. Ultra-Lightweight Classroom Sync Poll (~220 bytes; NEVER returns roster or student PII!)
     if (pathname === "/api/match/current" && req.method === "GET") {
       const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, currentMatch: null });
-      const roster = await readJsonSafe(ROSTER_FILE, []);
+      const cm = room.currentMatch;
+      const matchMeta = cm ? {
+        matchId: cm.matchId,
+        round: cm.round,
+        biomeIdx: cm.biomeIdx,
+        startedAt: cm.startedAt,
+        rosterCount: Array.isArray(cm.roster) ? cm.roster.length : 0
+      } : null;
       return sendJson(res, 200, {
         unlockAll: Boolean(room.unlockAll),
         teacherBossUnlocked: Boolean(room.teacherBossUnlocked),
@@ -385,9 +493,20 @@ const server = http.createServer(async (req, res) => {
         forceLevelSeq: room.forceLevelSeq || 0,
         forceBiomeIdx: typeof room.forceBiomeIdx === "number" ? room.forceBiomeIdx : null,
         forceBiomeSeq: room.forceBiomeSeq || 0,
-        currentMatch: room.currentMatch || null,
-        rosterCount: roster.length
+        matchMeta
       });
+    }
+
+    // 5e. Authenticated One-Shot Match Payload Fetch (strictly requires login; strips PII!)
+    if (pathname === "/api/match/data" && req.method === "GET") {
+      if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录学生账号后再加入全班同步比赛" });
+      const room = await readJsonSafe(ROOM_FILE, { currentMatch: null });
+      const cm = room.currentMatch;
+      const reqId = url.searchParams.get("matchId");
+      if (!cm || (reqId && cm.matchId !== reqId)) {
+        return sendJson(res, 404, { error: "未找到对应比赛记录" });
+      }
+      return sendJson(res, 200, { match: buildPublicMatchForViewer(cm, session) });
     }
 
     // 6. Narrow-task Backend AI Translator (called outside any file lock; requires login in hosted mode)

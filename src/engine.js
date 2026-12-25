@@ -49,7 +49,9 @@ const state = {
   playerSkillRange: null,
   playerRulesSource: "local",
   playerRules: [],
+  blockDraftRules: [],
   playerGuesses: [],
+  progressRev: 0,
   bestRank: null,
   bestSurv: 0,
   lastWarmupSurv: null,
@@ -439,37 +441,15 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   };
 
   let chosen = null, targetEnemy = null;
-  const needTrace = !state.headless && (w.isPlayer || state.inspectedId === w.id);
-  const traceRows = needTrace ? [] : null;
-
   for (const rule of w.rules) {
     const res = evaluateRuleCondition(rule.condition, sensorCtx);
-    if (!chosen && res.ok) {
+    if (res.ok) {
       chosen = rule;
       targetEnemy = res.target;
-      if (traceRows) traceRows.push({ priority: rule.priority, label: rule.label, status: "exec" });
-      if (!traceRows) break;
-    } else if (traceRows) {
-      traceRows.push({ priority: rule.priority, label: rule.label, status: res.ok ? "blocked" : "false" });
+      break;
     }
   }
   if (!chosen) chosen = w.rules[w.rules.length - 1];
-
-  if (traceRows) {
-    w.debugSnapshot = {
-      time: Number(state.time.toFixed(1)),
-      hpPct: Math.round(hpPct),
-      level: w.level,
-      aliveCount: aliveWarriors.length,
-      enemiesNearCount,
-      nearestDist: nearestEnemy ? Math.round(nearestDist) : null,
-      orbsNearCount,
-      inStorm: inStormRisk,
-      skillReady: w.skillCd <= 0,
-      skillCd: Number(w.skillCd.toFixed(1)),
-      rules: traceRows
-    };
-  }
 
   w.activeRuleId = chosen.id;
   w.activeRuleLabel = chosen.label;
@@ -590,7 +570,6 @@ function eliminateWarrior(victim, killer) {
   victim.alive = false; victim.deathTime = state.time;
   victim.killedBy = killer ? killer.name : "🌊 涨潮水圈";
   victim.killedByLevel = killer ? killer.level : 0;
-  if (victim.debugSnapshot) victim.deathSnapshot = victim.debugSnapshot;
   state.eliminationsOrder.push(victim);
   if (!state.headless) {
     spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
@@ -959,9 +938,9 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       const rulesToUse = (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0)
         ? peer.compiledRules
         : compileChineseStrategy(strat).rules;
-      const isMe = Boolean(myUserKey && peer.userKey === myUserKey);
-      const dispName = isMe ? peer.petName : `${peer.studentName}·${peer.petName}`;
-      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, strat, rulesToUse, {
+      const isMe = typeof peer.isMe === "boolean" ? peer.isMe : Boolean(myUserKey && peer.userKey === myUserKey);
+      const dispName = peer.displayName || (isMe ? peer.petName : `${peer.studentName || "同学"}·${peer.petName || sp.name}`);
+      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, "", rulesToUse, {
         isPlayer: isMe,
         skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
         skillRange: peer.skillRange || null
@@ -987,10 +966,10 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
 
   const realPeers = Array.isArray(classRoster)
-    ? classRoster.filter(r => r && r.petName && (myUserKey ? r.userKey !== myUserKey : r.petName !== playerName)).slice(0, 39)
+    ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
     : [];
   const totalSlots = Math.max(30, 1 + realPeers.length);
-  state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
+  state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger, skillRange: state.playerSkillRange || null })];
 
   let idx = 1;
   for (const peer of realPeers) {
@@ -999,7 +978,8 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     const rulesToUse = (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0)
       ? peer.compiledRules
       : compileChineseStrategy(strat).rules;
-    state.warriors.push(createWarrior(idx, totalSlots, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, rulesToUse, {
+    const dispName = peer.displayName || `${peer.studentName || "同学"}·${peer.petName || sp.name}`;
+    state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, "", rulesToUse, {
       isPlayer: false,
       skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
       skillRange: peer.skillRange || null

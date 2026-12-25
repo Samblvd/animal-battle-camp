@@ -12,7 +12,7 @@ const LAB_GUIDES = {
     title: "🎉 恭喜毕业解锁【自由驯兽工坊】！30 秒上手指南：",
     steps: [
       { icon: "1️⃣", head: "双模式编策略", body: "可切换「✍️ 中文策略（支持开局时间/敌人数/决赛圈等 10 类高阶条件）」或「🧩 积木式编程（下拉选条件 + 复合 AND + 调顺序，零 AI 依赖）」。" },
-      { icon: "2️⃣", head: "用单步调试抓 Bug", body: "进 6 兽热身或大乱斗时，随时点底栏「🐛 单步调试 / ⏭ 单步 +0.2s」，能实时透视每条规则是被执行还是被前一条截断！" },
+      { icon: "2️⃣", head: "6 兽热身快速对比", body: "点「🎈 6 兽热身」在固定地图上快速验证改一句规则前后的存活时间差异，再决定是否提交！" },
       { icon: "3️⃣", head: "换隐藏彩蛋 + 全班开赛", body: "点「🐾 换一只宠物」可体验刚解锁的 6 只隐藏角色（皮卡丘/奥特曼等），调好后点「📤 提交进全班大战」准备 40 人同步决战！" }
     ],
     cta: "✅ 我懂了，开始打造我的冠军 AI！"
@@ -21,7 +21,7 @@ const LAB_GUIDES = {
     boxId: "lab-guide-box",
     title: "🔬 欢迎解锁【AI 策略实验室】！科学家 3 步做批量对照实验：",
     steps: [
-      { icon: "1️⃣", head: "锁定对照变量", body: "先选定动物、实验场地与每组次数（推荐先选 <b>10 次</b>快速看趋势，再改 <b>30 / 100 次</b>验证大数定律）。" },
+      { icon: "1️⃣", head: "锁定对照变量", body: "先选定动物、实验场地与次数（单组测试支持 <b>100 场</b>；一键扫频每组最多 <b>30 场</b>、共 180 场，建议先选 <b>10 次</b>快速看趋势）。" },
       { icon: "2️⃣", head: "一键扫频对比", body: "点橙色「📊 一键扫频对比」，系统会自动用同一批随机种子同时测试 10%~60% 逃跑血线，直接生成柱线对比图！" },
       { icon: "3️⃣", head: "检验自己的积木策略", body: "勾选「单组测试直接使用我当前工坊的积木/策略规则」再点「▶ 运行当前配置 N 场」，用统计数据看你的创意打法到底有多强！" }
     ],
@@ -135,6 +135,7 @@ function blocksToCompiledRules(blocks) {
 }
 
 function syncBlocksToPlayerRules() {
+  state.blockDraftRules = blockDraftRules.map(b => ({ ...b }));
   state.playerRules = blocksToCompiledRules(blockDraftRules);
   state.playerRulesSource = "blocks";
   saveProgress();
@@ -154,7 +155,11 @@ function syncBlocksToPlayerRules() {
 function renderBlockEditor() {
   const host = document.getElementById("ws-block-list");
   if (!host) return;
-  if (!blockDraftRules.length) blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+  if (!blockDraftRules.length) {
+    blockDraftRules = (Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
+      ? state.blockDraftRules.map(b => ({ ...b }))
+      : normalizeRulesToBlocks(state.playerRules);
+  }
 
   host.innerHTML = blockDraftRules.map((b, i) => {
     const def1 = BLOCK_CONDITIONS.find(x => x.type === b.c1Type) || BLOCK_CONDITIONS[0];
@@ -273,7 +278,9 @@ function setWorkshopEditorMode(mode) {
     blockPane.style.display = "flex";
     if (tabBlocks) tabBlocks.className = "btn btn-sm btn-green";
     if (tabText) tabText.className = "btn btn-sm";
-    blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+    blockDraftRules = (Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
+      ? state.blockDraftRules.map(b => ({ ...b }))
+      : normalizeRulesToBlocks(state.playerRules);
     renderBlockEditor();
     syncBlocksToPlayerRules();
   } else {
@@ -285,91 +292,7 @@ function setWorkshopEditorMode(mode) {
 }
 
 // -------------------------------------------------------------------------
-// 2. STEP-BY-STEP ARENA DEBUGGER (Pause & Inspect Live Rule Execution!)
-// -------------------------------------------------------------------------
-let debugDrawerOpen = false;
-
-function toggleDebugDrawer(forceOpen = null) {
-  const drawer = document.getElementById("debug-drawer");
-  if (!drawer) return;
-  debugDrawerOpen = forceOpen !== null ? forceOpen : !debugDrawerOpen;
-  drawer.style.display = debugDrawerOpen ? "flex" : "none";
-  if (debugDrawerOpen && state.view === "arena" && !state.matchOver) {
-    state.paused = true;
-    const pBtn = document.getElementById("btn-pause");
-    if (pBtn) pBtn.textContent = "▶ 继续";
-  }
-  renderDebugDrawer();
-}
-
-function stepArenaOnce() {
-  if (state.view !== "arena" || state.matchOver) return;
-  if (!debugDrawerOpen) toggleDebugDrawer(true);
-  state.paused = false;
-  for (let k = 0; k < 12; k++) {
-    if (state.running && !state.matchOver) stepSimulation(FIXED_DT);
-  }
-  state.paused = true;
-  const pBtn = document.getElementById("btn-pause");
-  if (pBtn) pBtn.textContent = "▶ 继续";
-  renderArenaCanvas(arenaCanvas, arenaCtx);
-  updateArenaHUD();
-  renderLeaderboard();
-  renderDebugDrawer();
-  sfx.eat(false);
-}
-
-function renderDebugDrawer() {
-  const drawer = document.getElementById("debug-drawer");
-  const body = document.getElementById("debug-drawer-body");
-  if (!drawer || !body || !debugDrawerOpen) return;
-
-  const target = state.warriors.find(w => w.id === state.inspectedId) || state.warriors.find(w => w.isPlayer) || state.warriors[0];
-  if (!target) {
-    body.innerHTML = "<div style='color:var(--muted);font-size:13px;'>暂无可观测对象</div>";
-    return;
-  }
-  const snap = target.alive ? target.debugSnapshot : (target.deathSnapshot || target.debugSnapshot);
-  if (!snap) {
-    body.innerHTML = "<div style='color:var(--muted);font-size:13px;'>点击「⏭ 单步」或运行 1 帧后即可看到完整思考过程！</div>";
-    return;
-  }
-
-  const deadTag = !target.alive ? `<div style="background:#ffe4e6;color:#be123c;padding:6px 10px;border-radius:10px;font-weight:900;font-size:13px;margin-bottom:8px;">☠️ 死亡前最后一帧快照（被 ${escapeHtml(target.killedBy || "涨潮")} 淘汰）</div>` : "";
-  body.innerHTML = `
-    ${deadTag}
-    <div style="font-size:14px;font-weight:900;color:#6d28d9;margin-bottom:6px;">🧠 正在观测：${escapeHtml(target.name)}（t = ${snap.time}s）</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:13px;font-weight:800;">
-      <div style="background:#fff1f2;padding:6px 8px;border-radius:9px;">❤️ 生命值：<b>${snap.hpPct}%</b></div>
-      <div style="background:#fef3c7;padding:6px 8px;border-radius:9px;">⭐ 等级：<b>Lv.${snap.level}</b></div>
-      <div style="background:#ede9fe;padding:6px 8px;border-radius:9px;">👾 附近敌人：<b>${snap.enemiesNearCount} 个</b>${snap.nearestDist !== null ? ` (${snap.nearestDist}px)` : ""}</div>
-      <div style="background:#ecfdf5;padding:6px 8px;border-radius:9px;">🍓 附近食物：<b>${snap.orbsNearCount} 颗</b></div>
-      <div style="background:#e0f2fe;padding:6px 8px;border-radius:9px;">🌊 涨潮状态：<b>${snap.inStorm ? "⚠️ 圈外危险" : "✅ 安全区"}</b></div>
-      <div style="background:#faf5ff;padding:6px 8px;border-radius:9px;">⚡ 绝招：<b>${snap.skillReady ? "✅ 就绪" : `冷却 ${snap.skillCd}s`}</b></div>
-    </div>
-    <div style="font-size:13.5px;font-weight:900;margin-bottom:6px;color:#4a3d38;">📋 程序逐行求值追踪（从上往下）：</div>
-    <div style="display:flex;flex-direction:column;gap:5px;">
-      ${snap.rules.map(r => {
-        const bg = r.status === "exec" ? "#dcfce7" : (r.status === "blocked" ? "#fef3c7" : "#f8f6f2");
-        const bd = r.status === "exec" ? "#22c55e" : (r.status === "blocked" ? "#f59e0b" : "#e5dfd5");
-        const badge = r.status === "exec"
-          ? `<span style="color:#15803d;font-weight:900;">✅ 命中执行</span>`
-          : (r.status === "blocked"
-            ? `<span style="color:#b45309;font-weight:900;">⚠️ 已成立但被前一条截断！</span>`
-            : `<span style="color:#9ca3af;font-weight:700;">⬜ 未成立</span>`);
-        return `
-          <div style="background:${bg};border:1.5px solid ${bd};border-radius:10px;padding:7px 9px;font-size:12.8px;">
-            <div style="font-weight:900;color:#2b2122;">#${r.priority} ${escapeHtml(r.label)}</div>
-            <div style="margin-top:3px;">${badge}</div>
-          </div>
-        `;
-      }).join("")}
-    </div>
-  `;
-}
-
-// -------------------------------------------------------------------------
-// 3. AI STRATEGY LAB: HEADLESS MONTE CARLO BATCH SIMULATOR (10 / 30 / 100 RUNS)
+// 2. AI STRATEGY LAB: HEADLESS MONTE CARLO BATCH SIMULATOR (10 / 30 / 100 RUNS)
 // -------------------------------------------------------------------------
 function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, biomeIdx, seed, botProfile = "mixed", totalWarriors = 20 }) {
   const saved = {
@@ -436,6 +359,11 @@ function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, bi
 }
 
 function openStrategyLabModal() {
+  if (typeof isAdvancedUnlocked === "function" && !isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入 AI 策略实验室！");
+    sfx.oops();
+    return;
+  }
   const modal = document.getElementById("lab-modal");
   if (!modal) return;
   const spSel = document.getElementById("lab-species");
@@ -571,9 +499,10 @@ async function runStrategyLabExperiment(mode = "sweep") {
   const bestSurvRow = [...rows].sort((a, b) => b.avgSurv - a.avgSurv)[0];
   const bestWinRow = [...rows].sort((a, b) => b.winRate - a.winRate)[0];
 
+  const perGroupCount = mode === "sweep" ? Math.min(runs, 30) : runs;
   out.innerHTML = `
     <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
-      ✅ 批量仿真完成（共 ${mode === "sweep" ? rows.length * Math.min(runs, 30) : runs} 场对局 · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
+      ✅ 批量仿真完成（${mode === "sweep" ? `6 组 × 每组 ${perGroupCount} 场 = 共 ${rows.length * perGroupCount} 场` : `单组共 ${perGroupCount} 场`} · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
     </div>
     ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
     <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">
@@ -820,6 +749,11 @@ function renderEvolutionLabUI() {
 }
 
 function openEvolutionLabModal() {
+  if (typeof isAdvancedUnlocked === "function" && !isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入种群演化实验室！");
+    sfx.oops();
+    return;
+  }
   if (!evoState.population.length) initEvolutionPopulation(state.biomeIdx);
   renderEvolutionLabUI();
   document.getElementById("evo-modal").classList.add("open");
@@ -854,16 +788,14 @@ function runEvoSteps(count = 1) {
     syncBlocksToPlayerRules(); renderBlockEditor(); sfx.boing();
   });
 
-  // Arena Step Debugger
-  on("btn-debug-toggle", () => toggleDebugDrawer());
-  on("btn-debug-step", () => stepArenaOnce());
-  on("btn-debug-close", () => toggleDebugDrawer(false));
-
   // Strategy Lab Modal
   on("btn-open-lab", openStrategyLabModal);
   on("btn-ws-open-lab", openStrategyLabModal);
   on("btn-lab-guide", () => { showLabGuide("lab", true); sfx.boing(); });
-  on("btn-lab-close", () => document.getElementById("lab-modal").classList.remove("open"));
+  on("btn-lab-close", () => {
+    labRunningToken++; // Abort any in-flight Monte Carlo batch immediately!
+    document.getElementById("lab-modal").classList.remove("open");
+  });
   on("btn-lab-run-single", () => runStrategyLabExperiment("single"));
   on("btn-lab-run-sweep", () => runStrategyLabExperiment("sweep"));
 

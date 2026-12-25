@@ -77,20 +77,10 @@
           <div class="hud-bottom">
             <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
             <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
-            <button class="btn btn-sm btn-purple" id="btn-debug-toggle" title="暂停并逐行查看萌兽在想什么">🐛 单步调试</button>
-            <button class="btn btn-sm btn-sky" id="btn-debug-step" title="向前精确步进 0.2 秒">⏭ 单步 +0.2s</button>
             <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
             <button class="btn btn-sm btn-warn" id="btn-arena-switch-pet" style="display:none;">🐾 换宠物</button>
             <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
             <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
-          </div>
-
-          <div id="debug-drawer" style="display:none;flex-direction:column;position:absolute;top:76px;right:14px;width:330px;max-height:calc(100% - 145px);background:rgba(255,253,248,0.97);border:2.5px solid #c4b5fd;border-radius:18px;box-shadow:0 12px 32px rgba(76,29,149,0.2);z-index:40;overflow:hidden;">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:linear-gradient(90deg,#ede9fe,#fef3c7);border-bottom:1.5px solid #ddd6fe;">
-              <span style="font-weight:900;font-size:14.5px;color:#5b21b6;">🐛 单步调试 · 思维透视</span>
-              <button class="btn btn-sm" id="btn-debug-close" style="padding:2px 8px;">✕</button>
-            </div>
-            <div id="debug-drawer-body" style="padding:11px 12px;overflow-y:auto;"></div>
           </div>
         </div>
 
@@ -321,10 +311,10 @@
           <option value="aggressive">全员激进强攻</option>
           <option value="defensive">全员保守苟活</option>
         </select></label>
-        <label>每组实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
-          <option value="10" selected>10 次（快速 · 推荐）</option>
-          <option value="30">30 次（标准统计）</option>
-          <option value="100">100 次（大数定律）</option>
+        <label>实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
+          <option value="10" selected>10 次（扫频共 60 场 · 推荐）</option>
+          <option value="30">30 次（扫频共 180 场 · 标准）</option>
+          <option value="100">100 次（单组 100 场 / 扫频上限 30×6）</option>
         </select></label>
         <label>逃跑血线 (%)<input type="number" id="lab-flee" min="5" max="95" value="35" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
         <label>追击血线 (%)<input type="number" id="lab-chase" min="5" max="95" value="45" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
@@ -341,7 +331,7 @@
         </div>
       </div>
       <div id="lab-result-area" style="max-height:46vh;overflow-y:auto;">
-        <div style="padding:16px;text-align:center;color:var(--muted);font-weight:800;">设定好参数与实验次数，点击「一键扫频对比」或「运行当前配置」，毫秒级跑完无动画批量仿真！</div>
+        <div style="padding:16px;text-align:center;color:var(--muted);font-weight:800;">设定好参数与实验次数，点击「一键扫频对比」（每组最多 30 场，共 180 场）或「运行当前配置」（支持 100 场），分片无动画仿真并实时显示进度！</div>
       </div>
     </div>
   </div>

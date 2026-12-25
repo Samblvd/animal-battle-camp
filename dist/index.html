@@ -49,11 +49,14 @@ body {
    ===================================================================== */
 header {
   height: 68px;
-  padding: 0 20px;
+  padding: 6px 18px;
+  min-height: 62px;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   background: rgba(255, 255, 255, 0.96);
   border-bottom: 2.5px solid var(--border);
   flex-shrink: 0;
@@ -85,7 +88,7 @@ header {
 }
 .camp-label { font-size: 15px; font-weight: 900; color: var(--ink); white-space: nowrap; }
 
-.header-right { display: flex; align-items: center; gap: 8px; }
+.header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 
 button {
   font-family: var(--font); cursor: pointer; border: none; outline: none;
@@ -156,15 +159,15 @@ button {
 .view.active { display: flex; }
 
 .stage-center {
-  width: 100%; min-height: 100%; padding: 18px 22px 26px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; min-height: 100%; padding: 16px 20px 26px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
 }
 
 .focus-card {
-  width: 100%; max-width: 920px;
+  width: 100%; max-width: 920px; margin: auto 0;
   background: var(--card); border: 3px solid var(--border); border-radius: 28px;
-  padding: 26px 32px; box-shadow: 0 12px 0 #ebd9be, var(--shadow);
-  display: flex; flex-direction: column; gap: 18px;
+  padding: 24px 30px; box-shadow: 0 12px 0 #ebd9be, var(--shadow);
+  display: flex; flex-direction: column; gap: 16px;
 }
 .focus-card.narrow { max-width: 780px; }
 
@@ -633,20 +636,10 @@ body.bigscreen-mode header { display: none; }
           <div class="hud-bottom">
             <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
             <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
-            <button class="btn btn-sm btn-purple" id="btn-debug-toggle" title="暂停并逐行查看萌兽在想什么">🐛 单步调试</button>
-            <button class="btn btn-sm btn-sky" id="btn-debug-step" title="向前精确步进 0.2 秒">⏭ 单步 +0.2s</button>
             <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
             <button class="btn btn-sm btn-warn" id="btn-arena-switch-pet" style="display:none;">🐾 换宠物</button>
             <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
             <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
-          </div>
-
-          <div id="debug-drawer" style="display:none;flex-direction:column;position:absolute;top:76px;right:14px;width:330px;max-height:calc(100% - 145px);background:rgba(255,253,248,0.97);border:2.5px solid #c4b5fd;border-radius:18px;box-shadow:0 12px 32px rgba(76,29,149,0.2);z-index:40;overflow:hidden;">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:linear-gradient(90deg,#ede9fe,#fef3c7);border-bottom:1.5px solid #ddd6fe;">
-              <span style="font-weight:900;font-size:14.5px;color:#5b21b6;">🐛 单步调试 · 思维透视</span>
-              <button class="btn btn-sm" id="btn-debug-close" style="padding:2px 8px;">✕</button>
-            </div>
-            <div id="debug-drawer-body" style="padding:11px 12px;overflow-y:auto;"></div>
           </div>
         </div>
 
@@ -877,10 +870,10 @@ body.bigscreen-mode header { display: none; }
           <option value="aggressive">全员激进强攻</option>
           <option value="defensive">全员保守苟活</option>
         </select></label>
-        <label>每组实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
-          <option value="10" selected>10 次（快速 · 推荐）</option>
-          <option value="30">30 次（标准统计）</option>
-          <option value="100">100 次（大数定律）</option>
+        <label>实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
+          <option value="10" selected>10 次（扫频共 60 场 · 推荐）</option>
+          <option value="30">30 次（扫频共 180 场 · 标准）</option>
+          <option value="100">100 次（单组 100 场 / 扫频上限 30×6）</option>
         </select></label>
         <label>逃跑血线 (%)<input type="number" id="lab-flee" min="5" max="95" value="35" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
         <label>追击血线 (%)<input type="number" id="lab-chase" min="5" max="95" value="45" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
@@ -897,7 +890,7 @@ body.bigscreen-mode header { display: none; }
         </div>
       </div>
       <div id="lab-result-area" style="max-height:46vh;overflow-y:auto;">
-        <div style="padding:16px;text-align:center;color:var(--muted);font-weight:800;">设定好参数与实验次数，点击「一键扫频对比」或「运行当前配置」，毫秒级跑完无动画批量仿真！</div>
+        <div style="padding:16px;text-align:center;color:var(--muted);font-weight:800;">设定好参数与实验次数，点击「一键扫频对比」（每组最多 30 场，共 180 场）或「运行当前配置」（支持 100 场），分片无动画仿真并实时显示进度！</div>
       </div>
     </div>
   </div>
@@ -1239,10 +1232,10 @@ function getAnimal(id) {
 
 const BLOCK_CONDITIONS = [
   { type: "in_storm",          label: "🌊 在涨潮圈外",               hasVal: false },
-  { type: "hp_below",          label: "❤️ 生命值低于 (%)",          hasVal: true, def: 35, min: 5, max: 95, unit: "%" },
-  { type: "hp_above",          label: "💚 生命值高于 (%)",          hasVal: true, def: 70, min: 10, max: 95, unit: "%" },
-  { type: "time_below",        label: "⏱️ 开局前 N 秒内",           hasVal: true, def: 20, min: 5, max: 120, unit: "秒" },
-  { type: "time_above",        label: "⏳ 比赛超过 N 秒",           hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
+  { type: "hp_below",          label: "❤️ 生命值低于 (< %)",        hasVal: true, def: 35, min: 5, max: 95, unit: "%" },
+  { type: "hp_above",          label: "💚 生命值 ≥ (%)",            hasVal: true, def: 70, min: 10, max: 95, unit: "%" },
+  { type: "time_below",        label: "⏱️ 开局前 N 秒内 (<)",       hasVal: true, def: 20, min: 5, max: 120, unit: "秒" },
+  { type: "time_above",        label: "⏳ 比赛时间 ≥ N 秒",         hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
   { type: "enemies_near_gte",  label: "👾 附近敌人数 ≥",            hasVal: true, def: 2, min: 1, max: 10, unit: "个" },
   { type: "alive_lte",         label: "🏆 场上剩余动物 ≤",          hasVal: true, def: 5, min: 2, max: 30, unit: "只" },
   { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 5, unit: "级" },
@@ -2377,7 +2370,9 @@ const state = {
   playerSkillRange: null,
   playerRulesSource: "local",
   playerRules: [],
+  blockDraftRules: [],
   playerGuesses: [],
+  progressRev: 0,
   bestRank: null,
   bestSurv: 0,
   lastWarmupSurv: null,
@@ -2767,37 +2762,15 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   };
 
   let chosen = null, targetEnemy = null;
-  const needTrace = !state.headless && (w.isPlayer || state.inspectedId === w.id);
-  const traceRows = needTrace ? [] : null;
-
   for (const rule of w.rules) {
     const res = evaluateRuleCondition(rule.condition, sensorCtx);
-    if (!chosen && res.ok) {
+    if (res.ok) {
       chosen = rule;
       targetEnemy = res.target;
-      if (traceRows) traceRows.push({ priority: rule.priority, label: rule.label, status: "exec" });
-      if (!traceRows) break;
-    } else if (traceRows) {
-      traceRows.push({ priority: rule.priority, label: rule.label, status: res.ok ? "blocked" : "false" });
+      break;
     }
   }
   if (!chosen) chosen = w.rules[w.rules.length - 1];
-
-  if (traceRows) {
-    w.debugSnapshot = {
-      time: Number(state.time.toFixed(1)),
-      hpPct: Math.round(hpPct),
-      level: w.level,
-      aliveCount: aliveWarriors.length,
-      enemiesNearCount,
-      nearestDist: nearestEnemy ? Math.round(nearestDist) : null,
-      orbsNearCount,
-      inStorm: inStormRisk,
-      skillReady: w.skillCd <= 0,
-      skillCd: Number(w.skillCd.toFixed(1)),
-      rules: traceRows
-    };
-  }
 
   w.activeRuleId = chosen.id;
   w.activeRuleLabel = chosen.label;
@@ -2918,7 +2891,6 @@ function eliminateWarrior(victim, killer) {
   victim.alive = false; victim.deathTime = state.time;
   victim.killedBy = killer ? killer.name : "🌊 涨潮水圈";
   victim.killedByLevel = killer ? killer.level : 0;
-  if (victim.debugSnapshot) victim.deathSnapshot = victim.debugSnapshot;
   state.eliminationsOrder.push(victim);
   if (!state.headless) {
     spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
@@ -3287,9 +3259,9 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       const rulesToUse = (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0)
         ? peer.compiledRules
         : compileChineseStrategy(strat).rules;
-      const isMe = Boolean(myUserKey && peer.userKey === myUserKey);
-      const dispName = isMe ? peer.petName : `${peer.studentName}·${peer.petName}`;
-      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, strat, rulesToUse, {
+      const isMe = typeof peer.isMe === "boolean" ? peer.isMe : Boolean(myUserKey && peer.userKey === myUserKey);
+      const dispName = peer.displayName || (isMe ? peer.petName : `${peer.studentName || "同学"}·${peer.petName || sp.name}`);
+      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, "", rulesToUse, {
         isPlayer: isMe,
         skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
         skillRange: peer.skillRange || null
@@ -3315,10 +3287,10 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
 
   const realPeers = Array.isArray(classRoster)
-    ? classRoster.filter(r => r && r.petName && (myUserKey ? r.userKey !== myUserKey : r.petName !== playerName)).slice(0, 39)
+    ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
     : [];
   const totalSlots = Math.max(30, 1 + realPeers.length);
-  state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger })];
+  state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger, skillRange: state.playerSkillRange || null })];
 
   let idx = 1;
   for (const peer of realPeers) {
@@ -3327,7 +3299,8 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     const rulesToUse = (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0)
       ? peer.compiledRules
       : compileChineseStrategy(strat).rules;
-    state.warriors.push(createWarrior(idx, totalSlots, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, rulesToUse, {
+    const dispName = peer.displayName || `${peer.studentName || "同学"}·${peer.petName || sp.name}`;
+    state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, "", rulesToUse, {
       isPlayer: false,
       skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
       skillRange: peer.skillRange || null
@@ -4357,7 +4330,7 @@ async function pollClassroomState() {
       const isFresh = lastForceLevelSeq !== 0 || (Date.now() - Number(data.forceLevelSeq) < 25000);
       lastForceLevelSeq = data.forceLevelSeq;
       if (isFresh && !platformSession.isTeacher) {
-        classroomUnlockAll = true;
+        // Jump student to the teacher-selected level WITHOUT auto-unlocking advanced labs/workshop!
         openLevel(Number(data.forceLevelId), true);
         showGlobalToast(`📍 老师已带领全班统一跳转到 第 ${data.forceLevelId} 关！`);
       }
@@ -4372,15 +4345,17 @@ async function pollClassroomState() {
         showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
       }
     }
-    const m = data.currentMatch;
-    if (m && m.matchId && m.matchId !== lastHandledMatchId) {
-      const ageMs = Date.now() - (Number(m.startedAt) || 0);
-      // Auto-join if teacher started this synchronized match within the last 30 seconds!
-      if (ageMs >= -5000 && ageMs <= 30000) {
-        lastHandledMatchId = m.matchId;
-        launchSynchronizedRoyale(m);
-      } else {
-        lastHandledMatchId = m.matchId;
+    // Authenticated one-shot match fetch: anonymous visitors NEVER auto-join or receive roster data!
+    const meta = data.matchMeta;
+    if (meta && meta.matchId && meta.matchId !== lastHandledMatchId) {
+      const ageMs = Date.now() - (Number(meta.startedAt) || 0);
+      lastHandledMatchId = meta.matchId;
+      if (platformSession.loggedIn && ageMs >= -5000 && ageMs <= 30000) {
+        const mRes = await fetch(`./api/match/data?matchId=${encodeURIComponent(meta.matchId)}`, { credentials: "same-origin", cache: "no-store" });
+        if (mRes.ok) {
+          const { match } = await mRes.json();
+          if (match) launchSynchronizedRoyale(match);
+        }
       }
     }
   } catch (_) {}
@@ -4393,21 +4368,29 @@ function startClassroomPoller() {
 }
 
 function launchSynchronizedRoyale(syncMatch) {
+  // Pause any in-progress chapter review and dismiss all modals so nothing blocks the live match!
+  if (typeof pauseStageReviewForMatch === "function") pauseStageReviewForMatch();
+  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("open");
+  });
+
   switchView("arena");
   document.body.classList.remove("mode-compact");
   setupRoyaleMatch(state.playerName, false, [], syncMatch, platformSession.userKey);
 
   const b = currentBiome();
+  const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = `🔥 全班同步第${syncMatch.round || 1}轮`;
-  document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
+  document.getElementById("btn-arena-switch-pet").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
   document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
-  document.getElementById("btn-arena-award").style.display = "inline-flex";
+  document.getElementById("btn-arena-award").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
 
-  addFeed(`🔥 老师开启了全班同步 30 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
-  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · 30 块屏幕同局实时决战！`);
+  addFeed(`🔥 老师开启了全班同步 ${totalCnt} 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
+  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · ${totalCnt} 兽同局实时决战！`);
   sfx.win();
   updateArenaHUD();
   renderLeaderboard();
@@ -4443,18 +4426,24 @@ function scheduleServerSync() {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(async () => {
     try {
-      await fetch("./api/progress", {
+      const res = await fetch("./api/progress", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          baseRev: Number(state.progressRev) || 0,
           currentLevelId: state.currentLevelId,
           completedLevels: state.completedLevels,
           seenChapterLessons: state.seenChapterLessons,
+          seenLabGuides: state.seenLabGuides || [],
           playerName: state.playerName,
           selectedAnimalId: state.selectedAnimalId,
           playerStrategyText: state.playerStrategyText,
+          playerRulesSource: state.playerRulesSource || "local",
+          playerRules: state.playerRules || [],
+          blockDraftRules: state.blockDraftRules || [],
           playerSkillTrigger: state.playerSkillTrigger,
+          playerSkillRange: state.playerSkillRange || null,
           bestRank: state.bestRank,
           bestSurv: state.bestSurv,
           levelFails: state.levelFails || {},
@@ -4462,7 +4451,17 @@ function scheduleServerSync() {
           studentNote: state.studentNote
         })
       });
-    } catch (_) {}
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (typeof data.progressRev === "number") state.progressRev = data.progressRev;
+      } else if (res.status === 409) {
+        showGlobalToast("⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止覆盖！请刷新页面同步最新进度。");
+      } else {
+        showGlobalToast(`⚠️ 云端保存失败（HTTP ${res.status}），当前修改暂仅保存在本机，请稍后重试！`);
+      }
+    } catch (_) {
+      showGlobalToast("⚠️ 网络中断，当前修改仅保存在本机，恢复网络后将自动重试同步。");
+    }
   }, 500);
 }
 
@@ -4611,7 +4610,11 @@ async function openTeacherDashboard() {
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
-        const quizSum = s.stageQuizScores ? Object.values(s.stageQuizScores).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+        const quizEntries = s.stageQuizScores && typeof s.stageQuizScores === "object" ? Object.entries(s.stageQuizScores) : [];
+        const quizSum = quizEntries.reduce((a, [, v]) => a + (Number(v) || 0), 0);
+        const quizLabel = quizEntries.length > 0
+          ? ` · 各章最佳首次命中 ${quizSum}/18（已答 ${quizEntries.length}/6 章）`
+          : " · 随堂题未作答";
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;margin-bottom:8px;">
             <div>
@@ -4620,7 +4623,7 @@ async function openTeacherDashboard() {
             </div>
             <div style="text-align:right;flex-shrink:0;">
               <div style="font-family:var(--mono);font-weight:900;color:var(--orange-dark);font-size:16px;">${done} / 30 关</div>
-              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizSum > 0 ? ` · 随堂题 ${quizSum}/18` : ""}</div>
+              <div style="font-size:12px;color:var(--muted);">当前 L${s.currentLevelId || 1}${quizLabel}</div>
             </div>
           </div>
         `;
@@ -4796,7 +4799,11 @@ function saveProgress() {
         playerName: state.playerName,
         selectedAnimalId: state.selectedAnimalId,
         playerStrategyText: state.playerStrategyText,
+        playerRulesSource: state.playerRulesSource || "local",
+        playerRules: state.playerRules || [],
+        blockDraftRules: state.blockDraftRules || [],
         playerSkillTrigger: state.playerSkillTrigger,
+        playerSkillRange: state.playerSkillRange || null,
         bestRank: state.bestRank,
         bestSurv: state.bestSurv,
         levelFails: state.levelFails || {},
@@ -4824,7 +4831,11 @@ function loadProgress() {
       state.playerStats = { ...getAnimal(d.selectedAnimalId).stats };
     }
     if (d.playerStrategyText) state.playerStrategyText = d.playerStrategyText;
+    if (["local", "blocks", "ai"].includes(d.playerRulesSource)) state.playerRulesSource = d.playerRulesSource;
+    if (Array.isArray(d.playerRules) && d.playerRules.length) state.playerRules = d.playerRules;
+    if (Array.isArray(d.blockDraftRules) && d.blockDraftRules.length) state.blockDraftRules = d.blockDraftRules;
     if (d.playerSkillTrigger) state.playerSkillTrigger = d.playerSkillTrigger;
+    if (Number.isFinite(Number(d.playerSkillRange)) && Number(d.playerSkillRange) >= 50) state.playerSkillRange = Number(d.playerSkillRange);
     if (d.bestRank) state.bestRank = d.bestRank;
     if (d.bestSurv) state.bestSurv = d.bestSurv;
     if (d.levelFails && typeof d.levelFails === "object") state.levelFails = d.levelFails;
@@ -4855,6 +4866,10 @@ function highestUnlockedLevel() {
   return Math.min(30, Math.max(...state.completedLevels) + 1);
 }
 
+function isAdvancedUnlocked() {
+  return Boolean(classroomUnlockAll || platformSession.isTeacher || isLevelCompleted(30) || state.completedLevels.length >= 30);
+}
+
 function updateHeaderBar() {
   const doneCnt = state.completedLevels.length;
   const pct = Math.max(4, Math.round((doneCnt / 30) * 100));
@@ -4862,10 +4877,10 @@ function updateHeaderBar() {
   document.getElementById("camp-label").textContent =
     state.view === "workshop" ? "🧪 自由驯兽工坊"
       : state.view === "award" ? "🏅 我的进化奖状"
-      : state.mode === "royale" && state.view === "arena" ? "🏆 30兽大乱斗"
+      : state.mode === "royale" && state.view === "arena" ? `🏆 ${state.warriors.length || 30}兽大乱斗`
       : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
 
-  const unlockedFree = classroomUnlockAll || platformSession.isTeacher || isLevelCompleted(30) || doneCnt >= 30;
+  const unlockedFree = isAdvancedUnlocked();
   document.getElementById("btn-goto-workshop").style.display = unlockedFree ? "inline-flex" : "none";
   document.getElementById("btn-goto-royale").style.display = unlockedFree ? "inline-flex" : "none";
   const labBtn = document.getElementById("btn-open-lab");
@@ -5330,20 +5345,21 @@ function renderTypeLevel(card, lvl, headerHtml) {
 // --- Type 5b: L8 Parameter Tuning 3-Trial Scientific Experiment Table ---
 function renderParamLabLevel(card, lvl, headerHtml) {
   const trials = [
-    { hp: "", surv: null, orbs: null },
-    { hp: "", surv: null, orbs: null },
-    { hp: "", surv: null, orbs: null }
+    { hp: "", ranHp: null, surv: null, orbs: null },
+    { hp: "", ranHp: null, surv: null, orbs: null },
+    { hp: "", ranHp: null, surv: null, orbs: null }
   ];
   let chosenHp = 35;
 
   const paint = () => {
-    const doneCount = trials.filter(t => t.surv !== null).length;
+    const validTrial = (t) => t.surv !== null && t.ranHp !== null && String(t.hp).trim() === String(t.ranHp);
+    const doneCount = trials.filter(validTrial).length;
     card.innerHTML = `
       ${headerHtml}
       <div class="mission-banner info">${lvl.mission}</div>
       <div style="background:#fffaf1;border:2px solid #ecd9be;border-radius:16px;padding:14px;">
         <div style="font-size:14.5px;font-weight:900;color:#7a5a30;margin-bottom:10px;">
-          📊 固定种子 #${lvl.seed} · 控制变量实验记录表（支持 5~95 任意数字，故意试试极端值也很有收获！）
+          📊 固定种子 #${lvl.seed} · 控制变量实验记录表（支持 5~95 任意数字；修改阈值后需重新运行该行）
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:14.5px;text-align:center;">
           <thead>
@@ -5356,30 +5372,32 @@ function renderParamLabLevel(card, lvl, headerHtml) {
             </tr>
           </thead>
           <tbody>
-            ${trials.map((t, i) => `
+            ${trials.map((t, i) => {
+              const okRow = validTrial(t);
+              return `
               <tr style="border-bottom:1.5px solid #f0e3ce;">
                 <td style="padding:9px;font-weight:900;">第 ${i + 1} 次</td>
                 <td style="padding:9px;">
                   <input type="number" min="5" max="95" class="lab-hp-in" data-ti="${i}" value="${escapeHtml(t.hp)}" placeholder="5~95"
                     style="width:82px;padding:6px 8px;border:2px solid #d6c3a5;border-radius:10px;font-weight:900;text-align:center;font-size:15px;" /> %
                 </td>
-                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${t.surv !== null ? "var(--mint-dark)" : "var(--muted)"};">
-                  ${t.surv !== null ? `${t.surv} 秒` : "待运行"}
+                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${okRow ? "var(--mint-dark)" : "var(--muted)"};">
+                  ${okRow ? `${t.surv} 秒` : "待运行"}
                 </td>
-                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${t.orbs !== null ? "var(--orange-dark)" : "var(--muted)"};">
-                  ${t.orbs !== null ? `${t.orbs} 颗` : "待运行"}
+                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${okRow ? "var(--orange-dark)" : "var(--muted)"};">
+                  ${okRow ? `${t.orbs} 颗` : "待运行"}
                 </td>
                 <td style="padding:9px;">
-                  <button class="btn btn-sm btn-green lab-run-btn" data-ti="${i}">▶ 运行实验</button>
+                  <button class="btn btn-sm btn-green lab-run-btn" data-ti="${i}">${okRow ? "↻ 重跑" : "▶ 运行实验"}</button>
                 </td>
-              </tr>
-            `).join("")}
+              </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </div>
       <div class="mission-banner feedback-err" id="param-lab-fb" style="display:none;"></div>
       <div id="param-lab-reflect" style="display:${doneCount >= 3 ? "flex" : "none"};flex-direction:column;gap:10px;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:16px;padding:14px;">
-        <div style="font-size:15px;font-weight:900;color:#6d28d9;">🧠 实验总结（完成 3 次实验后解锁提交）：</div>
+        <div style="font-size:15px;font-weight:900;color:#6d28d9;">🧠 实验总结（完成 3 次有效实验后解锁提交）：</div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14.5px;font-weight:800;">
           <span>我最终选择的逃跑阈值：</span>
           <input type="number" id="param-lab-final-hp" min="5" max="95" value="${chosenHp}" style="width:76px;padding:6px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" /> %
@@ -5392,7 +5410,25 @@ function renderParamLabLevel(card, lvl, headerHtml) {
     `;
 
     card.querySelectorAll(".lab-hp-in").forEach(el => {
-      el.oninput = () => { trials[parseInt(el.dataset.ti, 10)].hp = el.value.trim(); };
+      el.oninput = () => {
+        const ti = parseInt(el.dataset.ti, 10);
+        const nextVal = el.value.trim();
+        trials[ti].hp = nextVal;
+        if (trials[ti].ranHp !== null && String(trials[ti].ranHp) !== nextVal) {
+          // Clear stale results immediately when parameter changes after running!
+          trials[ti].ranHp = null;
+          trials[ti].surv = null;
+          trials[ti].orbs = null;
+          const refl = document.getElementById("param-lab-reflect");
+          if (refl) refl.style.display = "none";
+          const tr = el.closest("tr");
+          if (tr) {
+            const tds = tr.querySelectorAll("td");
+            if (tds[2]) { tds[2].textContent = "需重跑"; tds[2].style.color = "var(--muted)"; }
+            if (tds[3]) { tds[3].textContent = "需重跑"; tds[3].style.color = "var(--muted)"; }
+          }
+        }
+      };
     });
     card.querySelectorAll(".lab-run-btn").forEach(btn => {
       btn.onclick = () => {
@@ -5406,7 +5442,6 @@ function renderParamLabLevel(card, lvl, headerHtml) {
           return;
         }
         fb.style.display = "none";
-        // Deterministic headless simulation on fixed seed
         const prevHeadless = state.headless;
         state.headless = true;
         const rules = compileChineseStrategy(`涨潮大圈来了往中间跑，体力不到 ${val}% 就绕边开溜，平时吃草莓长大`).rules;
@@ -5415,6 +5450,8 @@ function renderParamLabLevel(card, lvl, headerHtml) {
         const maxTicks = Math.round((lvl.durationSec || 22) * 60);
         while (state.running && ticks < maxTicks) { stepSimulation(FIXED_DT); ticks++; }
         const pl = state.warriors[0];
+        trials[idx].hp = String(val);
+        trials[idx].ranHp = val;
         trials[idx].surv = Number((pl.alive ? state.time : pl.deathTime).toFixed(1));
         trials[idx].orbs = pl.orbsEaten || 0;
         state.running = false;
@@ -5428,9 +5465,12 @@ function renderParamLabLevel(card, lvl, headerHtml) {
     const finBtn = document.getElementById("btn-param-lab-finish");
     if (finBtn) {
       finBtn.onclick = () => {
+        const fb = document.getElementById("param-lab-fb");
+        if (trials.filter(validTrial).length < 3) {
+          fb.style.display = "block"; fb.textContent = "你有修改过但尚未重新运行的实验行，请全部运行后再提交！"; sfx.oops(); return;
+        }
         const finalHp = parseInt(document.getElementById("param-lab-final-hp").value, 10);
         const reason = (document.getElementById("param-lab-reason").value || "").trim();
-        const fb = document.getElementById("param-lab-fb");
         if (isNaN(finalHp) || finalHp < 5 || finalHp > 95) {
           fb.style.display = "block"; fb.textContent = "最终阈值请输入 5~95 之间的数字！"; sfx.oops(); return;
         }
@@ -5447,7 +5487,7 @@ function renderParamLabLevel(card, lvl, headerHtml) {
           emoji: "🔬",
           title: "第 8 关实验报告完成！",
           msgType: "good",
-          stats: trials.map((t, i) => ({ num: `${t.surv}s / ${t.orbs}果`, lbl: `实验${i + 1} (${t.hp}%)` })),
+          stats: trials.map((t, i) => ({ num: `${t.surv}s / ${t.orbs}果`, lbl: `实验${i + 1} (${t.ranHp}%)` })),
           msg: `你最终选择了 <b>${finalHp}%</b>，理由：「${escapeHtml(reason)}」。<br/>这就是工程决策：<b>没有绝对完美的参数，只有针对目标的权衡（Trade-off）！</b>`,
           codeFn: () => getLevelCodeCard(lvl, { hp: finalHp }),
           buttons: [nextLevelButton(lvl.id)]
@@ -5852,18 +5892,25 @@ function finishMatch(winner, earlyExit = false) {
   if (surv > state.bestSurv) state.bestSurv = surv;
   saveProgress();
   if (rank === 1) sfx.win();
+  const royaleBtns = [];
+  if (typeof pausedStageReviewSession !== "undefined" && pausedStageReviewSession) {
+    royaleBtns.push({ label: "🎓 继续未完成的阶段小结", cls: "btn-purple btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); resumePausedStageReview(); } });
+  }
+  if (isAdvancedUnlocked()) {
+    royaleBtns.push({ label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal() });
+    royaleBtns.push({ label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() });
+    royaleBtns.push({ label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() });
+    royaleBtns.push({ label: "🏅 领进化奖状", cls: "btn-purple", onClick: () => openAwardView() });
+  } else {
+    royaleBtns.push({ label: `← 回到第 ${state.currentLevelId} 关继续闯关`, cls: "btn-primary btn-xl", onClick: () => openLevel(state.currentLevelId) });
+  }
   openBigModal({
     emoji: rank === 1 ? "👑" : (rank <= 5 ? "🎉" : "🐾"),
-    title: rank === 1 ? "全场第 1 名 · 吃鸡冠军！" : `30 兽大乱斗 · 第 ${rank} 名！`,
+    title: rank === 1 ? "全场第 1 名 · 吃鸡冠军！" : `全班 ${state.warriors.length} 兽大乱斗 · 第 ${rank} 名！`,
     msgType: rank <= 5 ? "good" : "",
     stats: [{ num: `#${rank}`, lbl: "全班排名" }, { num: `${surv}s`, lbl: "存活" }, { num: `${player.kills}`, lbl: "拍晕" }],
-    msg: rank === 1 ? `你在 <b>${b.icon} ${b.name}</b> 称霸全场！换张新地图挑战连冠？` : `在 <b>${b.icon} ${b.name}</b> 被 <b>${player.killedBy}</b> 拍晕啦！换张生态地图或调一句秘籍复仇吧！`,
-    buttons: [
-      { label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal("royale") },
-      { label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() },
-      { label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() },
-      { label: "🏅 领进化奖状", cls: "btn-purple", onClick: () => openAwardView() }
-    ]
+    msg: rank === 1 ? `你在 <b>${b.icon} ${b.name}</b> 称霸全场！` : `在 <b>${b.icon} ${b.name}</b> 被 <b>${player.killedBy}</b> 拍晕啦！`,
+    buttons: royaleBtns
   });
 }
 
@@ -5871,6 +5918,11 @@ function finishMatch(winner, earlyExit = false) {
 // FREE WORKSHOP, AWARD VIEW & 30-LEVEL MAP
 // =========================================================================
 function openWorkshop() {
+  if (!isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入自由工坊！");
+    openLevel(state.currentLevelId);
+    return;
+  }
   switchView("workshop");
   if (typeof showLabGuide === "function") showLabGuide("workshop", false);
   const sp = getAnimal(state.selectedAnimalId);
@@ -5905,7 +5957,16 @@ function openWorkshop() {
     });
   };
   paintPills();
-  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
+  if (state.playerRulesSource === "blocks" && typeof setWorkshopEditorMode === "function") {
+    setWorkshopEditorMode("blocks");
+  } else if (state.playerRulesSource === "ai" && state.playerRules && state.playerRules.length) {
+    const wrap = document.getElementById("ws-brain-rules");
+    if (wrap) {
+      wrap.innerHTML = state.playerRules.map(r => `
+        <div class="brain-rule"><span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span><span style="flex:1;">${escapeHtml(r.label)}</span></div>
+      `).join("");
+    }
+  } else {
     compileWorkshopStrategy(true);
   }
 }
@@ -6250,7 +6311,12 @@ function init() {
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {
-    if (state.mode === "level_battle") openLevel(state.currentLevelId);
+    if (typeof pausedStageReviewSession !== "undefined" && pausedStageReviewSession) {
+      state.running = false;
+      resumePausedStageReview();
+      return;
+    }
+    if (state.mode === "level_battle" || !isAdvancedUnlocked()) openLevel(state.currentLevelId);
     else openWorkshop();
   };
   document.getElementById("btn-pause").onclick = () => {
@@ -6308,7 +6374,6 @@ function loop(ts) {
     uiTick += dt;
     if (uiTick >= 0.14) {
       uiTick = 0; updateArenaHUD(); renderLeaderboard();
-      if (typeof renderDebugDrawer === "function") renderDebugDrawer();
     }
   }
   requestAnimationFrame(loop);
@@ -6333,7 +6398,7 @@ const LAB_GUIDES = {
     title: "🎉 恭喜毕业解锁【自由驯兽工坊】！30 秒上手指南：",
     steps: [
       { icon: "1️⃣", head: "双模式编策略", body: "可切换「✍️ 中文策略（支持开局时间/敌人数/决赛圈等 10 类高阶条件）」或「🧩 积木式编程（下拉选条件 + 复合 AND + 调顺序，零 AI 依赖）」。" },
-      { icon: "2️⃣", head: "用单步调试抓 Bug", body: "进 6 兽热身或大乱斗时，随时点底栏「🐛 单步调试 / ⏭ 单步 +0.2s」，能实时透视每条规则是被执行还是被前一条截断！" },
+      { icon: "2️⃣", head: "6 兽热身快速对比", body: "点「🎈 6 兽热身」在固定地图上快速验证改一句规则前后的存活时间差异，再决定是否提交！" },
       { icon: "3️⃣", head: "换隐藏彩蛋 + 全班开赛", body: "点「🐾 换一只宠物」可体验刚解锁的 6 只隐藏角色（皮卡丘/奥特曼等），调好后点「📤 提交进全班大战」准备 40 人同步决战！" }
     ],
     cta: "✅ 我懂了，开始打造我的冠军 AI！"
@@ -6342,7 +6407,7 @@ const LAB_GUIDES = {
     boxId: "lab-guide-box",
     title: "🔬 欢迎解锁【AI 策略实验室】！科学家 3 步做批量对照实验：",
     steps: [
-      { icon: "1️⃣", head: "锁定对照变量", body: "先选定动物、实验场地与每组次数（推荐先选 <b>10 次</b>快速看趋势，再改 <b>30 / 100 次</b>验证大数定律）。" },
+      { icon: "1️⃣", head: "锁定对照变量", body: "先选定动物、实验场地与次数（单组测试支持 <b>100 场</b>；一键扫频每组最多 <b>30 场</b>、共 180 场，建议先选 <b>10 次</b>快速看趋势）。" },
       { icon: "2️⃣", head: "一键扫频对比", body: "点橙色「📊 一键扫频对比」，系统会自动用同一批随机种子同时测试 10%~60% 逃跑血线，直接生成柱线对比图！" },
       { icon: "3️⃣", head: "检验自己的积木策略", body: "勾选「单组测试直接使用我当前工坊的积木/策略规则」再点「▶ 运行当前配置 N 场」，用统计数据看你的创意打法到底有多强！" }
     ],
@@ -6456,6 +6521,7 @@ function blocksToCompiledRules(blocks) {
 }
 
 function syncBlocksToPlayerRules() {
+  state.blockDraftRules = blockDraftRules.map(b => ({ ...b }));
   state.playerRules = blocksToCompiledRules(blockDraftRules);
   state.playerRulesSource = "blocks";
   saveProgress();
@@ -6475,7 +6541,11 @@ function syncBlocksToPlayerRules() {
 function renderBlockEditor() {
   const host = document.getElementById("ws-block-list");
   if (!host) return;
-  if (!blockDraftRules.length) blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+  if (!blockDraftRules.length) {
+    blockDraftRules = (Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
+      ? state.blockDraftRules.map(b => ({ ...b }))
+      : normalizeRulesToBlocks(state.playerRules);
+  }
 
   host.innerHTML = blockDraftRules.map((b, i) => {
     const def1 = BLOCK_CONDITIONS.find(x => x.type === b.c1Type) || BLOCK_CONDITIONS[0];
@@ -6594,7 +6664,9 @@ function setWorkshopEditorMode(mode) {
     blockPane.style.display = "flex";
     if (tabBlocks) tabBlocks.className = "btn btn-sm btn-green";
     if (tabText) tabText.className = "btn btn-sm";
-    blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+    blockDraftRules = (Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
+      ? state.blockDraftRules.map(b => ({ ...b }))
+      : normalizeRulesToBlocks(state.playerRules);
     renderBlockEditor();
     syncBlocksToPlayerRules();
   } else {
@@ -6606,91 +6678,7 @@ function setWorkshopEditorMode(mode) {
 }
 
 // -------------------------------------------------------------------------
-// 2. STEP-BY-STEP ARENA DEBUGGER (Pause & Inspect Live Rule Execution!)
-// -------------------------------------------------------------------------
-let debugDrawerOpen = false;
-
-function toggleDebugDrawer(forceOpen = null) {
-  const drawer = document.getElementById("debug-drawer");
-  if (!drawer) return;
-  debugDrawerOpen = forceOpen !== null ? forceOpen : !debugDrawerOpen;
-  drawer.style.display = debugDrawerOpen ? "flex" : "none";
-  if (debugDrawerOpen && state.view === "arena" && !state.matchOver) {
-    state.paused = true;
-    const pBtn = document.getElementById("btn-pause");
-    if (pBtn) pBtn.textContent = "▶ 继续";
-  }
-  renderDebugDrawer();
-}
-
-function stepArenaOnce() {
-  if (state.view !== "arena" || state.matchOver) return;
-  if (!debugDrawerOpen) toggleDebugDrawer(true);
-  state.paused = false;
-  for (let k = 0; k < 12; k++) {
-    if (state.running && !state.matchOver) stepSimulation(FIXED_DT);
-  }
-  state.paused = true;
-  const pBtn = document.getElementById("btn-pause");
-  if (pBtn) pBtn.textContent = "▶ 继续";
-  renderArenaCanvas(arenaCanvas, arenaCtx);
-  updateArenaHUD();
-  renderLeaderboard();
-  renderDebugDrawer();
-  sfx.eat(false);
-}
-
-function renderDebugDrawer() {
-  const drawer = document.getElementById("debug-drawer");
-  const body = document.getElementById("debug-drawer-body");
-  if (!drawer || !body || !debugDrawerOpen) return;
-
-  const target = state.warriors.find(w => w.id === state.inspectedId) || state.warriors.find(w => w.isPlayer) || state.warriors[0];
-  if (!target) {
-    body.innerHTML = "<div style='color:var(--muted);font-size:13px;'>暂无可观测对象</div>";
-    return;
-  }
-  const snap = target.alive ? target.debugSnapshot : (target.deathSnapshot || target.debugSnapshot);
-  if (!snap) {
-    body.innerHTML = "<div style='color:var(--muted);font-size:13px;'>点击「⏭ 单步」或运行 1 帧后即可看到完整思考过程！</div>";
-    return;
-  }
-
-  const deadTag = !target.alive ? `<div style="background:#ffe4e6;color:#be123c;padding:6px 10px;border-radius:10px;font-weight:900;font-size:13px;margin-bottom:8px;">☠️ 死亡前最后一帧快照（被 ${escapeHtml(target.killedBy || "涨潮")} 淘汰）</div>` : "";
-  body.innerHTML = `
-    ${deadTag}
-    <div style="font-size:14px;font-weight:900;color:#6d28d9;margin-bottom:6px;">🧠 正在观测：${escapeHtml(target.name)}（t = ${snap.time}s）</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:13px;font-weight:800;">
-      <div style="background:#fff1f2;padding:6px 8px;border-radius:9px;">❤️ 生命值：<b>${snap.hpPct}%</b></div>
-      <div style="background:#fef3c7;padding:6px 8px;border-radius:9px;">⭐ 等级：<b>Lv.${snap.level}</b></div>
-      <div style="background:#ede9fe;padding:6px 8px;border-radius:9px;">👾 附近敌人：<b>${snap.enemiesNearCount} 个</b>${snap.nearestDist !== null ? ` (${snap.nearestDist}px)` : ""}</div>
-      <div style="background:#ecfdf5;padding:6px 8px;border-radius:9px;">🍓 附近食物：<b>${snap.orbsNearCount} 颗</b></div>
-      <div style="background:#e0f2fe;padding:6px 8px;border-radius:9px;">🌊 涨潮状态：<b>${snap.inStorm ? "⚠️ 圈外危险" : "✅ 安全区"}</b></div>
-      <div style="background:#faf5ff;padding:6px 8px;border-radius:9px;">⚡ 绝招：<b>${snap.skillReady ? "✅ 就绪" : `冷却 ${snap.skillCd}s`}</b></div>
-    </div>
-    <div style="font-size:13.5px;font-weight:900;margin-bottom:6px;color:#4a3d38;">📋 程序逐行求值追踪（从上往下）：</div>
-    <div style="display:flex;flex-direction:column;gap:5px;">
-      ${snap.rules.map(r => {
-        const bg = r.status === "exec" ? "#dcfce7" : (r.status === "blocked" ? "#fef3c7" : "#f8f6f2");
-        const bd = r.status === "exec" ? "#22c55e" : (r.status === "blocked" ? "#f59e0b" : "#e5dfd5");
-        const badge = r.status === "exec"
-          ? `<span style="color:#15803d;font-weight:900;">✅ 命中执行</span>`
-          : (r.status === "blocked"
-            ? `<span style="color:#b45309;font-weight:900;">⚠️ 已成立但被前一条截断！</span>`
-            : `<span style="color:#9ca3af;font-weight:700;">⬜ 未成立</span>`);
-        return `
-          <div style="background:${bg};border:1.5px solid ${bd};border-radius:10px;padding:7px 9px;font-size:12.8px;">
-            <div style="font-weight:900;color:#2b2122;">#${r.priority} ${escapeHtml(r.label)}</div>
-            <div style="margin-top:3px;">${badge}</div>
-          </div>
-        `;
-      }).join("")}
-    </div>
-  `;
-}
-
-// -------------------------------------------------------------------------
-// 3. AI STRATEGY LAB: HEADLESS MONTE CARLO BATCH SIMULATOR (10 / 30 / 100 RUNS)
+// 2. AI STRATEGY LAB: HEADLESS MONTE CARLO BATCH SIMULATOR (10 / 30 / 100 RUNS)
 // -------------------------------------------------------------------------
 function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, biomeIdx, seed, botProfile = "mixed", totalWarriors = 20 }) {
   const saved = {
@@ -6757,6 +6745,11 @@ function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, bi
 }
 
 function openStrategyLabModal() {
+  if (typeof isAdvancedUnlocked === "function" && !isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入 AI 策略实验室！");
+    sfx.oops();
+    return;
+  }
   const modal = document.getElementById("lab-modal");
   if (!modal) return;
   const spSel = document.getElementById("lab-species");
@@ -6892,9 +6885,10 @@ async function runStrategyLabExperiment(mode = "sweep") {
   const bestSurvRow = [...rows].sort((a, b) => b.avgSurv - a.avgSurv)[0];
   const bestWinRow = [...rows].sort((a, b) => b.winRate - a.winRate)[0];
 
+  const perGroupCount = mode === "sweep" ? Math.min(runs, 30) : runs;
   out.innerHTML = `
     <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
-      ✅ 批量仿真完成（共 ${mode === "sweep" ? rows.length * Math.min(runs, 30) : runs} 场对局 · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
+      ✅ 批量仿真完成（${mode === "sweep" ? `6 组 × 每组 ${perGroupCount} 场 = 共 ${rows.length * perGroupCount} 场` : `单组共 ${perGroupCount} 场`} · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
     </div>
     ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
     <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">
@@ -7141,6 +7135,11 @@ function renderEvolutionLabUI() {
 }
 
 function openEvolutionLabModal() {
+  if (typeof isAdvancedUnlocked === "function" && !isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入种群演化实验室！");
+    sfx.oops();
+    return;
+  }
   if (!evoState.population.length) initEvolutionPopulation(state.biomeIdx);
   renderEvolutionLabUI();
   document.getElementById("evo-modal").classList.add("open");
@@ -7175,16 +7174,14 @@ function runEvoSteps(count = 1) {
     syncBlocksToPlayerRules(); renderBlockEditor(); sfx.boing();
   });
 
-  // Arena Step Debugger
-  on("btn-debug-toggle", () => toggleDebugDrawer());
-  on("btn-debug-step", () => stepArenaOnce());
-  on("btn-debug-close", () => toggleDebugDrawer(false));
-
   // Strategy Lab Modal
   on("btn-open-lab", openStrategyLabModal);
   on("btn-ws-open-lab", openStrategyLabModal);
   on("btn-lab-guide", () => { showLabGuide("lab", true); sfx.boing(); });
-  on("btn-lab-close", () => document.getElementById("lab-modal").classList.remove("open"));
+  on("btn-lab-close", () => {
+    labRunningToken++; // Abort any in-flight Monte Carlo batch immediately!
+    document.getElementById("lab-modal").classList.remove("open");
+  });
   on("btn-lab-run-single", () => runStrategyLabExperiment("single"));
   on("btn-lab-run-sweep", () => runStrategyLabExperiment("sweep"));
 
@@ -7314,12 +7311,12 @@ const STAGE_REVIEWS = {
         code: "Trial A: DANGER_HP = 92  -> 存活 22s, 食物 14\nTrial B: DANGER_HP = 45  -> 存活 22s, 食物 34",
         options: [
           { text: "92% 过高，轻微擦伤就长期停留在「逃跑分支」，挤占了「觅食分支」的执行时间", ok: true },
-          { text: "设 92% 时地图刷出来的草莓更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，地图刷出的草莓完全一样！" },
+          { text: "设 92% 时地图一开始刷出来的草莓就更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，两场起始地图布局完全一致（后续补给才会随采集动态补充）！" },
           { text: "逃跑线越低越好，设成 0% 肯定能吃到最多食物且永远不死", ok: false, hint: "设成 0% 会彻底放弃保命，面对围攻很快被淘汰，反而没时间吃食物！" }
         ],
         explain: "阈值太高会错失发育机会（机会成本），太低会增加死亡风险——好参数是在生存与资源收益之间找到平衡点！",
         steps: [
-          "① 先排除环境干扰：种子锁定后两场地图与刷球完全一致，差异只能来自代码。",
+          "① 先排除起始条件干扰：锁定同一种子后两场起始地图与对手完全一致（后续补给会受场上剩余食物数量动态影响）。",
           "② 分析时间分配：92% 导致几乎全程满足 hp < 92，程序反复 return flee，无法进入下方的吃草莓分支。",
           "③ 总结 Trade-off：不是越小越好，0% 会丧失保命能力，要在安全与发育间权衡。"
         ]
@@ -7391,7 +7388,7 @@ const STAGE_REVIEWS = {
     badge: "🏅 Debug 侦探",
     title: "阶段四总结 · 组合条件、成本收益与调试",
     keywords: ["死代码排查", "单步追踪 Trace", "成本收益分析", "回归测试"],
-    summary: "优秀程序员 70% 的时间都在 Debug！通过「单步调试」观察每条规则是 ✅ 执行、⚠️ 被截断 还是 ⬜ 未成立，配合成本收益计算，就能迅速把混乱的策略变成精密机器。",
+    summary: "优秀程序员 70% 的时间都在 Debug！通过观察规则执行日志（哪条 ✅ 执行、哪条 ⚠️ 被截断、哪条 ⬜ 未成立），配合成本收益计算，就能迅速把混乱的策略变成精密机器。",
     animType: "debug_trace",
     questions: [
       {
@@ -7411,15 +7408,15 @@ const STAGE_REVIEWS = {
         ]
       },
       {
-        tier: "★★ 进阶 · 单步日志排错",
-        prompt: "你暂停比赛打开「🐛 单步调试」，看到如下实时追踪日志。为什么血量只剩 23% 了，小动物却没逃跑？",
+        tier: "★★ 进阶 · 执行日志排错",
+        prompt: "查看萌兽的规则执行日志，发现如下记录。为什么血量只剩 23% 了，小动物却没逃跑？",
         code: "❤️ 生命值：23%   🍓 附近食物：2 颗\n#1 如果 附近有食物 → 寻找食物    ✅ 命中执行\n#2 如果 生命值 < 30% → 撤退      ⚠️ 已成立但被前一条截断！",
         options: [
           { text: "生命值 < 30% 的条件写错了，23% 不满足条件", ok: false, hint: "日志明确写着第 #2 条「已成立」，只是被 #1 截断了！" },
           { text: "#1 寻找食物条件成立且优先级更高，截断了后面的 #2 撤退规则", ok: true },
           { text: "游戏卡顿导致 #2 丢失了", ok: false, hint: "这是确定性的优先级截断现象，调换 #1 和 #2 顺序立刻解决！" }
         ],
-        explain: "单步调试里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！",
+        explain: "规则追踪日志里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！",
         steps: [
           "① 读传感器：HP=23% (<30% 成立)，食物=2 颗 (>0 成立)。",
           "② 读执行追踪：#1 先被评估且为 True，直接 return 执行，#2 标黄为 blocked。",
@@ -7705,7 +7702,10 @@ function startStageAnimation(animType) {
   stageAnimTimer = setInterval(tick, 1700);
 }
 
-function openStageReviewModal(chapterId, onComplete = null) {
+let activeStageReviewSession = null;
+let pausedStageReviewSession = null;
+
+function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
   const rev = STAGE_REVIEWS[chapterId];
   const modal = document.getElementById("stage-review-modal");
   const body = document.getElementById("stage-review-body");
@@ -7714,16 +7714,29 @@ function openStageReviewModal(chapterId, onComplete = null) {
     return;
   }
 
-  let qIdx = 0;
-  let firstTryCorrect = 0;
-  let hadWrongOnCurrent = false;
+  let qIdx = resumeFrom ? (resumeFrom.qIdx || 0) : 0;
+  let firstTryCorrect = resumeFrom ? (resumeFrom.firstTryCorrect || 0) : 0;
+  let hadWrongOnCurrent = resumeFrom ? Boolean(resumeFrom.hadWrongOnCurrent) : false;
+
+  const syncSession = () => {
+    activeStageReviewSession = { chapterId, onComplete, qIdx, firstTryCorrect, hadWrongOnCurrent };
+  };
+  syncSession();
+
+  const closeBtn = document.getElementById("btn-sr-close");
+  if (closeBtn) {
+    closeBtn.textContent = onComplete ? "⏭ 跳过小结直接继续" : "✕ 返回地图";
+  }
 
   const renderStep = () => {
+    syncSession();
     const q = rev.questions[qIdx];
     const isDone = qIdx >= rev.questions.length;
 
     if (isDone) {
       clearInterval(stageAnimTimer);
+      activeStageReviewSession = null;
+      pausedStageReviewSession = null;
       state.stageQuizScores = state.stageQuizScores || {};
       state.stageQuizScores[chapterId] = Math.max(state.stageQuizScores[chapterId] || 0, firstTryCorrect);
       saveProgress();
@@ -7916,12 +7929,36 @@ function openTeacherAnswerKeyModal(filterCh = 0) {
   modal.classList.add("open");
 }
 
+function pauseStageReviewForMatch() {
+  const modal = document.getElementById("stage-review-modal");
+  if (modal && modal.classList.contains("open") && activeStageReviewSession) {
+    pausedStageReviewSession = { ...activeStageReviewSession };
+    clearInterval(stageAnimTimer);
+    modal.classList.remove("open");
+  }
+}
+
+function resumePausedStageReview() {
+  if (!pausedStageReviewSession) return false;
+  const s = pausedStageReviewSession;
+  pausedStageReviewSession = null;
+  openStageReviewModal(s.chapterId, s.onComplete, s);
+  return true;
+}
+
 (function bindStageReviewClose() {
   const closeBtn = document.getElementById("btn-sr-close");
   if (closeBtn) {
     closeBtn.onclick = () => {
       clearInterval(stageAnimTimer);
       document.getElementById("stage-review-modal").classList.remove("open");
+      const sess = activeStageReviewSession;
+      activeStageReviewSession = null;
+      if (sess && typeof sess.onComplete === "function") {
+        sess.onComplete();
+      } else if (typeof openMapModal === "function") {
+        openMapModal();
+      }
     };
   }
   const tkClose = document.getElementById("btn-tk-close");
@@ -7991,7 +8028,9 @@ function resetInMemoryProfile() {
     playerSkillRange: null,
     playerRulesSource: "local",
     playerRules: [],
+    blockDraftRules: [],
     playerGuesses: [],
+    progressRev: 0,
     bestRank: null,
     bestSurv: 0,
     lastWarmupSurv: null,
@@ -8045,8 +8084,23 @@ loadServerProgress = async function (seq) {
         ? progress.completedLevels.filter(id => Number.isInteger(id) && id >= 1 && id <= 30) : [];
       state.seenChapterLessons = Array.isArray(progress.seenChapterLessons)
         ? progress.seenChapterLessons.filter(id => Number.isInteger(id) && id >= 1 && id <= 6) : [];
+      state.seenLabGuides = Array.isArray(progress.seenLabGuides)
+        ? progress.seenLabGuides.map(s => String(s)).slice(0, 10) : [];
+      state.progressRev = Number(progress.progressRev) || 0;
       for (const [key, limit] of [["playerName", 16], ["playerStrategyText", 600], ["studentNote", 400]]) {
         if (typeof progress[key] === "string" && progress[key].trim()) state[key] = progress[key].slice(0, limit);
+      }
+      if (["local", "blocks", "ai"].includes(progress.playerRulesSource)) {
+        state.playerRulesSource = progress.playerRulesSource;
+      }
+      if (Array.isArray(progress.playerRules) && progress.playerRules.length) {
+        state.playerRules = progress.playerRules;
+      }
+      if (Array.isArray(progress.blockDraftRules) && progress.blockDraftRules.length) {
+        state.blockDraftRules = progress.blockDraftRules;
+      }
+      if (Number.isFinite(Number(progress.playerSkillRange)) && Number(progress.playerSkillRange) >= 50) {
+        state.playerSkillRange = Number(progress.playerSkillRange);
       }
       if (typeof progress.selectedAnimalId === "string" && ANIMALS.some(a => a.id === progress.selectedAnimalId)) {
         state.selectedAnimalId = progress.selectedAnimalId;
