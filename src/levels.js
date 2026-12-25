@@ -24,34 +24,36 @@ const LEVELS_30 = [
   },
   {
     id: 2, chapter: 1, type: "quiz_unlock",
-    tag: "第 2 关 · 问答解锁积木",
-    title: "为什么刚才你的小动物原地发呆不动？❓",
+    tag: "第 2 关 · 程序执行",
+    title: "函数里只有一行 return 原地转圈()。脚边出现草莓后，下一次调用会做什么？",
     unlockText: "🌊 解锁新积木：【涨潮往中间跑】",
     promptCodeEn: [
       "def think(pet):",
-      "    return spin_in_place()  # 只写了这一行"
+      "    return spin_in_place()  # 脚边现在有草莓"
     ],
     promptCodeZh: [
       "def 思考(萌兽):",
-      "    return 原地转圈()       # 只写了这一行"
+      "    return 原地转圈()       # 脚边现在有草莓"
     ],
     options: [
-      { icon: "😴", text: "因为电脑卡顿了，没反应过来", ok: false, hint: "不是卡顿哦！它在乖乖执行第 2 行代码呢～" },
-      { icon: "🧠", text: "因为没给它写任何 if 条件，它只懂原地转圈", ok: true },
-      { icon: "🍓", text: "因为草坪上没有草莓可以吃", ok: false, hint: "草坪上草莓可多了，只是它脑子里还没学会去吃！" }
+      { id: "a", text: "走向草莓", ok: false, hint: "函数里没有检查草莓的语句，程序不会自己猜你想吃草莓。" },
+      { id: "b", text: "原地转圈", ok: true },
+      { id: "c", text: "停下等待", ok: false, hint: "函数明确写了 return 原地转圈()，每次调用都会直接执行它。" }
     ],
-    codeConcept: "条件语句 · if Statement",
+    correctExplain: "函数直接返回转圈动作，没有检查草莓的条件，所以只能原地转圈。",
+    verifyTask: { kind: "l2_click_line" },
+    codeConcept: "程序执行与条件语句 · Execution & if",
     codeEn: [
-      "- return spin_in_place()       # 以前：傻傻转圈",
+      "- return spin_in_place()       # 以前：只会转圈",
       "+ if in_storm:                 # 解锁：检查是否在圈外",
       "+     return run_to_center()   # 赶紧往中间跑！"
     ],
     codeZh: [
-      "- return 原地转圈()            # 以前：傻傻转圈",
+      "- return 原地转圈()            # 以前：只会转圈",
       "+ if 在涨潮圈外:               # 解锁：检查是否在圈外",
       "+     return 往中间跑()        # 赶紧往中间跑！"
     ],
-    takeaway: "给程序加上第一个 if 条件，它才开始能“看懂环境并做出反应”！"
+    takeaway: "程序只按写出的代码执行；加上 if 条件后，它才开始根据环境改变动作。"
   },
   {
     id: 3, chapter: 1, type: "order_puzzle",
@@ -165,40 +167,42 @@ const LEVELS_30 = [
   },
   {
     id: 7, chapter: 2, type: "quiz_unlock",
-    tag: "第 7 关 · 信息是否充分？",
-    title: "答对解锁「绕边开溜」：现在萌兽体力 40%，仅凭这些信息能确定什么？❓",
+    tag: "第 7 关 · 条件和信息",
+    title: "现在体力 40%，附近有没有草莓未知。仅凭这些信息，能确定哪一项？",
     unlockText: "💨 解锁新积木：【体力不到 35% 绕边开溜】",
     promptCodeEn: [
       "DANGER_HP = 35",
       "if pet.hp_pct < DANGER_HP:   # 已知：pet.hp_pct = 40",
       "    return flee_along_edge()",
-      "elif near_berry:             # 注意：题目未说明附近有没有草莓！",
+      "elif near_berry:             # 已知：附近有没有草莓未知",
       "    return eat_berry()"
     ],
     promptCodeZh: [
       "危险血量 = 35",
       "if 萌兽体力 < 危险血量:      # 已知：萌兽体力 = 40",
-      "    return 绕边开溜()",
-      "elif 附近有草莓:             # 注意：题目未说明附近有没有草莓！",
-      "    return 吃草莓长大()"
+      "    return 绕边撤退()",
+      "elif 附近有草莓:             # 已知：附近有没有草莓未知",
+      "    return 吃草莓()"
     ],
     options: [
-      { icon: "🍓", text: "一定吃草莓", ok: false, hint: "第 1 条不成立，并不代表第 2 条一定成立哦！题目有没有说附近有草莓？" },
-      { icon: "❓", text: "一定原地等待", ok: false, hint: "如果附近恰好有草莓，它会去吃草莓；题目缺少 near_berry 的信息！" },
-      { icon: "🔍", text: "不会触发第一条（40 < 35 为 False），还需要知道附近有没有草莓才能决定下一步", ok: true }
+      { id: "a", text: "这次一定去吃草莓", ok: false, hint: "40 < 35 为假后还要查「附近有没有草莓」，但草莓情况未知，不能断定一定去吃。" },
+      { id: "b", text: "这次一定绕边撤退", ok: false, hint: "40 小于 35 为假，第一条撤退分支不会触发。" },
+      { id: "c", text: "这次不会绕边撤退", ok: true }
     ],
+    correctExplain: "40 < 35 为假，可以确定不会触发撤退；下一步是否吃草莓取决于未知的草莓信息。",
+    verifyTask: { kind: "l7_pair_boundary" },
     codeConcept: "比较运算与充分条件 · Comparison (<)",
     codeEn: [
-      "pet.hp_pct = 40   ->  40 < 35 is False（不触发第 1 条）",
-      "# 能否进第 2 条，取决于 near_berry 是 True 还是 False！",
-      "# 追问：若体力恰好 = 35%，35 < 35 依然是 False！"
+      "pet.hp_pct = 40   ->  40 < 35 is False（不会撤退）",
+      "# 下一步取决于 near_berry 是否为 True",
+      "# 边界验证：34 < 35 为 True，35 < 35 为 False！"
     ],
     codeZh: [
-      "萌兽体力 = 40     ->  40 < 35 不成立（不触发第 1 条）",
-      "# 能否进第 2 条，取决于「附近有草莓」是否为 True！",
-      "# 追问：若体力恰好等于 35%，35 < 35 依然不成立！"
+      "萌兽体力 = 40     ->  40 < 35 不成立（不会撤退）",
+      "# 下一步取决于「附近有草莓」是否为真",
+      "# 边界验证：34 < 35 成立，35 < 35 不成立！"
     ],
-    takeaway: "严谨读程序：第一条 if 不成立，不等于第二条 elif 一定成立——必须核对所有输入条件是否充分！"
+    takeaway: "第一条 if 不成立不代表第二条 elif 一定成立，同时要看清 < 与 <= 在边界 35% 的差别。"
   },
   {
     id: 8, chapter: 2, type: "param_lab",
@@ -297,36 +301,38 @@ const LEVELS_30 = [
   },
   {
     id: 12, chapter: 3, type: "quiz_unlock",
-    tag: "第 12 关 · 问答解锁专属大招！",
-    title: "大橘猫的绝招是「🐟 偷吃小鱼干（回血）」，什么时候放最亏？❓",
+    tag: "第 12 关 · 上限和资源",
+    title: "体力上限 100，小鱼干一次补 26 点，超出上限浪费。在哪个时刻使用，实际补得最少？",
     unlockText: "⚡ 正式解锁：你所选小动物的【专属绝招】！",
     promptCodeEn: [
-      "# 大橘猫现在体力 100/100（满血）",
-      "if skill_ready:",
-      "    eat_dried_fish()  # 回复 26% 体力"
+      "MAX_HP = 100",
+      "HEAL   = 26",
+      "new_hp = min(MAX_HP, pet.hp + HEAL)"
     ],
     promptCodeZh: [
-      "# 大橘猫现在体力 100/100（满血）",
-      "if 技能冷却好了:",
-      "    偷吃小鱼干()      # 回复 26% 体力"
+      "体力上限 = 100",
+      "单次回血 = 26",
+      "新体力 = min(体力上限, 当前体力 + 单次回血)"
     ],
     options: [
-      { icon: "💚", text: "满血时放最亏！血条已经满了，白白浪费 10 秒冷却", ok: true },
-      { icon: "❤️", text: "半血时放最亏，应该满血先吃饱", ok: false, hint: "满血吃回血鱼干，多出来的体力全溢出浪费啦！" },
-      { icon: "🐟", text: "随时放都一样，反正会冷却好", ok: false, hint: "10 秒冷却很珍贵，真掉血时正在冷却就惨啦！" }
+      { id: "a", text: "体力 50 时", ok: false, hint: "50 + 26 = 76，没有超过上限 100，实际完整补了 26 点。" },
+      { id: "b", text: "体力 95 时", ok: true },
+      { id: "c", text: "体力 74 时", ok: false, hint: "74 + 26 = 100，刚好补满，实际完整补了 26 点。" }
     ],
-    codeConcept: "资源与冷却管理",
+    correctExplain: "三个时刻实际分别补 26、5、26 点；体力 95 时有 21 点溢出浪费，补得最少。",
+    verifyTask: { kind: "l12_hp_cap" },
+    codeConcept: "资源上限与守卫 · Cap & Guard",
     codeEn: [
       "- if skill_ready:",
       "+ if skill_ready and pet.hp_pct < 65:",
-      "      eat_dried_fish()  # 掉血再吃，口口回满！"
+      "      eat_dried_fish()  # 掉血再吃，避免溢出浪费！"
     ],
     codeZh: [
       "- if 技能冷却好了:",
       "+ if 技能冷却好了 and 萌兽体力 < 65:",
-      "      偷吃小鱼干()      # 掉血再吃，口口回满！"
+      "      偷吃小鱼干()      # 掉血再吃，避免溢出浪费！"
     ],
-    takeaway: "专属绝招已解锁！好程序员总会在触发高消耗技能前，加上精准的守卫条件。"
+    takeaway: "当资源有上限时，给高冷却技能加上阈值守卫，才能避免溢出浪费。"
   },
   {
     id: 13, chapter: 3, type: "skill_puzzle",
@@ -438,40 +444,42 @@ const LEVELS_30 = [
   },
   {
     id: 17, chapter: 4, type: "quiz_unlock",
-    tag: "第 17 关 · 代码找 Bug（解锁补刀）",
-    title: "看下面 4 行 Python，哪一行是永远跑不到的 Bug 死代码？🐛",
+    tag: "第 17 关 · 分支优先级",
+    title: "第一行条件永远成立，第三行是 elif 对手体力 < 40。现在对手体力为 10，会执行哪些行？",
     unlockText: "🍗🦊 解锁新积木：【抢烤鸡】+【专追残血】",
     promptCodeEn: [
-      "1: if True:                  # 永远成立！",
+      "1: if True:                  # 永远成立",
       "2:     eat_berry()",
-      "3: elif enemy.hp_pct < 40:   # 发现残血对手",
+      "3: elif enemy.hp_pct < 40:   # 现在对手体力 = 10",
       "4:     chase_weak_enemy()"
     ],
     promptCodeZh: [
       "1: if 永远成立:",
       "2:     吃草莓()",
-      "3: elif 对手体力 < 40:",
+      "3: elif 对手体力 < 40:       # 现在对手体力 = 10",
       "4:     追拍残血()"
     ],
     options: [
-      { icon: "1️⃣", text: "第 1~2 行（吃草莓）", ok: false, hint: "第 1 行写着 if True，它每次都会抢先执行哦！" },
-      { icon: "3️⃣", text: "第 3~4 行（追拍残血永远不会被执行到！）", ok: true },
-      { icon: "✅", text: "没有 Bug，4 行都能正常执行", ok: false, hint: "再看第 1 行：if True 永远为真，程序根本走不到 elif！" }
+      { id: "a", text: "第 1、2 行", ok: true },
+      { id: "b", text: "第 3、4 行", ok: false, hint: "程序从第 1 行往下查，第 1 行已经成立了，不会跳过它直接去第 3 行。" },
+      { id: "c", text: "第 1 至 4 行", ok: false, hint: "if / elif 是互斥分支，第 1 个分支成立后就会跳过后面的 elif。" }
     ],
-    codeConcept: "代码审查 · Code Review",
+    correctExplain: "第 1 行条件永远成立，执行第 2 行后直接跳过后面的 elif，因此只执行第 1、2 行。",
+    verifyTask: { kind: "l17_fix_branch" },
+    codeConcept: "分支优先级与死代码 · Branch Short-Circuit",
     codeEn: [
-      "+ if enemy.hp_pct < 40:   # 特殊机会放前面",
+      "+ if enemy.hp_pct < 40:   # 具体条件放前面",
       "+     chase_weak_enemy()",
-      "+ else:                   # 平时干饭放后面兜底",
+      "+ else:                   # 兜底动作放最后",
       "+     eat_berry()"
     ],
     codeZh: [
-      "+ if 对手体力 < 40:       # 特殊机会放前面",
+      "+ if 对手体力 < 40:       # 具体条件放前面",
       "+     追拍残血()",
-      "+ else:                   # 平时干饭放后面兜底",
+      "+ else:                   # 兜底动作放最后",
       "+     吃草莓()"
     ],
-    takeaway: "恭喜解锁【抢烤鸡】和【追拍残血】！写代码要遵守「越具体的条件放越前面，兜底放最后」。"
+    takeaway: "if / elif 命中第一条就会短路跳过后续分支，因此具体条件必须排在兜底之前。"
   },
   {
     id: 18, chapter: 4, type: "order_puzzle",
@@ -552,22 +560,24 @@ const LEVELS_30 = [
   // ======================= CHAPTER 5: 战术流派工坊 (L21-L25) =======================
   {
     id: 21, chapter: 5, type: "quiz_unlock",
-    tag: "第 21 关 · 问答解锁「放风筝」",
-    title: "小狐狸血薄但跑得快、射程远，遇到厚血憨棕熊该怎么打？❓",
+    tag: "第 21 关 · 策略与约束",
+    title: "小狐狸更快且射程更远，当前棕熊在狐狸射程内、狐狸在棕熊射程外。想持续命中且少挨打，该选哪种？",
     unlockText: "🎯 解锁新积木：【边退边丢球放风筝】",
     promptCodeEn: [
-      "# 小狐狸：移速 6, 视野 7, 抗揍 2",
-      "# 憨棕熊：移速 4, 攻击 8, 抗揍 6"
+      "# 空旷场地：狐狸速度 > 棕熊速度，狐狸射程 > 棕熊射程",
+      "# 当前位置：熊在狐狸射程内，狐狸在熊射程外"
     ],
     promptCodeZh: [
-      "# 小狐狸：脚速快, 射程远, 血量薄",
-      "# 憨棕熊：脚速慢, 攻击高, 血量厚"
+      "# 空旷场地：狐狸跑得更快，射程也更远",
+      "# 当前位置：棕熊在狐狸射程内，狐狸在棕熊射程外"
     ],
     options: [
-      { icon: "🐻", text: "冲上去和憨棕熊面对面硬刚", ok: false, hint: "棕熊攻击 8 抗揍 6，贴脸硬刚小狐狸两下就晕啦！" },
-      { icon: "🎯", text: "保持安全距离，边往后退边丢火球（放风筝）", ok: true },
-      { icon: "🍓", text: "站在原地等它走过来", ok: false, hint: "站着不动会被大巴掌拍飞的！" }
+      { id: "a", text: "靠近对手再攻击", ok: false, hint: "主动靠近会走进棕熊的近战射程，反而白白挨打。" },
+      { id: "b", text: "留在原地连续攻击", ok: false, hint: "留在原地不动，棕熊走近两步就能进入它的攻击范围。" },
+      { id: "c", text: "保持距离边退边打", ok: true }
     ],
+    correctExplain: "利用移速与射程差边退边打，才能持续保持「打得到对手、对手打不到我」的安全区间。",
+    verifyTask: { kind: "l21_range_line" },
     codeConcept: "距离保持算法 · Kiting",
     codeEn: [
       "if enemy_dist < safe_range:",
@@ -579,7 +589,7 @@ const LEVELS_30 = [
       "    往后拉开(对手)     # 太近就后退",
       "丢球攻击(对手)         # 同时不断消耗！"
     ],
-    takeaway: "这就是游戏 AI 里的「风筝算法」：用移速和射程优势，把近战强敌耗到崩溃！"
+    takeaway: "这就是游戏 AI 里的「风筝算法」：持续维持自己的射程优势区间。"
   },
   {
     id: 22, chapter: 5, type: "battle_boss",
@@ -602,30 +612,36 @@ const LEVELS_30 = [
   },
   {
     id: 23, chapter: 5, type: "quiz_unlock",
-    tag: "第 23 关 · 问答解锁「遇强则躲」",
-    title: "代码里怎么判断“对面是比我胖的大佬，打不过先躲开”？❓",
+    tag: "第 23 关 · 比较运算",
+    title: "只有当对方等级严格高于自己时才撤退。下面哪条判断符合要求？（enemy 是对手，pet 是自己）",
     unlockText: "😱 解锁新积木：【遇到比我胖的大佬先躲开】",
     promptCodeEn: [
-      "# 我现在是 Lv.1，对面吃了烤鸡进化成了 Lv.3"
+      "# 要求：对手等级「严格高于」自己时才撤退（同级不撤退）",
+      "if ________ :",
+      "    return flee_from_enemy()"
     ],
     promptCodeZh: [
-      "# 我现在是 Lv.1 萌新，对面是 Lv.3 戴皇冠大佬"
+      "# 要求：对手等级「严格高于」自己时才撤退（同级不撤退）",
+      "if ________ :",
+      "    return 先躲远点()"
     ],
     options: [
-      { icon: "⚖️", text: "if enemy.level > pet.level: flee_from_enemy()", ok: true },
-      { icon: "🎲", text: "if random() > 0.5: flee_from_enemy()", ok: false, hint: "靠抛硬币瞎猜可不行，我们要比较双方的实力属性！" },
-      { icon: "🍓", text: "if near_berry: flee_from_enemy()", ok: false, hint: "看到草莓为什么要躲开呀，我们要判断的是对手等级！" }
+      { id: "a", text: "enemy.level >= pet.level", ok: false, hint: ">= 包含等于，双方同级时也会触发撤退，不符合「严格高于」。" },
+      { id: "b", text: "enemy.level > pet.level", ok: true },
+      { id: "c", text: "enemy.level < pet.level", ok: false, hint: "< 表示对手等级比自己低，逻辑写反了。" }
     ],
-    codeConcept: "属性评估 · Power Heuristic",
+    correctExplain: "严格高于对应 >，同级时不满足条件、不会误撤退。",
+    verifyTask: { kind: "l23_level_input" },
+    codeConcept: "比较运算边界 · Strict Comparison (>)",
     codeEn: [
-      "if enemy.power > pet.power * 1.15:",
-      "    return flee_from_enemy()  # 惹不起，先发育！"
+      "if enemy.level > pet.level:",
+      "    return flee_from_enemy()  # 严格更强才避战！"
     ],
     codeZh: [
-      "if 对手战力 > 我的战力 * 1.15:",
-      "    return 先躲远点()         # 惹不起，先发育！"
+      "if 对手等级 > 我的等级:",
+      "    return 先躲远点()         # 严格更强才避战！"
     ],
-    takeaway: "打不过就避战发育、长胖后再反杀——这就是 AI 博弈论里的风险评估函数！"
+    takeaway: "写比较条件时必须分清 > 和 >=，一字之差会直接改变边界行为。"
   },
   {
     id: 24, chapter: 5, type: "code_edit",
@@ -710,32 +726,36 @@ const LEVELS_30 = [
   },
   {
     id: 27, chapter: 6, type: "quiz_unlock",
-    tag: "第 27 关 · ❄️ 冰激凌雪原思考",
-    title: "雪原移速减慢 22%（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）！哪种打法更稳？❓",
-    unlockText: "❄️ 解锁【雪原生态分析】心得！",
+    tag: "第 27 关 · 控制变量",
+    title: "雪原同时降低移速、提高草莓回血量。若想单独验证「提高回血量」是否有益，哪组对照最合适？",
+    unlockText: "❄️ 解锁【雪原控制变量】心得！",
     promptCodeEn: [
-      "MOVE_SPEED = 0.78   # 大家走路都变慢 -22%",
-      "HEAL_MUL   = 1.85   # 吃草莓回血比基础高 85%（草坪为 1.15x）"
+      "# 两组保持相同角色、策略、地图布局与相同随机种子",
+      "SNOW_SPEED = 0.78   # 移速降低",
+      "SNOW_HEAL  = 1.85   # 草莓回血提高"
     ],
     promptCodeZh: [
-      "移速倍率 = 0.78     # 雪地脚滑走得慢 -22%",
-      "回血倍率 = 1.85     # 吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）"
+      "# 两组保持相同角色、策略、地图布局与相同随机种子",
+      "雪原移速 = 0.78     # 移速降低",
+      "雪原回血 = 1.85     # 草莓回血提高"
     ],
     options: [
-      { icon: "🎯", text: "远程放风筝 + 边打边吃草莓回血（近战追不上！）", ok: true },
-      { icon: "🐻", text: "不吃草莓，纯靠短腿慢吞吞追人拍", ok: false, hint: "走得那么慢，还没追上就被远程雪球砸晕啦！" },
-      { icon: "🌊", text: "待在水圈外面泡澡", ok: false, hint: "水圈外会一直掉血，可不能泡澡哦！" }
+      { id: "a", text: "固定移速，只改回血", ok: true },
+      { id: "b", text: "固定回血，只改移速", ok: false, hint: "我们要验证的是「回血量」的影响，如果固定回血、只改移速，测出来的是移速的影响。" },
+      { id: "c", text: "改变移速，也改回血", ok: false, hint: "两个变量同时改变，结果变好或变差都分不清是谁造成的。" }
     ],
-    codeConcept: "环境适应度 · Fitness",
+    correctExplain: "控制变量法要求只改变准备研究的自变量（回血），其余条件（含移速）保持一致。",
+    verifyTask: { kind: "l27_control_var" },
+    codeConcept: "控制变量法 · Controlled Variable",
     codeEn: [
-      "# 同样一套算法，在草坪是 A 级，在雪原可能变 C 级！",
-      "fitness = evaluate(strategy, biome_config)"
+      "group_A = { speed: 0.78, heal: 1.15 }",
+      "group_B = { speed: 0.78, heal: 1.85 }  # 只改回血"
     ],
     codeZh: [
-      "# 同样一套策略，换张地图胜率完全不同！",
-      "适应度 = 评估(我的策略, 当前地图参数)"
+      "实验甲 = { 移速: 0.78, 回血: 1.15 }",
+      "实验乙 = { 移速: 0.78, 回血: 1.85 }    # 只改回血"
     ],
-    takeaway: "在机器学习和进化论里，策略的好坏永远取决于它和「当前环境」匹不匹配！"
+    takeaway: "想单独验证一个环境因素的作用，必须固定其他所有因素，只改变这一个变量。"
   },
   {
     id: 28, chapter: 6, type: "code_edit",
@@ -773,30 +793,34 @@ const LEVELS_30 = [
   },
   {
     id: 29, chapter: 6, type: "quiz_unlock",
-    tag: "第 29 关 · 环境适应性与泛化思考",
-    title: "🎓 科学探究一问：一套在草坪夺冠的策略，为什么换地图后可能失效？",
+    tag: "第 29 关 · 跨环境测试",
+    title: "把「稳」定义为：三张地图中最低的平均存活时间最高（同局数、同时长上限）。哪套策略最稳？",
     unlockText: "🏆 正式解锁：【全班大乱斗 + AI 策略实验室】！",
-    promptCodeEn: [
-      "# 🌿 阳光草坪 · 🌋 甜甜火山 · ❄️ 冰激凌雪原 · 🌙 蘑菇林 · ⛈️ 雷雨滩"
-    ],
-    promptCodeZh: [
-      "# 5 种环境参数分布截然不同的测试场地"
-    ],
+    quizTable: {
+      headers: ["策略", "草坪 (秒)", "雪原 (秒)", "第三张地图 (秒)"],
+      rows: [
+        { name: "甲", vals: [55, 22, 38], minIdx: 1, minVal: 22 },
+        { name: "乙", vals: [45, 44, 29], minIdx: 2, minVal: 29 },
+        { name: "丙", vals: [36, 35, 34], minIdx: 2, minVal: 34 }
+      ]
+    },
     options: [
-      { icon: "👑", text: "只要抄上一局冠军的秘籍，在所有环境都能稳定第 1", ok: false, hint: "在草坪边缘发育的策略，到了外圈几乎无资源的火山岛就会严重过拟合而翻车！" },
-      { icon: "🌍", text: "策略表现高度依赖环境分布，需要权衡「单场最优」与「跨环境鲁棒性/泛化能力」", ok: true },
-      { icon: "🎲", text: "换地图结果完全随机，算法设计没有任何作用", ok: false, hint: "可以通过多轮重复实验的统计数据证明：策略结构显著影响平均排名与胜率！" }
+      { id: "a", text: "甲策略", ok: false, hint: "甲在草坪最高（55 秒），但在雪原掉到 22 秒，是三套里最低的短板。" },
+      { id: "b", text: "乙策略", ok: false, hint: "乙在第三张地图最低为 29 秒，比丙的最低值 34 秒更低。" },
+      { id: "c", text: "丙策略", ok: true }
     ],
-    codeConcept: "环境适应与泛化 · Generalization",
+    correctExplain: "三套策略的最低值分别是 22、29、34 秒；丙的短板最高（34 秒），跨环境最稳。",
+    verifyTask: { kind: "l29_maximin" },
+    codeConcept: "跨环境鲁棒性 · Worst-Case Robustness",
     codeEn: [
-      "# 评估策略不能只看单张地图单次成绩，要看跨环境鲁棒性：",
-      "robustness = mean(evaluate(strategy, biome) for biome in BIOMES)"
+      "# 跨环境稳健性（Maximin）：最大化最差环境的保底表现",
+      "best = max(strategies, key=lambda s: min(s.scores))"
     ],
     codeZh: [
-      "# 严谨评估：跨多种环境与多轮重复实验，检验策略的泛化能力",
-      "泛化鲁棒性 = 均值(评估(我的策略, 场地) for 场地 in 五大环境)"
+      "# 跨环境稳健性：先找每套策略的最差保底，再挑保底最高的",
+      "最稳策略 = max(各策略, 按 最低存活时间 排序)"
     ],
-    takeaway: "单次换地图反映的是「环境适应性与泛化能力」；要研究真正的达尔文自然选择，还需要跨代遗传、变异与选择——稍后我们将在【种群演化实验室】亲手实验！"
+    takeaway: "评价跨环境算法要先明确目标：追求单图最高选甲，追求跨图保底最稳选丙。"
   },
   {
     id: 30, chapter: 6, type: "battle_boss", isBoss: true,

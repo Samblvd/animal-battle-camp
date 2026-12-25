@@ -18,7 +18,7 @@ const STAGE_REVIEWS = {
         code: "if in_storm:        return run_to_center()\nelif near_berry:    return eat_berry()\nelif enemy_near:    return attack_enemy()",
         options: [
           { text: "往中间跑（run_to_center）", ok: false, hint: "题目说了现在在安全圈内，所以 in_storm 是 False，会继续往下查！" },
-          { text: "先吃草莓（eat_berry），不会去攻击敌人", ok: true },
+          { text: "先吃草莓（eat_berry）", ok: true },
           { text: "同时吃草莓并攻击敌人", ok: false, hint: "if / elif 一旦命中第 1 个 True 就会立刻 return，一回合只能执行一条分支！" }
         ],
         explain: "因为 near_berry 排在 enemy_near 前面且为 True，程序命中后直接 return，这就是条件分支的「短路机制」。",
@@ -33,9 +33,9 @@ const STAGE_REVIEWS = {
         prompt: "大橘猫在【涨潮圈外】且眼前正好有【超级烤鸡】，但它宁愿被淹晕也要去捡烤鸡。下面哪种改法能彻底修好？",
         code: "# 当前 Bug 代码：\nif near_chicken:    return grab_chicken()\nelif in_storm:      return run_to_center()",
         options: [
-          { text: "把 in_storm 移到第 1 条，near_chicken 放到 elif", ok: true },
-          { text: "把 elif in_storm 改成 else: run_to_center()", ok: false, hint: "改成 else 后，只要 near_chicken 还排在上面，看到烤鸡照样不会进 else！" },
-          { text: "再多复制一行 elif in_storm 放在最下面", ok: false, hint: "排在下面的分支永远抢不过上面已经成立的 if 哦！" }
+          { text: "把 in_storm 移到第 1 条", ok: true },
+          { text: "把 elif in_storm 改成 else", ok: false, hint: "改成 else 后，只要 near_chicken 还排在上面，看到烤鸡照样不会进 else！" },
+          { text: "在最下面再加一行 in_storm", ok: false, hint: "排在下面的分支永远抢不过上面已经成立的 if 哦！" }
         ],
         explain: "保命规则的优先级必须高于资源收集规则，否则高价值食物会截断生存逻辑。",
         steps: [
@@ -49,9 +49,9 @@ const STAGE_REVIEWS = {
         prompt: "某同学把规则顺序改成了下面这样，结果无论血量多低，小动物都从不逃跑。真正的原因是？",
         code: "1. if True:             return roam_around()\n2. elif hp_pct < 35:    return flee_edge()\n3. elif near_berry:     return eat_berry()",
         options: [
-          { text: "血量 35% 设得太低了，改成 50% 就能触发", ok: false, hint: "就算改成 99%，程序根本走不到第 2 行！" },
-          { text: "第 1 条 if True 永远成立，导致第 2、3 条变成永远执行不到的「死代码」", ok: true },
-          { text: "flee_edge() 必须写在第 3 条才能生效", ok: false, hint: "问题出在第 1 条无条件拦截了一切，而不是第 2、3 条的相对顺序。" }
+          { text: "第 2 条血量 35% 阈值设太低", ok: false, hint: "就算改成 99%，程序根本走不到第 2 行！" },
+          { text: "第 1 条恒真截断了后续分支", ok: true },
+          { text: "第 2 条逃跑必须放最后一行", ok: false, hint: "问题出在第 1 条无条件拦截了一切，而不是第 2、3 条的相对顺序。" }
         ],
         explain: "兜底条件（if True / else）必须永远放在最后，否则它会像一堵墙把后面的所有逻辑彻底遮死！",
         steps: [
@@ -76,9 +76,9 @@ const STAGE_REVIEWS = {
         prompt: "代码写着 DANGER_HP = 35，条件是 if pet.hp_pct < DANGER_HP: flee()。当小动物体力【恰好等于 35%】时，它会逃跑吗？",
         code: "DANGER_HP = 35\nif pet.hp_pct < DANGER_HP:\n    return flee_along_edge()\nelse:\n    return eat_berry()",
         options: [
-          { text: "会逃跑，因为 35 已经到了危险线", ok: false, hint: "注意符号是严格小于 < ，不是小于等于 <= ！35 < 35 是 False。" },
-          { text: "不会逃跑，会去吃草莓（因为 35 < 35 为 False）", ok: true },
-          { text: "程序会报错卡死", ok: false, hint: "35 < 35 是合法的比较运算，结果会明确返回 False。" }
+          { text: "触发逃跑，直接绕边溜", ok: false, hint: "注意符号是严格小于 < ，不是小于等于 <= ！35 < 35 是 False。" },
+          { text: "不会逃跑，转去吃草莓", ok: true },
+          { text: "比较出错，程序会卡死", ok: false, hint: "35 < 35 是合法的比较运算，结果会明确返回 False。" }
         ],
         explain: "编程中 < 和 <= 在边界点（正好 35%）结果完全相反，边界测试是工程师排查 Bug 的必修课！",
         steps: [
@@ -108,9 +108,9 @@ const STAGE_REVIEWS = {
         prompt: "在第 8 关的 3 次对照实验中：设逃跑线 92% 吃到 14 颗食物，设 45% 吃到 34 颗食物且同样活满 22 秒。造成巨大差异的根本原因是？",
         code: "Trial A: DANGER_HP = 92  -> 存活 22s, 食物 14\nTrial B: DANGER_HP = 45  -> 存活 22s, 食物 34",
         options: [
-          { text: "92% 过高，轻微擦伤就长期停留在「逃跑分支」，挤占了「觅食分支」的执行时间", ok: true },
-          { text: "设 92% 时地图一开始刷出来的草莓就更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，两场起始地图布局完全一致（后续补给才会随采集动态补充）！" },
-          { text: "逃跑线越低越好，设成 0% 肯定能吃到最多食物且永远不死", ok: false, hint: "设成 0% 会彻底放弃保命，面对围攻很快被淘汰，反而没时间吃食物！" }
+          { text: "92% 过高导致频繁逃跑，挤占觅食时间", ok: true },
+          { text: "92% 配置使初始地图刷出的草莓变少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，两场起始地图布局完全一致（后续补给才会随采集动态补充）！" },
+          { text: "92% 会让角色在场上的移动速度变慢", ok: false, hint: "阈值只决定分支切换，不会改变角色移动速度！" }
         ],
         explain: "阈值太高会错失发育机会（机会成本），太低会增加死亡风险——好参数是在生存与资源收益之间找到平衡点！",
         steps: [
@@ -151,9 +151,9 @@ const STAGE_REVIEWS = {
         prompt: "已知 pet.level = 3，strong_enemy_near = False，hp_pct = 55。下面这条复合条件是否成立？",
         code: "if pet.level >= 3 and (not strong_enemy_near) and hp_pct > 50:\n    return charge_attack()",
         options: [
-          { text: "成立（True），小动物会发起强攻", ok: true },
-          { text: "不成立（False），因为 strong_enemy_near 是 False", ok: false, hint: "注意前面有 not！not False 反转之后变成了 True！" },
-          { text: "不成立（False），因为 hp_pct 需要大于 60", ok: false, hint: "仔细看代码：条件是 hp_pct > 50，55 > 50 是成立的哦！" }
+          { text: "成立（True），会发起强攻", ok: true },
+          { text: "不成立，强敌项为 False", ok: false, hint: "注意前面有 not！not False 反转之后变成了 True！" },
+          { text: "不成立，血量未超过阈值", ok: false, hint: "仔细看代码：条件是 hp_pct > 50，55 > 50 是成立的哦！" }
         ],
         explain: "三项分别求值为 True、not False (= True)、True，用 and 连接后整体为 True！",
         steps: [
@@ -167,9 +167,9 @@ const STAGE_REVIEWS = {
         prompt: "一位同学为大橘猫的回血绝招写了如下条件，但在实战中却经常【满血乱放】。请问是哪个输入组合触发了这个漏洞？",
         code: "if skill_ready and (hp_pct < 65 or enemy_near):\n    eat_dried_fish()   # 回复 28% 体力",
         options: [
-          { text: "hp_pct = 40，附近没敌人", ok: false, hint: "血量 40% 时回血很赚，不是满血乱放哦！" },
-          { text: "hp_pct = 100（满血），但刚好有敌人走近（enemy_near = True）", ok: true },
-          { text: "hp_pct = 100，附近没敌人，且技能还在冷却", ok: false, hint: "技能在冷却时 skill_ready 为 False，根本不会触发。" }
+          { text: "hp_pct = 40，且附近没敌人", ok: false, hint: "血量 40% 时回血很赚，不是满血乱放哦！" },
+          { text: "hp_pct = 100，且附近有敌人", ok: true },
+          { text: "hp_pct = 100，且技能冷却中", ok: false, hint: "技能在冷却时 skill_ready 为 False，根本不会触发。" }
         ],
         explain: "括号里用了 or：只要 enemy_near 为 True，即使满血 100% 也会触发回血白白浪费冷却！写复合条件时一定要验证极端反例。",
         steps: [
@@ -194,9 +194,9 @@ const STAGE_REVIEWS = {
         prompt: "小动物当前体力 50%，吃 1 颗烤鸡可直接回复 +44 体力并增加经验；去硬刚满血棕熊则大概率掉大量血甚至淘汰。若目标是「降低短期淘汰风险」，哪个选择更稳妥？",
         code: "方案A（抢烤鸡）：体力 +44，经验 +28，几乎无掉血风险\n方案B（硬刚满血熊）：大概率掉血 -60，淘汰风险高",
         options: [
-          { text: "方案 A（优先抢烤鸡），收益稳定且短期淘汰风险低", ok: true },
-          { text: "方案 B（追满血熊），打架永远最稳", ok: false, hint: "目标是降低短期淘汰风险，掉 60 血很可能直接出局，远不如先吃烤鸡发育！" },
-          { text: "两者风险完全相同", ok: false, hint: "一个稳赚血量和经验，一个面临高额掉血出局风险，差距非常大！" }
+          { text: "方案 A（抢烤鸡），收益稳定风险低", ok: true },
+          { text: "方案 B（硬刚熊），打架收益更稳妥", ok: false, hint: "目标是降低短期淘汰风险，掉 60 血很可能直接出局，远不如先吃烤鸡发育！" },
+          { text: "两者风险与收益相当，可以任选其一", ok: false, hint: "一个稳赚血量和经验，一个面临高额掉血出局风险，差距非常大！" }
         ],
         explain: "把「抢烤鸡」排在普通硬刚前面，是在明确「降风险、稳发育」目标后做出的高优先级排序。",
         steps: [
@@ -210,9 +210,9 @@ const STAGE_REVIEWS = {
         prompt: "当前体力 23%，附近有食物。第 #1 条是「有食物就吃」，第 #2 条是「体力 < 30% 撤退」。只允许交换一次顺序，怎样让它在 23% 时撤退，同时在体力 80% 时仍然吃食物？",
         code: "# 当前规则顺序：\n#1 如果 附近有食物   → 寻找食物\n#2 如果 生命值 < 30% → 撤退开溜",
         options: [
-          { text: "保持顺序不变，只把 30% 改成 50%", ok: false, hint: "只要 #1「附近有食物」还排在前面，看到食物就会截断 #2，改成 99% 也照样不会撤退！" },
-          { text: "把 #2「生命值 < 30% 撤退」交换到 #1，再用「23%有食物」和「80%有食物」两组输入验证", ok: true },
-          { text: "直接删掉「寻找食物」规则", ok: false, hint: "删掉后体力 80% 时也不会去吃食物了，不符合题目要求哦！" }
+          { text: "保持顺序不变，把 30% 改为 50%", ok: false, hint: "只要 #1「附近有食物」还排在前面，看到食物就会截断 #2，改成 99% 也照样不会撤退！" },
+          { text: "把 #2 撤退调到 #1，保留两条规则", ok: true },
+          { text: "直接删掉 #1 觅食，只保留 #2 撤退", ok: false, hint: "删掉后体力 80% 时也不会去吃食物了，不符合题目要求哦！" }
         ],
         explain: "调换后：23% 有食物时命中 #1 撤退；80% 有食物时 #1 为 False 落入 #2 吃食物；边界 30% 时 30 < 30 为 False 也会吃食物！",
         steps: [
@@ -226,9 +226,9 @@ const STAGE_REVIEWS = {
         prompt: "你修好了一个 Bug，想确认这次修改真的让策略变强，而不是「刚好碰上一张简单地图」。最科学的验证做法是？",
         code: "# 修改前：v1 规则（随机种子 #202620 存活 14s）\n# 修改后：v2 规则",
         options: [
-          { text: "随便随机开一把新地图，赢了就说明一定变强了", ok: false, hint: "新地图刷出烤鸡在你脚下也能赢，无法证明是代码修改带来的提升！" },
-          { text: "先在相同种子 #202620 上做回归对比，再跑多组随机种子检验是否普遍变强", ok: true },
-          { text: "看代码行数变多了，就说明一定更强", ok: false, hint: "代码行数多不等于逻辑更优，冗余规则甚至可能互相冲突！" }
+          { text: "随便开一局新地图，赢了即说明变强", ok: false, hint: "新地图刷出烤鸡在你脚下也能赢，无法证明是代码修改带来的提升！" },
+          { text: "先同种子回归对比，再跑多种子检验", ok: true },
+          { text: "对比修改前后代码，行数更多即更强", ok: false, hint: "代码行数多不等于逻辑更优，冗余规则甚至可能互相冲突！" }
         ],
         explain: "先「同种子回归测试」验证 Bug 确实修好，再「多种子批量测试」防止过拟合单张地图——这是软件工程黄金标准！",
         steps: [
@@ -269,9 +269,9 @@ const STAGE_REVIEWS = {
         prompt: "某同学同时把 FLEE_HP 设成 65%（高于一半血就跑），又把 CHASE_HP 设成 80%（敌人掉点血就追），且逃跑排在追击前面。对局中会出现什么现象？",
         code: "elif pet.hp_pct < 65:    return flee_edge()\nelif enemy.hp_pct < 80:  return chase_weak()",
         options: [
-          { text: "只要对拼掉到 65% 以下就立刻放弃追击转身开溜，经常把残血对手放跑", ok: true },
-          { text: "会一直追死对手绝不撤退", ok: false, hint: "逃跑排在追击前面，一旦自己血量降到 65% 以下，逃跑就会接管控制权！" },
-          { text: "两个参数互相抵消，原地不动", ok: false, hint: "不会不动，而是刚冲上去挨两下打就触发 65% 逃跑线撤退了！" }
+          { text: "血量跌破 65% 就中断追击并撤退", ok: true },
+          { text: "锁定残血后一直追到淘汰绝不撤退", ok: false, hint: "逃跑排在追击前面，一旦自己血量降到 65% 以下，逃跑就会接管控制权！" },
+          { text: "两个条件互相抵消导致角色原地发呆", ok: false, hint: "不会不动，而是刚冲上去挨两下打就触发 65% 逃跑线撤退了！" }
         ],
         explain: "参数不是孤立存在的：过高的逃跑线会打断激进的追击线，导致「敢追但不敢收尾」的策略内耗。",
         steps: [
@@ -285,9 +285,9 @@ const STAGE_REVIEWS = {
         prompt: "观察下面这套高阶积木策略：在【比赛第 15 秒、场上剩 18 人、附近有 2 个敌人、自身满血】时，小动物会执行哪条动作？",
         code: "1. 如果 附近敌人 >= 2 个 → 远离撤退\n2. 如果 开局前 20 秒     → 寻找食物发育\n3. 如果 剩余动物 <= 5 只 → 追击残血",
         options: [
-          { text: "寻找食物发育（因为在第 15 秒，处于开局前 20 秒）", ok: false, hint: "别忘了先查第 1 条！附近有 2 个敌人已经满足 >= 2 个了！" },
-          { text: "远离撤退（被 2 个敌人包夹，优先保命避战）", ok: true },
-          { text: "追击残血", ok: false, hint: "场上还剩 18 人，不满足 <= 5 只的条件。" }
+          { text: "寻找食物发育", ok: false, hint: "别忘了先查第 1 条！附近有 2 个敌人已经满足 >= 2 个了！" },
+          { text: "远离敌人撤退", ok: true },
+          { text: "追击残血对手", ok: false, hint: "场上还剩 18 人，不满足 <= 5 只的条件。" }
         ],
         explain: "虽然处于前 20 秒发育期，但第 1 条「防被多人包夹」优先级更高，避免了前期被集火淘汰——这正是高阶智能体的精细分层！",
         steps: [
@@ -312,9 +312,9 @@ const STAGE_REVIEWS = {
         prompt: "为了研究「大橘猫」和「小狐狸」谁更适合火山岛，小明用大橘猫配【苟活策略】跑草坪，用小狐狸配【强攻策略】跑火山岛。这个对比实验公平吗？",
         code: "实验组 A：大橘猫 + 苟活策略 + 阳光草坪\n实验组 B：小狐狸 + 强攻策略 + 甜甜火山岛",
         options: [
-          { text: "公平，谁赢了就说明谁更强", ok: false, hint: "这里同时改变了物种、策略、地图 3 个变量，根本分不清是谁起了作用！" },
-          { text: "不公平，违背了「控制变量法」，应固定相同场地与相同策略，只改变动物种类", ok: true },
-          { text: "只要多跑 100 场就公平了", ok: false, hint: "实验设计本身存在混杂变量，跑再多场也无法剥离物种与场地的各自影响！" }
+          { text: "公平，最终谁名次高就说明谁更适合", ok: false, hint: "这里同时改变了物种、策略、地图 3 个变量，根本分不清是谁起了作用！" },
+          { text: "不公平，同时改了物种、策略与场地", ok: true },
+          { text: "多跑满 100 场取平均就能消除差异", ok: false, hint: "实验设计本身存在混杂变量，跑再多场也无法剥离物种与场地的各自影响！" }
         ],
         explain: "控制变量是科学实验的底线：每次只改变你想研究的自变量，其余条件严格保持一致。",
         steps: [
@@ -328,9 +328,9 @@ const STAGE_REVIEWS = {
         prompt: "两位同学在【AI 策略实验室】各跑了 5 场 16 人对局，名次如下。请算出平均排名，并判断哪个结论有数据支持？",
         code: "策略甲（高风险强攻）名次：[1, 16, 2, 16, 15]\n策略乙（稳健运营）  名次：[5,  6, 7,  6,  6]",
         options: [
-          { text: "甲平均第 10 名、乙平均第 6 名；若目标「稳进前八」乙表现更稳，且不能仅凭 5 场就断定甲以后夺冠概率一定更高", ok: true },
-          { text: "甲拿过第 1 名，所以甲平均排名一定比乙更好", ok: false, hint: "算一下均值：甲 = (1+16+2+16+15)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
-          { text: "两人平均排名一样，没有区别", ok: false, hint: "均值不同（10 vs 6），波动幅度也天差地别！" }
+          { text: "甲均第 10、乙均第 6；稳进前八乙更稳", ok: true },
+          { text: "甲均第 6、乙均第 10；甲拿过第一更稳", ok: false, hint: "算一下均值：甲 = (1+16+2+16+15)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
+          { text: "甲乙平均排名相同，五场表现没有差异", ok: false, hint: "均值不同（10 vs 6），波动幅度也天差地别！" }
         ],
         explain: "均值看整体期望，波动看风险，且 5 场小样本不能直接外推长期夺冠概率——评价算法既要明确优化目标，也要看样本量！",
         steps: [
@@ -344,9 +344,9 @@ const STAGE_REVIEWS = {
         prompt: "在第 28 关同一张迷雾地图下，柯基调高逃跑线后，撤退规则被选中的步数从 0 步增加到 171 步，但名次仍为第 4。下列哪项结论有数据支持？",
         code: "Seed #202628（迷雾林 · 柯基）：\n逃跑线 15% -> 撤退执行   0 步，本局第 4 名\n逃跑线 95% -> 撤退执行 171 步，本局第 4 名",
         options: [
-          { text: "修改确实改变了程序的内部执行过程，只是在这单场比赛里的最终名次未变", ok: true },
-          { text: "修改对程序没有任何影响，因为两次名次都是第 4", ok: false, hint: "执行步数从 0 步变成了 171 步！程序内部行为已经明显改变，不能只看名次！" },
-          { text: "这套参数在所有地图上都能稳定拿到第 4 名", ok: false, hint: "这里只有单张地图单次种子的数据，不能过度推断到所有地图！" }
+          { text: "修改改变了内部执行过程，单局名次未变", ok: true },
+          { text: "两次名次都是第 4，说明修改没有任何作用", ok: false, hint: "执行步数从 0 步变成了 171 步！程序内部行为已经明显改变，不能只看名次！" },
+          { text: "说明这套参数在所有地图都能稳定拿第 4", ok: false, hint: "这里只有单张地图单次种子的数据，不能过度推断到所有地图！" }
         ],
         explain: "名次没变 ≠ 程序没变！学会区分「内部执行过程」和「外部单次结果」，并在多组新种子上对比两版策略，才是真正的科学实证！",
         steps: [
@@ -361,6 +361,13 @@ const STAGE_REVIEWS = {
 
 // Interactive mini-animation HTML + lightweight tick updater for each chapter!
 let stageAnimTimer = null;
+let stageQuizCooldownTimer = null;
+function clearStageQuizCooldown() {
+  if (stageQuizCooldownTimer) {
+    clearInterval(stageQuizCooldownTimer);
+    stageQuizCooldownTimer = null;
+  }
+}
 
 function buildStageAnimationHTML(animType) {
   if (animType === "flow_priority") {
@@ -560,6 +567,12 @@ function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
       return;
     }
 
+    clearStageQuizCooldown();
+    const shuffledStageOpts = typeof shuffleQuizOptions === "function"
+      ? shuffleQuizOptions(q.options)
+      : q.options.map((o, idx) => ({ ...o, _origIdx: idx }));
+    let wrongClicksOnCurrent = 0;
+
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <span class="stage-tag">${rev.badge}</span>
@@ -578,20 +591,20 @@ function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
         <pre style="background:#1e1b2e;color:#e2e8f0;padding:10px 12px;border-radius:11px;font-family:var(--mono);font-size:12.8px;overflow-x:auto;margin:0 0 9px;white-space:pre-wrap;">${escapeHtml(q.code)}</pre>
         <div id="sr-fb" style="display:none;margin-bottom:8px;" class="mission-banner"></div>
         <div class="choice-stack" id="sr-opts">
-          ${q.options.map((o, i) => `
+          ${shuffledStageOpts.map((o, i) => `
             <button class="choice-card" data-oi="${i}" style="padding:10px 13px;font-size:14px;">
               <span class="choice-icon">${["A", "B", "C"][i]}</span>
-              <span>${o.text}</span>
+              <span>${escapeHtml(o.text)}</span>
             </button>
           `).join("")}
         </div>
         ${(typeof platformSession !== "undefined" && platformSession.isTeacher) ? (() => {
-          const okIdx = q.options.findIndex(o => o.ok);
+          const okIdx = shuffledStageOpts.findIndex(o => o.ok);
           const ansLetter = ["A", "B", "C"][okIdx] || "";
-          const ansText = q.options[okIdx]?.text || "";
+          const ansText = shuffledStageOpts[okIdx]?.text || "";
           return `
             <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;">
-              <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与思考步骤）</summary>
+              <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，自动对齐当前乱序字母）</summary>
               <div style="margin-top:6px;line-height:1.65;color:#422006;">
                 <div><b>✅ 正确答案：${ansLetter}.</b> ${escapeHtml(ansText)}</div>
                 <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>${(q.steps || []).map(s => escapeHtml(s)).join("<br/>")}</div>
@@ -607,28 +620,51 @@ function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
 
     startStageAnimation(rev.animType);
 
-    body.querySelectorAll("#sr-opts button").forEach(btn => {
+    const optBtns = [...body.querySelectorAll("#sr-opts button")];
+    optBtns.forEach(btn => {
       btn.onclick = () => {
-        const opt = q.options[parseInt(btn.dataset.oi, 10)];
+        if (btn.disabled) return;
+        const opt = shuffledStageOpts[parseInt(btn.dataset.oi, 10)];
         const fb = document.getElementById("sr-fb");
         if (opt.ok) {
+          clearStageQuizCooldown();
           if (!hadWrongOnCurrent) firstTryCorrect++;
           btn.classList.add("selected");
-          body.querySelectorAll("#sr-opts button").forEach(b => { b.disabled = true; });
+          optBtns.forEach(b => { b.disabled = true; });
           fb.style.display = "block";
           fb.className = "mission-banner info";
           fb.innerHTML = `✅ <b>答对啦！</b>${q.explain}`;
           document.getElementById("sr-next-wrap").style.display = "block";
           document.getElementById("btn-sr-next").onclick = () => {
+            clearStageQuizCooldown();
             qIdx++; hadWrongOnCurrent = false; renderStep();
           };
           sfx.win();
         } else {
           hadWrongOnCurrent = true;
+          wrongClicksOnCurrent++;
           btn.classList.add("wrong");
-          fb.style.display = "block";
-          fb.className = "mission-banner feedback-err";
-          fb.innerHTML = `🤔 再推演一下：${opt.hint}`;
+          btn.dataset.pickedWrong = "1";
+          const coolSec = wrongClicksOnCurrent >= 2 ? 7 : 4;
+          optBtns.forEach(b => { b.disabled = true; });
+          let left = coolSec;
+          const renderCoolMsg = () => {
+            fb.style.display = "block";
+            fb.className = "mission-banner feedback-err";
+            fb.innerHTML = left > 0
+              ? `🤔 再推演一下：${escapeHtml(opt.hint || "")}<br/><span style="color:#92400e;">⏳ 请先读懂错因，<b>${left} 秒</b>后可重新选择…</span>`
+              : `🤔 提示回顾：${escapeHtml(opt.hint || "")}<br/><span style="color:#15803d;">✅ 冷静期结束，现在可以重新选择！</span>`;
+          };
+          renderCoolMsg();
+          clearStageQuizCooldown();
+          stageQuizCooldownTimer = setInterval(() => {
+            left--;
+            renderCoolMsg();
+            if (left <= 0) {
+              clearStageQuizCooldown();
+              optBtns.forEach(b => { if (b.dataset.pickedWrong !== "1") b.disabled = false; });
+            }
+          }, 1000);
           sfx.oops();
         }
       };
@@ -732,6 +768,7 @@ function pauseStageReviewForMatch() {
   if (modal && modal.classList.contains("open") && activeStageReviewSession) {
     pausedStageReviewSession = { ...activeStageReviewSession };
     clearInterval(stageAnimTimer);
+    clearStageQuizCooldown();
     modal.classList.remove("open");
   }
 }
@@ -749,6 +786,7 @@ function bindStageReviewControls() {
   if (closeBtn) {
     closeBtn.onclick = () => {
       clearInterval(stageAnimTimer);
+      clearStageQuizCooldown();
       document.getElementById("stage-review-modal").classList.remove("open");
       const sess = activeStageReviewSession;
       activeStageReviewSession = null;

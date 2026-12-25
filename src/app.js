@@ -684,6 +684,7 @@ function openCodePeekModal(codeFn) {
 }
 
 function switchView(viewName) {
+  clearQuizCooldown();
   state.view = viewName;
   document.getElementById("result-modal").classList.remove("open");
   document.getElementById("biome-modal").classList.remove("open");
@@ -892,22 +893,492 @@ function renderAdoptLevel(card, lvl, headerHtml) {
   document.getElementById("btn-adopt-start").onclick = () => launchLevelBattle(lvl);
 }
 
-// --- Type 2: Quiz Unlock ---
+let quizCooldownTimer = null;
+
+function clearQuizCooldown() {
+  if (quizCooldownTimer) {
+    clearInterval(quizCooldownTimer);
+    quizCooldownTimer = null;
+  }
+}
+
+function shuffleQuizOptions(options) {
+  const arr = (options || []).map((o, idx) => ({ ...o, _origIdx: idx }));
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function finishQuizViaVerify(lvl, guided = false) {
+  clearQuizCooldown();
+  markLevelCompleted(lvl.id);
+  sfx.win();
+  openBigModal({
+    emoji: guided ? "💡" : "✅",
+    title: guided ? "引导验证完成！" : "动手验证通过！",
+    unlockText: lvl.unlockText || "",
+    msgType: "good",
+    msg: `${guided ? "你已跟着程序演示走通了每一步：" : "你亲手验证了底层逻辑："}${escapeHtml(lvl.correctExplain || lvl.takeaway || "")}`,
+    codeFn: () => getLevelCodeCard(lvl),
+    buttons: [nextLevelButton(lvl.id)]
+  });
+}
+
+// Interactive post-error verification tasks (Item 4: no guessing on original 3-choice!)
+function renderQuizVerifyTask(box, lvl) {
+  const kind = lvl.verifyTask?.kind;
+  box.style.display = "block";
+  let wrongTries = 0;
+  let coolLeft = 3;
+  let activeReadyLabel = "▶ 验证";
+
+  const syncCooldownBtn = () => {
+    const b = document.getElementById("qv-run-btn");
+    if (!b) return;
+    if (coolLeft > 0) {
+      b.disabled = true;
+      b.textContent = `⏳ 请先看上方解析 (${coolLeft}s)`;
+    } else {
+      b.disabled = false;
+      b.textContent = activeReadyLabel;
+    }
+  };
+  const beginVerifyCooldown = (readyLabel) => {
+    activeReadyLabel = readyLabel;
+    clearQuizCooldown();
+    syncCooldownBtn();
+    quizCooldownTimer = setInterval(() => {
+      coolLeft--;
+      syncCooldownBtn();
+      if (coolLeft <= 0) clearQuizCooldown();
+    }, 1000);
+  };
+
+  if (kind === "l2_click_line") {
+    let picked = null;
+    const lines = [
+      { n: 1, text: "def 思考(萌兽):" },
+      { n: 2, text: "    # 脚边现在出现了草莓" },
+      { n: 3, text: "    return 吃草莓()" }
+    ];
+    const paint = () => {
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：把函数体换成 <code>return 吃草莓()</code> 后，请点出真正决定萌兽动作的那一行并运行！</div>
+        <div style="background:#1e1b2e;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;">
+          ${lines.map(l => `
+            <button type="button" class="qv-line" data-ln="${l.n}" style="text-align:left;font-family:var(--mono);font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer;border:2px solid ${picked === l.n ? "#fbbf24" : (wrongTries > 0 && l.n === 3 ? "#34d399" : "#334155")};background:${picked === l.n ? "#312e81" : "#0f172a"};color:#f8fafc;">
+              <span style="color:#94a3b8;margin-right:8px;">${l.n}:</span>${escapeHtml(l.text)}${wrongTries > 0 && l.n === 3 ? "  ← 提示：点这一行" : ""}
+            </button>
+          `).join("")}
+        </div>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;"></div>
+        <div style="margin-top:10px;text-align:center;">
+          <button type="button" class="btn btn-green" id="qv-run-btn">▶ 运行验证</button>
+        </div>
+      `;
+      box.querySelectorAll(".qv-line").forEach(b => {
+        b.onclick = () => { picked = parseInt(b.dataset.ln, 10); paint(); sfx.eat(false); };
+      });
+      const runBtn = document.getElementById("qv-run-btn");
+      runBtn.onclick = () => {
+        const fb = document.getElementById("qv-fb");
+        if (!picked) { fb.textContent = "请先点击上面代码中的某一行！"; sfx.oops(); return; }
+        if (picked === 3) {
+          finishQuizViaVerify(lvl, wrongTries > 0);
+        } else {
+          wrongTries++;
+          paint();
+          document.getElementById("qv-fb").textContent = picked === 1
+            ? "第 1 行只是函数名字定义，并不直接返回动作；请找带 return 的那一行！"
+            : "第 2 行以 # 开头是注释，电脑会直接跳过注释；请找带 return 的那一行！";
+          sfx.oops();
+        }
+      };
+      syncCooldownBtn();
+    };
+    activeReadyLabel = "▶ 运行验证";
+    paint();
+    beginVerifyCooldown("▶ 运行验证");
+    return;
+  }
+
+  if (kind === "l7_pair_boundary") {
+    let ans34 = "", ans35 = "";
+    let sliderMode = false;
+    let sliderVal = 34;
+    let movedTo35 = false;
+
+    const paint = () => {
+      if (sliderMode) {
+        const isRetreat = sliderVal < 35;
+        box.innerHTML = `
+          <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🧭 逐步推演：把体力滑块从 34 拖到 35，亲眼观察高亮执行行何时切换！</div>
+          <div style="background:#1e1b2e;color:#f8fafc;border-radius:12px;padding:10px 12px;font-family:var(--mono);font-size:13.5px;line-height:1.7;">
+            <div style="padding:3px 8px;border-radius:6px;background:${isRetreat ? "#065f46" : "transparent"};">if 萌兽体力 <span style="background:#f59e0b;color:#111;padding:0 5px;border-radius:4px;font-weight:900;">&lt;</span> 35:  # ${sliderVal} &lt; 35 为 ${isRetreat ? "True ✅" : "False ❌"}</div>
+            <div style="padding:3px 8px;border-radius:6px;background:${isRetreat ? "#047857" : "transparent"};">    return 绕边撤退() ${isRetreat ? " ← 当前执行" : ""}</div>
+            <div style="padding:3px 8px;border-radius:6px;background:${!isRetreat ? "#065f46" : "transparent"};">elif 附近有草莓:    # 固定为 True</div>
+            <div style="padding:3px 8px;border-radius:6px;background:${!isRetreat ? "#047857" : "transparent"};">    return 吃草莓()   ${!isRetreat ? " ← 当前执行" : ""}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:10px;justify-content:center;font-weight:900;">
+            <span>34%</span>
+            <input type="range" id="qv-l7-slider" min="34" max="35" step="1" value="${sliderVal}" style="width:180px;" />
+            <span>35%</span>
+            <span style="color:#b45309;">当前：${sliderVal}% → ${isRetreat ? "绕边撤退" : "吃草莓"}</span>
+          </div>
+          <div style="margin-top:10px;text-align:center;">
+            <button type="button" class="btn btn-green" id="qv-l7-done" ${movedTo35 ? "" : "disabled"}>${movedTo35 ? "✅ 看清 < 边界切换了，继续 →" : "请拖动滑块到 35% 观察切换"}</button>
+          </div>
+        `;
+        document.getElementById("qv-l7-slider").oninput = e => {
+          sliderVal = parseInt(e.target.value, 10);
+          if (sliderVal === 35) movedTo35 = true;
+          paint();
+          sfx.eat(false);
+        };
+        document.getElementById("qv-l7-done").onclick = () => finishQuizViaVerify(lvl, true);
+        return;
+      }
+
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：固定「附近有草莓 = True」，注意比较符号 <span style="background:#fde68a;color:#92400e;padding:1px 7px;border-radius:6px;font-family:var(--mono);">&lt;</span>，为两张卡分别选出结果！</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px;">
+            <div style="font-weight:900;margin-bottom:6px;">卡片 A：体力 = 34%</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm ${ans34 === "flee" ? "btn-green" : ""} qv-p34" data-v="flee">绕边撤退</button>
+              <button type="button" class="btn btn-sm ${ans34 === "berry" ? "btn-green" : ""} qv-p34" data-v="berry">吃草莓</button>
+            </div>
+          </div>
+          <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px;">
+            <div style="font-weight:900;margin-bottom:6px;">卡片 B：体力 = 35%</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm ${ans35 === "flee" ? "btn-green" : ""} qv-p35" data-v="flee">绕边撤退</button>
+              <button type="button" class="btn btn-sm ${ans35 === "berry" ? "btn-green" : ""} qv-p35" data-v="berry">吃草莓</button>
+            </div>
+          </div>
+        </div>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;"></div>
+        <div style="margin-top:10px;text-align:center;">
+          <button type="button" class="btn btn-green" id="qv-run-btn">▶ 检查配对结果</button>
+        </div>
+      `;
+      box.querySelectorAll(".qv-p34").forEach(b => { b.onclick = () => { ans34 = b.dataset.v; paint(); sfx.eat(false); }; });
+      box.querySelectorAll(".qv-p35").forEach(b => { b.onclick = () => { ans35 = b.dataset.v; paint(); sfx.eat(false); }; });
+      document.getElementById("qv-run-btn").onclick = () => {
+        const fb = document.getElementById("qv-fb");
+        if (!ans34 || !ans35) { fb.textContent = "请把 34% 和 35% 两张卡都选完再检查！"; sfx.oops(); return; }
+        if (ans34 === "flee" && ans35 === "berry") {
+          finishQuizViaVerify(lvl, false);
+        } else {
+          wrongTries++;
+          sliderMode = true;
+          paint();
+          sfx.oops();
+        }
+      };
+      syncCooldownBtn();
+    };
+    activeReadyLabel = "▶ 检查配对结果";
+    paint();
+    beginVerifyCooldown("▶ 检查配对结果");
+    return;
+  }
+
+  if (kind === "l12_hp_cap") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：体力上限 100，现在体力设为 <b>90</b>，吃一口 +26 点的小鱼干，实际增加了多少点？</div>
+      <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px 12px;">
+        <div style="height:22px;background:#efe2ce;border-radius:999px;overflow:hidden;position:relative;margin-bottom:8px;">
+          <div id="qv-hp-fill" style="height:100%;width:90%;background:#22c55e;transition:width 0.45s ease;"></div>
+        </div>
+        <div id="qv-hp-lbl" style="font-family:var(--mono);font-size:13.5px;font-weight:900;color:#475569;">当前体力：90 / 100（小鱼干理论回复 +26）</div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <span style="font-weight:900;">实际增加点数：</span>
+        <input type="number" id="qv-l12-in" min="0" max="100" placeholder="填数字" style="width:90px;padding:6px 8px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" />
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 运行血条动画验证</button>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const val = parseInt(document.getElementById("qv-l12-in").value, 10);
+      const fb = document.getElementById("qv-fb");
+      if (isNaN(val)) { fb.textContent = "请先输入一个整数！"; sfx.oops(); return; }
+      if (val === 10) {
+        document.getElementById("qv-hp-fill").style.width = "100%";
+        document.getElementById("qv-hp-lbl").textContent = "验证结果：90 → 100（实际 +10 点，另外 16 点超出上限被浪费！）";
+        runBtn.disabled = true;
+        setTimeout(() => finishQuizViaVerify(lvl, wrongTries > 0), 650);
+      } else {
+        wrongTries++;
+        fb.textContent = "再算一下：体力最多到 100，min(100, 90 + 26) = 100，所以实际增加 100 - 90 = 10 点！请填入 10 再运行验证。";
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 运行血条动画验证");
+    return;
+  }
+
+  if (kind === "l17_fix_branch") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：现在对手体力 = 10，请<b>只修改第 1 行条件</b>，让第 4 行「追拍残血()」真正被执行一次！</div>
+      <div style="background:#1e1b2e;color:#f8fafc;border-radius:12px;padding:10px 12px;font-family:var(--mono);font-size:13.5px;line-height:1.8;">
+        <div id="qv-17-l1" style="padding:2px 6px;border-radius:6px;">1: if <select id="qv-17-sel" style="padding:2px 6px;border-radius:6px;font-weight:900;"><option value="true">永远成立 (True)</option><option value="false">永不成立 (False)</option></select>:</div>
+        <div id="qv-17-l2" style="padding:2px 6px;border-radius:6px;">2:     吃草莓()</div>
+        <div id="qv-17-l3" style="padding:2px 6px;border-radius:6px;">3: elif 对手体力 &lt; 40:  # 10 &lt; 40 为 True</div>
+        <div id="qv-17-l4" style="padding:2px 6px;border-radius:6px;">4:     追拍残血()</div>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+      <div style="margin-top:10px;text-align:center;">
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 单步运行</button>
+      </div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const v = document.getElementById("qv-17-sel").value;
+      const fb = document.getElementById("qv-fb");
+      if (v === "false") {
+        document.getElementById("qv-17-l1").style.background = "#475569";
+        document.getElementById("qv-17-l2").style.background = "transparent";
+        document.getElementById("qv-17-l3").style.background = "#065f46";
+        document.getElementById("qv-17-l4").style.background = "#047857";
+        fb.style.color = "#15803d";
+        fb.textContent = "✅ 第 1 行跳过 → 第 3 行成立 → 第 4 行「追拍残血()」成功执行！";
+        runBtn.disabled = true;
+        setTimeout(() => finishQuizViaVerify(lvl, wrongTries > 0), 650);
+      } else {
+        wrongTries++;
+        document.getElementById("qv-17-l1").style.background = "#991b1b";
+        document.getElementById("qv-17-l2").style.background = "#7f1d1d";
+        fb.textContent = "第 1 行仍是「永远成立」，程序执行完第 2 行就结束了！请把第 1 行下拉框改成「永不成立 (False)」再单步运行。";
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 单步运行");
+    return;
+  }
+
+  if (kind === "l21_range_line") {
+    let picked = null;
+    const paint = () => {
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：设棕熊射程 <b>2 格</b>、小狐狸射程 <b>5 格</b>（均含端点）。请在数轴上选一个「狐狸打得到熊、熊打不到狐狸」的整数距离！</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;">
+          ${[1, 2, 3, 4, 5, 6].map(d => {
+            const safeHint = wrongTries > 0 && d >= 3 && d <= 5;
+            return `<button type="button" class="btn ${picked === d ? "btn-green" : (safeHint ? "btn-sky" : "")} qv-dist" data-d="${d}" style="min-width:68px;">${d} 格</button>`;
+          }).join("")}
+        </div>
+        <div style="font-size:12.8px;color:#64748b;text-align:center;">🐻 棕熊能打到：1~2 格 ｜ 🦊 小狐狸能打到：1~5 格</div>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+        <div style="margin-top:10px;text-align:center;">
+          <button type="button" class="btn btn-green" id="qv-run-btn">▶ 确认距离</button>
+        </div>
+      `;
+      box.querySelectorAll(".qv-dist").forEach(b => {
+        b.onclick = () => { picked = parseInt(b.dataset.d, 10); paint(); sfx.eat(false); };
+      });
+      document.getElementById("qv-run-btn").onclick = () => {
+        const fb = document.getElementById("qv-fb");
+        if (!picked) { fb.textContent = "请先在数轴上点选一个整数距离！"; sfx.oops(); return; }
+        if (picked >= 3 && picked <= 5) {
+          finishQuizViaVerify(lvl, wrongTries > 0);
+        } else {
+          wrongTries++;
+          paint();
+          document.getElementById("qv-fb").textContent = picked <= 2
+            ? `距离 ${picked} 格在棕熊 2 格射程内，小狐狸会挨打！请从大于 2 且不超过 5 的安全区（3、4、5 格）选一个。`
+            : "距离 6 格超出了小狐狸 5 格射程，打不到棕熊！请从 3、4、5 格里选一个。";
+          sfx.oops();
+        }
+      };
+      syncCooldownBtn();
+    };
+    activeReadyLabel = "▶ 确认距离";
+    paint();
+    beginVerifyCooldown("▶ 确认距离");
+    return;
+  }
+
+  if (kind === "l23_level_input") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：条件为 <code>enemy.level &gt; pet.level</code>，现在固定自己为 <b>3 级</b>，会触发撤退的<b>最低对手等级</b>是多少？</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <span style="font-weight:900;">最低触发对手等级：Lv.</span>
+        <input type="number" id="qv-l23-in" min="1" max="10" placeholder="填整数" style="width:86px;padding:6px 8px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" />
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 验证条件</button>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const val = parseInt(document.getElementById("qv-l23-in").value, 10);
+      const fb = document.getElementById("qv-fb");
+      if (isNaN(val)) { fb.textContent = "请先填入一个整数等级！"; sfx.oops(); return; }
+      if (val === 4) {
+        finishQuizViaVerify(lvl, wrongTries > 0);
+      } else {
+        wrongTries++;
+        fb.textContent = val === 3
+          ? "3 > 3 为 False，同级不会撤退！严格大于 3 的最小整数是 4，请填入 4 验证。"
+          : `代入检验：${val} > 3 ${val > 3 ? "虽然成立，但不是最低等级" : "不成立"}；比 3 严格高一级的最低整数是 4！`;
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 验证条件");
+    return;
+  }
+
+  if (kind === "l27_control_var") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：请<b>只修改实验乙的一个数字</b>，使甲、乙两组控制变量，只保留「回血」差异！</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+        <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px;font-size:14px;">
+          <div style="font-weight:900;margin-bottom:6px;">实验甲（基准组）</div>
+          <div>移速：<b>0.78</b></div>
+          <div>回血：<b>1.15</b></div>
+        </div>
+        <div style="background:#fff;border:2px solid #c4b5fd;border-radius:12px;padding:10px;font-size:14px;">
+          <div style="font-weight:900;margin-bottom:6px;">实验乙（请只改一个数）</div>
+          <div style="margin-bottom:6px;">移速：<input type="number" step="0.01" id="qv-27-spd" value="1.00" style="width:76px;padding:3px 6px;border:1.5px solid #c4b5fd;border-radius:8px;font-weight:900;" /></div>
+          <div>回血：<input type="number" step="0.01" id="qv-27-heal" value="1.85" style="width:76px;padding:3px 6px;border:1.5px solid #c4b5fd;border-radius:8px;font-weight:900;" /></div>
+        </div>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+      <div style="margin-top:10px;text-align:center;">
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 验证对照实验</button>
+      </div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const spd = parseFloat(document.getElementById("qv-27-spd").value);
+      const heal = parseFloat(document.getElementById("qv-27-heal").value);
+      const fb = document.getElementById("qv-fb");
+      const spdOk = Math.abs(spd - 0.78) < 0.001;
+      const healOk = Math.abs(heal - 1.85) < 0.001;
+      if (spdOk && healOk) {
+        finishQuizViaVerify(lvl, wrongTries > 0);
+      } else {
+        wrongTries++;
+        fb.textContent = !healOk
+          ? "要保留回血差异（1.15 vs 1.85），请不要修改乙的回血（保持 1.85），只把乙的移速改成 0.78！"
+          : "两组移速仍不一致（0.78 vs " + spd + "），请把乙的移速改成与甲相同的 0.78！";
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 验证对照实验");
+    return;
+  }
+
+  if (kind === "l29_maximin") {
+    const rows = lvl.quizTable.rows;
+    const pickedMins = [false, false, false];
+    let step = 1; // 1: pick each row's minimum; 2: pick the largest of the 3 minimums
+
+    const paint = () => {
+      const allMinsFound = pickedMins.every(Boolean);
+      if (allMinsFound) step = 2;
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">
+          ${step === 1
+            ? "🔬 动手验证（第 1/2 步）：请先在下面表格中，分别点出甲、乙、丙<b>每一行的最低存活时间</b>！"
+            : "🔬 动手验证（第 2/2 步）：三行的最低值已标出（22、29、34），请点击<b>其中最大的一个</b>！"}
+        </div>
+        <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;text-align:center;font-size:14px;">
+          <thead>
+            <tr style="background:#f5ead6;color:#5a4632;">
+              ${lvl.quizTable.headers.map(h => `<th style="padding:7px;">${escapeHtml(h)}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, ri) => `
+              <tr style="border-bottom:1px solid #f0e3ce;">
+                <td style="padding:7px;font-weight:900;">${escapeHtml(r.name)}</td>
+                ${r.vals.map((v, ci) => {
+                  const isMinCell = ci === r.minIdx;
+                  const marked = pickedMins[ri] && isMinCell;
+                  return `<td style="padding:6px;">
+                    <button type="button" class="btn btn-sm qv-cell ${marked ? "btn-green" : ""}" data-ri="${ri}" data-ci="${ci}" style="min-width:56px;font-family:var(--mono);${wrongTries > 0 && isMinCell && !marked ? "border-color:#f59e0b;background:#fef3c7;" : ""}">${v}</button>
+                  </td>`;
+                }).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+        <div style="margin-top:6px;font-size:12.5px;color:#64748b;text-align:center;">💡 选做思考：如果只比草坪单图，你会换成哪套策略？（答案：甲，55 秒）</div>
+      `;
+      box.querySelectorAll(".qv-cell").forEach(btn => {
+        btn.onclick = () => {
+          const ri = parseInt(btn.dataset.ri, 10);
+          const ci = parseInt(btn.dataset.ci, 10);
+          const fb = document.getElementById("qv-fb");
+          if (step === 1) {
+            if (ci === rows[ri].minIdx) {
+              pickedMins[ri] = true;
+              sfx.eat(true);
+              paint();
+            } else {
+              wrongTries++;
+              paint();
+              document.getElementById("qv-fb").textContent = `${rows[ri].name} 这一行三个数里最小的是 ${rows[ri].minVal}，请点选 ${rows[ri].minVal}！`;
+              sfx.oops();
+            }
+          } else {
+            if (ri === 2 && ci === rows[2].minIdx) {
+              finishQuizViaVerify(lvl, wrongTries > 0);
+            } else {
+              wrongTries++;
+              fb.textContent = "在三个已标绿的最低值（22、29、34）中，最大的是丙的 34 秒！请点选 34。";
+              sfx.oops();
+            }
+          }
+        };
+      });
+    };
+    paint();
+  }
+}
+
+// --- Type 2: Quiz Unlock (Single-Try Prediction + Post-Error Verification Task!) ---
 function renderQuizLevel(card, lvl, headerHtml) {
+  clearQuizCooldown();
+  const shuffledOpts = shuffleQuizOptions(lvl.options);
+  const letters = ["A", "B", "C"];
+  let answered = false;
+
+  const quizTableHtml = lvl.quizTable ? `
+    <table style="width:100%;border-collapse:collapse;background:#fff;border:2px solid #ecd9be;border-radius:12px;overflow:hidden;text-align:center;font-size:14.5px;margin-bottom:10px;">
+      <thead>
+        <tr style="background:#f5ead6;color:#5a4632;">
+          ${lvl.quizTable.headers.map(h => `<th style="padding:8px;">${escapeHtml(h)}</th>`).join("")}
+        </tr>
+      </thead>
+      <tbody>
+        ${lvl.quizTable.rows.map(r => `
+          <tr style="border-bottom:1px solid #f0e3ce;font-family:var(--mono);font-weight:800;">
+            <td style="padding:8px;font-family:inherit;font-weight:900;">${escapeHtml(r.name)}</td>
+            ${r.vals.map(v => `<td style="padding:8px;">${v}</td>`).join("")}
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  ` : "";
+
   const teacherHintHtml = platformSession.isTeacher ? (() => {
-    const okIdx = lvl.options.findIndex(o => o.ok);
-    const ans = lvl.options[okIdx];
-    const wrongs = lvl.options.filter(o => !o.ok);
+    const okIdx = shuffledOpts.findIndex(o => o.ok);
+    const ans = shuffledOpts[okIdx];
+    const wrongs = shuffledOpts.filter(o => !o.ok);
     return `
       <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;text-align:left;">
-        <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与讲题思路）</summary>
+        <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，自动对齐当前乱序字母）</summary>
         <div style="margin-top:6px;line-height:1.65;color:#422006;">
-          <div><b>✅ 正确答案：选项 ${["A", "B", "C"][okIdx] || ""} ·</b> ${escapeHtml(ans ? ans.text : "")}</div>
-          <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>
-            ① 先让学生读上方代码中的变量/条件顺序，独立预测分支走向。<br/>
-            ② 核心知识点：${escapeHtml(lvl.takeaway || "")}<br/>
-            ③ 误区纠偏：${wrongs.map(w => escapeHtml(w.hint || "")).filter(Boolean).join("；")}
-          </div>
+          <div><b>✅ 正确答案：选项 ${letters[okIdx] || ""} ·</b> ${escapeHtml(ans ? ans.text : "")}</div>
+          <div style="margin-top:4px;"><b>🧭 讲题依据：</b>${escapeHtml(lvl.correctExplain || lvl.takeaway || "")}</div>
+          <div style="margin-top:4px;"><b>误区点拨：</b>${wrongs.map(w => escapeHtml(w.hint || "")).filter(Boolean).join("；")}</div>
         </div>
       </details>
     `;
@@ -916,21 +1387,29 @@ function renderQuizLevel(card, lvl, headerHtml) {
   card.innerHTML = `
     ${headerHtml}
     ${lvl.promptCodeEn ? `<div id="lvl-prompt-code">${getPromptCodeCard(lvl)}</div>` : ""}
+    ${quizTableHtml}
     <div class="mission-banner feedback-err" id="quiz-feedback" style="display:none;"></div>
     <div class="choice-stack" id="quiz-options">
-      ${lvl.options.map((o, i) => `
+      ${shuffledOpts.map((o, i) => `
         <button class="choice-card" data-oi="${i}">
-          <span class="choice-icon">${o.icon}</span>
-          <span>${o.text}</span>
+          <span class="choice-icon">${letters[i]}</span>
+          <span>${escapeHtml(o.text)}</span>
         </button>
       `).join("")}
     </div>
+    <div id="quiz-verify-box" style="display:none;margin-top:12px;padding:12px 14px;background:#f5f3ff;border:2px solid #c4b5fd;border-radius:14px;text-align:left;"></div>
     ${teacherHintHtml}
   `;
 
-  card.querySelectorAll("#quiz-options button").forEach(btn => {
+  const optionBtns = [...card.querySelectorAll("#quiz-options button")];
+  optionBtns.forEach(btn => {
     btn.onclick = () => {
-      const opt = lvl.options[parseInt(btn.dataset.oi, 10)];
+      if (answered) return;
+      answered = true;
+      optionBtns.forEach(b => { b.disabled = true; });
+
+      const idx = parseInt(btn.dataset.oi, 10);
+      const opt = shuffledOpts[idx];
       const fb = document.getElementById("quiz-feedback");
       if (opt.ok) {
         btn.classList.add("selected");
@@ -938,18 +1417,24 @@ function renderQuizLevel(card, lvl, headerHtml) {
         sfx.win();
         openBigModal({
           emoji: "🎉",
-          title: "答对啦！",
+          title: "预测正确！",
           unlockText: lvl.unlockText || "",
           msgType: "good",
-          msg: `太聪明了！你一眼看穿了底层逻辑！`,
+          msg: escapeHtml(lvl.correctExplain || lvl.takeaway || "判断准确！"),
           codeFn: () => getLevelCodeCard(lvl),
           buttons: [nextLevelButton(lvl.id)]
         });
       } else {
         btn.classList.add("wrong");
+        // Hide unselected options so student cannot brute-force the remaining choices!
+        optionBtns.forEach((b, bi) => { if (bi !== idx) b.style.display = "none"; });
         fb.style.display = "block";
-        fb.innerHTML = `🤔 再想一下哦：${opt.hint}`;
+        fb.innerHTML = `🤔 你的预测（${letters[idx]}）不太对：${escapeHtml(opt.hint || "")}<br/>👇 请完成下方<b>动手验证</b>，用程序确认规律后即可过关！`;
         sfx.oops();
+        const vBox = document.getElementById("quiz-verify-box");
+        if (vBox && lvl.verifyTask) {
+          renderQuizVerifyTask(vBox, lvl);
+        }
       }
     };
   });

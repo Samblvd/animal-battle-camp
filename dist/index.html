@@ -1622,34 +1622,36 @@ const LEVELS_30 = [
   },
   {
     id: 2, chapter: 1, type: "quiz_unlock",
-    tag: "第 2 关 · 问答解锁积木",
-    title: "为什么刚才你的小动物原地发呆不动？❓",
+    tag: "第 2 关 · 程序执行",
+    title: "函数里只有一行 return 原地转圈()。脚边出现草莓后，下一次调用会做什么？",
     unlockText: "🌊 解锁新积木：【涨潮往中间跑】",
     promptCodeEn: [
       "def think(pet):",
-      "    return spin_in_place()  # 只写了这一行"
+      "    return spin_in_place()  # 脚边现在有草莓"
     ],
     promptCodeZh: [
       "def 思考(萌兽):",
-      "    return 原地转圈()       # 只写了这一行"
+      "    return 原地转圈()       # 脚边现在有草莓"
     ],
     options: [
-      { icon: "😴", text: "因为电脑卡顿了，没反应过来", ok: false, hint: "不是卡顿哦！它在乖乖执行第 2 行代码呢～" },
-      { icon: "🧠", text: "因为没给它写任何 if 条件，它只懂原地转圈", ok: true },
-      { icon: "🍓", text: "因为草坪上没有草莓可以吃", ok: false, hint: "草坪上草莓可多了，只是它脑子里还没学会去吃！" }
+      { id: "a", text: "走向草莓", ok: false, hint: "函数里没有检查草莓的语句，程序不会自己猜你想吃草莓。" },
+      { id: "b", text: "原地转圈", ok: true },
+      { id: "c", text: "停下等待", ok: false, hint: "函数明确写了 return 原地转圈()，每次调用都会直接执行它。" }
     ],
-    codeConcept: "条件语句 · if Statement",
+    correctExplain: "函数直接返回转圈动作，没有检查草莓的条件，所以只能原地转圈。",
+    verifyTask: { kind: "l2_click_line" },
+    codeConcept: "程序执行与条件语句 · Execution & if",
     codeEn: [
-      "- return spin_in_place()       # 以前：傻傻转圈",
+      "- return spin_in_place()       # 以前：只会转圈",
       "+ if in_storm:                 # 解锁：检查是否在圈外",
       "+     return run_to_center()   # 赶紧往中间跑！"
     ],
     codeZh: [
-      "- return 原地转圈()            # 以前：傻傻转圈",
+      "- return 原地转圈()            # 以前：只会转圈",
       "+ if 在涨潮圈外:               # 解锁：检查是否在圈外",
       "+     return 往中间跑()        # 赶紧往中间跑！"
     ],
-    takeaway: "给程序加上第一个 if 条件，它才开始能“看懂环境并做出反应”！"
+    takeaway: "程序只按写出的代码执行；加上 if 条件后，它才开始根据环境改变动作。"
   },
   {
     id: 3, chapter: 1, type: "order_puzzle",
@@ -1763,40 +1765,42 @@ const LEVELS_30 = [
   },
   {
     id: 7, chapter: 2, type: "quiz_unlock",
-    tag: "第 7 关 · 信息是否充分？",
-    title: "答对解锁「绕边开溜」：现在萌兽体力 40%，仅凭这些信息能确定什么？❓",
+    tag: "第 7 关 · 条件和信息",
+    title: "现在体力 40%，附近有没有草莓未知。仅凭这些信息，能确定哪一项？",
     unlockText: "💨 解锁新积木：【体力不到 35% 绕边开溜】",
     promptCodeEn: [
       "DANGER_HP = 35",
       "if pet.hp_pct < DANGER_HP:   # 已知：pet.hp_pct = 40",
       "    return flee_along_edge()",
-      "elif near_berry:             # 注意：题目未说明附近有没有草莓！",
+      "elif near_berry:             # 已知：附近有没有草莓未知",
       "    return eat_berry()"
     ],
     promptCodeZh: [
       "危险血量 = 35",
       "if 萌兽体力 < 危险血量:      # 已知：萌兽体力 = 40",
-      "    return 绕边开溜()",
-      "elif 附近有草莓:             # 注意：题目未说明附近有没有草莓！",
-      "    return 吃草莓长大()"
+      "    return 绕边撤退()",
+      "elif 附近有草莓:             # 已知：附近有没有草莓未知",
+      "    return 吃草莓()"
     ],
     options: [
-      { icon: "🍓", text: "一定吃草莓", ok: false, hint: "第 1 条不成立，并不代表第 2 条一定成立哦！题目有没有说附近有草莓？" },
-      { icon: "❓", text: "一定原地等待", ok: false, hint: "如果附近恰好有草莓，它会去吃草莓；题目缺少 near_berry 的信息！" },
-      { icon: "🔍", text: "不会触发第一条（40 < 35 为 False），还需要知道附近有没有草莓才能决定下一步", ok: true }
+      { id: "a", text: "这次一定去吃草莓", ok: false, hint: "40 < 35 为假后还要查「附近有没有草莓」，但草莓情况未知，不能断定一定去吃。" },
+      { id: "b", text: "这次一定绕边撤退", ok: false, hint: "40 小于 35 为假，第一条撤退分支不会触发。" },
+      { id: "c", text: "这次不会绕边撤退", ok: true }
     ],
+    correctExplain: "40 < 35 为假，可以确定不会触发撤退；下一步是否吃草莓取决于未知的草莓信息。",
+    verifyTask: { kind: "l7_pair_boundary" },
     codeConcept: "比较运算与充分条件 · Comparison (<)",
     codeEn: [
-      "pet.hp_pct = 40   ->  40 < 35 is False（不触发第 1 条）",
-      "# 能否进第 2 条，取决于 near_berry 是 True 还是 False！",
-      "# 追问：若体力恰好 = 35%，35 < 35 依然是 False！"
+      "pet.hp_pct = 40   ->  40 < 35 is False（不会撤退）",
+      "# 下一步取决于 near_berry 是否为 True",
+      "# 边界验证：34 < 35 为 True，35 < 35 为 False！"
     ],
     codeZh: [
-      "萌兽体力 = 40     ->  40 < 35 不成立（不触发第 1 条）",
-      "# 能否进第 2 条，取决于「附近有草莓」是否为 True！",
-      "# 追问：若体力恰好等于 35%，35 < 35 依然不成立！"
+      "萌兽体力 = 40     ->  40 < 35 不成立（不会撤退）",
+      "# 下一步取决于「附近有草莓」是否为真",
+      "# 边界验证：34 < 35 成立，35 < 35 不成立！"
     ],
-    takeaway: "严谨读程序：第一条 if 不成立，不等于第二条 elif 一定成立——必须核对所有输入条件是否充分！"
+    takeaway: "第一条 if 不成立不代表第二条 elif 一定成立，同时要看清 < 与 <= 在边界 35% 的差别。"
   },
   {
     id: 8, chapter: 2, type: "param_lab",
@@ -1895,36 +1899,38 @@ const LEVELS_30 = [
   },
   {
     id: 12, chapter: 3, type: "quiz_unlock",
-    tag: "第 12 关 · 问答解锁专属大招！",
-    title: "大橘猫的绝招是「🐟 偷吃小鱼干（回血）」，什么时候放最亏？❓",
+    tag: "第 12 关 · 上限和资源",
+    title: "体力上限 100，小鱼干一次补 26 点，超出上限浪费。在哪个时刻使用，实际补得最少？",
     unlockText: "⚡ 正式解锁：你所选小动物的【专属绝招】！",
     promptCodeEn: [
-      "# 大橘猫现在体力 100/100（满血）",
-      "if skill_ready:",
-      "    eat_dried_fish()  # 回复 26% 体力"
+      "MAX_HP = 100",
+      "HEAL   = 26",
+      "new_hp = min(MAX_HP, pet.hp + HEAL)"
     ],
     promptCodeZh: [
-      "# 大橘猫现在体力 100/100（满血）",
-      "if 技能冷却好了:",
-      "    偷吃小鱼干()      # 回复 26% 体力"
+      "体力上限 = 100",
+      "单次回血 = 26",
+      "新体力 = min(体力上限, 当前体力 + 单次回血)"
     ],
     options: [
-      { icon: "💚", text: "满血时放最亏！血条已经满了，白白浪费 10 秒冷却", ok: true },
-      { icon: "❤️", text: "半血时放最亏，应该满血先吃饱", ok: false, hint: "满血吃回血鱼干，多出来的体力全溢出浪费啦！" },
-      { icon: "🐟", text: "随时放都一样，反正会冷却好", ok: false, hint: "10 秒冷却很珍贵，真掉血时正在冷却就惨啦！" }
+      { id: "a", text: "体力 50 时", ok: false, hint: "50 + 26 = 76，没有超过上限 100，实际完整补了 26 点。" },
+      { id: "b", text: "体力 95 时", ok: true },
+      { id: "c", text: "体力 74 时", ok: false, hint: "74 + 26 = 100，刚好补满，实际完整补了 26 点。" }
     ],
-    codeConcept: "资源与冷却管理",
+    correctExplain: "三个时刻实际分别补 26、5、26 点；体力 95 时有 21 点溢出浪费，补得最少。",
+    verifyTask: { kind: "l12_hp_cap" },
+    codeConcept: "资源上限与守卫 · Cap & Guard",
     codeEn: [
       "- if skill_ready:",
       "+ if skill_ready and pet.hp_pct < 65:",
-      "      eat_dried_fish()  # 掉血再吃，口口回满！"
+      "      eat_dried_fish()  # 掉血再吃，避免溢出浪费！"
     ],
     codeZh: [
       "- if 技能冷却好了:",
       "+ if 技能冷却好了 and 萌兽体力 < 65:",
-      "      偷吃小鱼干()      # 掉血再吃，口口回满！"
+      "      偷吃小鱼干()      # 掉血再吃，避免溢出浪费！"
     ],
-    takeaway: "专属绝招已解锁！好程序员总会在触发高消耗技能前，加上精准的守卫条件。"
+    takeaway: "当资源有上限时，给高冷却技能加上阈值守卫，才能避免溢出浪费。"
   },
   {
     id: 13, chapter: 3, type: "skill_puzzle",
@@ -2036,40 +2042,42 @@ const LEVELS_30 = [
   },
   {
     id: 17, chapter: 4, type: "quiz_unlock",
-    tag: "第 17 关 · 代码找 Bug（解锁补刀）",
-    title: "看下面 4 行 Python，哪一行是永远跑不到的 Bug 死代码？🐛",
+    tag: "第 17 关 · 分支优先级",
+    title: "第一行条件永远成立，第三行是 elif 对手体力 < 40。现在对手体力为 10，会执行哪些行？",
     unlockText: "🍗🦊 解锁新积木：【抢烤鸡】+【专追残血】",
     promptCodeEn: [
-      "1: if True:                  # 永远成立！",
+      "1: if True:                  # 永远成立",
       "2:     eat_berry()",
-      "3: elif enemy.hp_pct < 40:   # 发现残血对手",
+      "3: elif enemy.hp_pct < 40:   # 现在对手体力 = 10",
       "4:     chase_weak_enemy()"
     ],
     promptCodeZh: [
       "1: if 永远成立:",
       "2:     吃草莓()",
-      "3: elif 对手体力 < 40:",
+      "3: elif 对手体力 < 40:       # 现在对手体力 = 10",
       "4:     追拍残血()"
     ],
     options: [
-      { icon: "1️⃣", text: "第 1~2 行（吃草莓）", ok: false, hint: "第 1 行写着 if True，它每次都会抢先执行哦！" },
-      { icon: "3️⃣", text: "第 3~4 行（追拍残血永远不会被执行到！）", ok: true },
-      { icon: "✅", text: "没有 Bug，4 行都能正常执行", ok: false, hint: "再看第 1 行：if True 永远为真，程序根本走不到 elif！" }
+      { id: "a", text: "第 1、2 行", ok: true },
+      { id: "b", text: "第 3、4 行", ok: false, hint: "程序从第 1 行往下查，第 1 行已经成立了，不会跳过它直接去第 3 行。" },
+      { id: "c", text: "第 1 至 4 行", ok: false, hint: "if / elif 是互斥分支，第 1 个分支成立后就会跳过后面的 elif。" }
     ],
-    codeConcept: "代码审查 · Code Review",
+    correctExplain: "第 1 行条件永远成立，执行第 2 行后直接跳过后面的 elif，因此只执行第 1、2 行。",
+    verifyTask: { kind: "l17_fix_branch" },
+    codeConcept: "分支优先级与死代码 · Branch Short-Circuit",
     codeEn: [
-      "+ if enemy.hp_pct < 40:   # 特殊机会放前面",
+      "+ if enemy.hp_pct < 40:   # 具体条件放前面",
       "+     chase_weak_enemy()",
-      "+ else:                   # 平时干饭放后面兜底",
+      "+ else:                   # 兜底动作放最后",
       "+     eat_berry()"
     ],
     codeZh: [
-      "+ if 对手体力 < 40:       # 特殊机会放前面",
+      "+ if 对手体力 < 40:       # 具体条件放前面",
       "+     追拍残血()",
-      "+ else:                   # 平时干饭放后面兜底",
+      "+ else:                   # 兜底动作放最后",
       "+     吃草莓()"
     ],
-    takeaway: "恭喜解锁【抢烤鸡】和【追拍残血】！写代码要遵守「越具体的条件放越前面，兜底放最后」。"
+    takeaway: "if / elif 命中第一条就会短路跳过后续分支，因此具体条件必须排在兜底之前。"
   },
   {
     id: 18, chapter: 4, type: "order_puzzle",
@@ -2150,22 +2158,24 @@ const LEVELS_30 = [
   // ======================= CHAPTER 5: 战术流派工坊 (L21-L25) =======================
   {
     id: 21, chapter: 5, type: "quiz_unlock",
-    tag: "第 21 关 · 问答解锁「放风筝」",
-    title: "小狐狸血薄但跑得快、射程远，遇到厚血憨棕熊该怎么打？❓",
+    tag: "第 21 关 · 策略与约束",
+    title: "小狐狸更快且射程更远，当前棕熊在狐狸射程内、狐狸在棕熊射程外。想持续命中且少挨打，该选哪种？",
     unlockText: "🎯 解锁新积木：【边退边丢球放风筝】",
     promptCodeEn: [
-      "# 小狐狸：移速 6, 视野 7, 抗揍 2",
-      "# 憨棕熊：移速 4, 攻击 8, 抗揍 6"
+      "# 空旷场地：狐狸速度 > 棕熊速度，狐狸射程 > 棕熊射程",
+      "# 当前位置：熊在狐狸射程内，狐狸在熊射程外"
     ],
     promptCodeZh: [
-      "# 小狐狸：脚速快, 射程远, 血量薄",
-      "# 憨棕熊：脚速慢, 攻击高, 血量厚"
+      "# 空旷场地：狐狸跑得更快，射程也更远",
+      "# 当前位置：棕熊在狐狸射程内，狐狸在棕熊射程外"
     ],
     options: [
-      { icon: "🐻", text: "冲上去和憨棕熊面对面硬刚", ok: false, hint: "棕熊攻击 8 抗揍 6，贴脸硬刚小狐狸两下就晕啦！" },
-      { icon: "🎯", text: "保持安全距离，边往后退边丢火球（放风筝）", ok: true },
-      { icon: "🍓", text: "站在原地等它走过来", ok: false, hint: "站着不动会被大巴掌拍飞的！" }
+      { id: "a", text: "靠近对手再攻击", ok: false, hint: "主动靠近会走进棕熊的近战射程，反而白白挨打。" },
+      { id: "b", text: "留在原地连续攻击", ok: false, hint: "留在原地不动，棕熊走近两步就能进入它的攻击范围。" },
+      { id: "c", text: "保持距离边退边打", ok: true }
     ],
+    correctExplain: "利用移速与射程差边退边打，才能持续保持「打得到对手、对手打不到我」的安全区间。",
+    verifyTask: { kind: "l21_range_line" },
     codeConcept: "距离保持算法 · Kiting",
     codeEn: [
       "if enemy_dist < safe_range:",
@@ -2177,7 +2187,7 @@ const LEVELS_30 = [
       "    往后拉开(对手)     # 太近就后退",
       "丢球攻击(对手)         # 同时不断消耗！"
     ],
-    takeaway: "这就是游戏 AI 里的「风筝算法」：用移速和射程优势，把近战强敌耗到崩溃！"
+    takeaway: "这就是游戏 AI 里的「风筝算法」：持续维持自己的射程优势区间。"
   },
   {
     id: 22, chapter: 5, type: "battle_boss",
@@ -2200,30 +2210,36 @@ const LEVELS_30 = [
   },
   {
     id: 23, chapter: 5, type: "quiz_unlock",
-    tag: "第 23 关 · 问答解锁「遇强则躲」",
-    title: "代码里怎么判断“对面是比我胖的大佬，打不过先躲开”？❓",
+    tag: "第 23 关 · 比较运算",
+    title: "只有当对方等级严格高于自己时才撤退。下面哪条判断符合要求？（enemy 是对手，pet 是自己）",
     unlockText: "😱 解锁新积木：【遇到比我胖的大佬先躲开】",
     promptCodeEn: [
-      "# 我现在是 Lv.1，对面吃了烤鸡进化成了 Lv.3"
+      "# 要求：对手等级「严格高于」自己时才撤退（同级不撤退）",
+      "if ________ :",
+      "    return flee_from_enemy()"
     ],
     promptCodeZh: [
-      "# 我现在是 Lv.1 萌新，对面是 Lv.3 戴皇冠大佬"
+      "# 要求：对手等级「严格高于」自己时才撤退（同级不撤退）",
+      "if ________ :",
+      "    return 先躲远点()"
     ],
     options: [
-      { icon: "⚖️", text: "if enemy.level > pet.level: flee_from_enemy()", ok: true },
-      { icon: "🎲", text: "if random() > 0.5: flee_from_enemy()", ok: false, hint: "靠抛硬币瞎猜可不行，我们要比较双方的实力属性！" },
-      { icon: "🍓", text: "if near_berry: flee_from_enemy()", ok: false, hint: "看到草莓为什么要躲开呀，我们要判断的是对手等级！" }
+      { id: "a", text: "enemy.level >= pet.level", ok: false, hint: ">= 包含等于，双方同级时也会触发撤退，不符合「严格高于」。" },
+      { id: "b", text: "enemy.level > pet.level", ok: true },
+      { id: "c", text: "enemy.level < pet.level", ok: false, hint: "< 表示对手等级比自己低，逻辑写反了。" }
     ],
-    codeConcept: "属性评估 · Power Heuristic",
+    correctExplain: "严格高于对应 >，同级时不满足条件、不会误撤退。",
+    verifyTask: { kind: "l23_level_input" },
+    codeConcept: "比较运算边界 · Strict Comparison (>)",
     codeEn: [
-      "if enemy.power > pet.power * 1.15:",
-      "    return flee_from_enemy()  # 惹不起，先发育！"
+      "if enemy.level > pet.level:",
+      "    return flee_from_enemy()  # 严格更强才避战！"
     ],
     codeZh: [
-      "if 对手战力 > 我的战力 * 1.15:",
-      "    return 先躲远点()         # 惹不起，先发育！"
+      "if 对手等级 > 我的等级:",
+      "    return 先躲远点()         # 严格更强才避战！"
     ],
-    takeaway: "打不过就避战发育、长胖后再反杀——这就是 AI 博弈论里的风险评估函数！"
+    takeaway: "写比较条件时必须分清 > 和 >=，一字之差会直接改变边界行为。"
   },
   {
     id: 24, chapter: 5, type: "code_edit",
@@ -2308,32 +2324,36 @@ const LEVELS_30 = [
   },
   {
     id: 27, chapter: 6, type: "quiz_unlock",
-    tag: "第 27 关 · ❄️ 冰激凌雪原思考",
-    title: "雪原移速减慢 22%（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）！哪种打法更稳？❓",
-    unlockText: "❄️ 解锁【雪原生态分析】心得！",
+    tag: "第 27 关 · 控制变量",
+    title: "雪原同时降低移速、提高草莓回血量。若想单独验证「提高回血量」是否有益，哪组对照最合适？",
+    unlockText: "❄️ 解锁【雪原控制变量】心得！",
     promptCodeEn: [
-      "MOVE_SPEED = 0.78   # 大家走路都变慢 -22%",
-      "HEAL_MUL   = 1.85   # 吃草莓回血比基础高 85%（草坪为 1.15x）"
+      "# 两组保持相同角色、策略、地图布局与相同随机种子",
+      "SNOW_SPEED = 0.78   # 移速降低",
+      "SNOW_HEAL  = 1.85   # 草莓回血提高"
     ],
     promptCodeZh: [
-      "移速倍率 = 0.78     # 雪地脚滑走得慢 -22%",
-      "回血倍率 = 1.85     # 吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）"
+      "# 两组保持相同角色、策略、地图布局与相同随机种子",
+      "雪原移速 = 0.78     # 移速降低",
+      "雪原回血 = 1.85     # 草莓回血提高"
     ],
     options: [
-      { icon: "🎯", text: "远程放风筝 + 边打边吃草莓回血（近战追不上！）", ok: true },
-      { icon: "🐻", text: "不吃草莓，纯靠短腿慢吞吞追人拍", ok: false, hint: "走得那么慢，还没追上就被远程雪球砸晕啦！" },
-      { icon: "🌊", text: "待在水圈外面泡澡", ok: false, hint: "水圈外会一直掉血，可不能泡澡哦！" }
+      { id: "a", text: "固定移速，只改回血", ok: true },
+      { id: "b", text: "固定回血，只改移速", ok: false, hint: "我们要验证的是「回血量」的影响，如果固定回血、只改移速，测出来的是移速的影响。" },
+      { id: "c", text: "改变移速，也改回血", ok: false, hint: "两个变量同时改变，结果变好或变差都分不清是谁造成的。" }
     ],
-    codeConcept: "环境适应度 · Fitness",
+    correctExplain: "控制变量法要求只改变准备研究的自变量（回血），其余条件（含移速）保持一致。",
+    verifyTask: { kind: "l27_control_var" },
+    codeConcept: "控制变量法 · Controlled Variable",
     codeEn: [
-      "# 同样一套算法，在草坪是 A 级，在雪原可能变 C 级！",
-      "fitness = evaluate(strategy, biome_config)"
+      "group_A = { speed: 0.78, heal: 1.15 }",
+      "group_B = { speed: 0.78, heal: 1.85 }  # 只改回血"
     ],
     codeZh: [
-      "# 同样一套策略，换张地图胜率完全不同！",
-      "适应度 = 评估(我的策略, 当前地图参数)"
+      "实验甲 = { 移速: 0.78, 回血: 1.15 }",
+      "实验乙 = { 移速: 0.78, 回血: 1.85 }    # 只改回血"
     ],
-    takeaway: "在机器学习和进化论里，策略的好坏永远取决于它和「当前环境」匹不匹配！"
+    takeaway: "想单独验证一个环境因素的作用，必须固定其他所有因素，只改变这一个变量。"
   },
   {
     id: 28, chapter: 6, type: "code_edit",
@@ -2371,30 +2391,34 @@ const LEVELS_30 = [
   },
   {
     id: 29, chapter: 6, type: "quiz_unlock",
-    tag: "第 29 关 · 环境适应性与泛化思考",
-    title: "🎓 科学探究一问：一套在草坪夺冠的策略，为什么换地图后可能失效？",
+    tag: "第 29 关 · 跨环境测试",
+    title: "把「稳」定义为：三张地图中最低的平均存活时间最高（同局数、同时长上限）。哪套策略最稳？",
     unlockText: "🏆 正式解锁：【全班大乱斗 + AI 策略实验室】！",
-    promptCodeEn: [
-      "# 🌿 阳光草坪 · 🌋 甜甜火山 · ❄️ 冰激凌雪原 · 🌙 蘑菇林 · ⛈️ 雷雨滩"
-    ],
-    promptCodeZh: [
-      "# 5 种环境参数分布截然不同的测试场地"
-    ],
+    quizTable: {
+      headers: ["策略", "草坪 (秒)", "雪原 (秒)", "第三张地图 (秒)"],
+      rows: [
+        { name: "甲", vals: [55, 22, 38], minIdx: 1, minVal: 22 },
+        { name: "乙", vals: [45, 44, 29], minIdx: 2, minVal: 29 },
+        { name: "丙", vals: [36, 35, 34], minIdx: 2, minVal: 34 }
+      ]
+    },
     options: [
-      { icon: "👑", text: "只要抄上一局冠军的秘籍，在所有环境都能稳定第 1", ok: false, hint: "在草坪边缘发育的策略，到了外圈几乎无资源的火山岛就会严重过拟合而翻车！" },
-      { icon: "🌍", text: "策略表现高度依赖环境分布，需要权衡「单场最优」与「跨环境鲁棒性/泛化能力」", ok: true },
-      { icon: "🎲", text: "换地图结果完全随机，算法设计没有任何作用", ok: false, hint: "可以通过多轮重复实验的统计数据证明：策略结构显著影响平均排名与胜率！" }
+      { id: "a", text: "甲策略", ok: false, hint: "甲在草坪最高（55 秒），但在雪原掉到 22 秒，是三套里最低的短板。" },
+      { id: "b", text: "乙策略", ok: false, hint: "乙在第三张地图最低为 29 秒，比丙的最低值 34 秒更低。" },
+      { id: "c", text: "丙策略", ok: true }
     ],
-    codeConcept: "环境适应与泛化 · Generalization",
+    correctExplain: "三套策略的最低值分别是 22、29、34 秒；丙的短板最高（34 秒），跨环境最稳。",
+    verifyTask: { kind: "l29_maximin" },
+    codeConcept: "跨环境鲁棒性 · Worst-Case Robustness",
     codeEn: [
-      "# 评估策略不能只看单张地图单次成绩，要看跨环境鲁棒性：",
-      "robustness = mean(evaluate(strategy, biome) for biome in BIOMES)"
+      "# 跨环境稳健性（Maximin）：最大化最差环境的保底表现",
+      "best = max(strategies, key=lambda s: min(s.scores))"
     ],
     codeZh: [
-      "# 严谨评估：跨多种环境与多轮重复实验，检验策略的泛化能力",
-      "泛化鲁棒性 = 均值(评估(我的策略, 场地) for 场地 in 五大环境)"
+      "# 跨环境稳健性：先找每套策略的最差保底，再挑保底最高的",
+      "最稳策略 = max(各策略, 按 最低存活时间 排序)"
     ],
-    takeaway: "单次换地图反映的是「环境适应性与泛化能力」；要研究真正的达尔文自然选择，还需要跨代遗传、变异与选择——稍后我们将在【种群演化实验室】亲手实验！"
+    takeaway: "评价跨环境算法要先明确目标：追求单图最高选甲，追求跨图保底最稳选丙。"
   },
   {
     id: 30, chapter: 6, type: "battle_boss", isBoss: true,
@@ -5314,7 +5338,7 @@ const STAGE_REVIEWS = {
         code: "if in_storm:        return run_to_center()\nelif near_berry:    return eat_berry()\nelif enemy_near:    return attack_enemy()",
         options: [
           { text: "往中间跑（run_to_center）", ok: false, hint: "题目说了现在在安全圈内，所以 in_storm 是 False，会继续往下查！" },
-          { text: "先吃草莓（eat_berry），不会去攻击敌人", ok: true },
+          { text: "先吃草莓（eat_berry）", ok: true },
           { text: "同时吃草莓并攻击敌人", ok: false, hint: "if / elif 一旦命中第 1 个 True 就会立刻 return，一回合只能执行一条分支！" }
         ],
         explain: "因为 near_berry 排在 enemy_near 前面且为 True，程序命中后直接 return，这就是条件分支的「短路机制」。",
@@ -5329,9 +5353,9 @@ const STAGE_REVIEWS = {
         prompt: "大橘猫在【涨潮圈外】且眼前正好有【超级烤鸡】，但它宁愿被淹晕也要去捡烤鸡。下面哪种改法能彻底修好？",
         code: "# 当前 Bug 代码：\nif near_chicken:    return grab_chicken()\nelif in_storm:      return run_to_center()",
         options: [
-          { text: "把 in_storm 移到第 1 条，near_chicken 放到 elif", ok: true },
-          { text: "把 elif in_storm 改成 else: run_to_center()", ok: false, hint: "改成 else 后，只要 near_chicken 还排在上面，看到烤鸡照样不会进 else！" },
-          { text: "再多复制一行 elif in_storm 放在最下面", ok: false, hint: "排在下面的分支永远抢不过上面已经成立的 if 哦！" }
+          { text: "把 in_storm 移到第 1 条", ok: true },
+          { text: "把 elif in_storm 改成 else", ok: false, hint: "改成 else 后，只要 near_chicken 还排在上面，看到烤鸡照样不会进 else！" },
+          { text: "在最下面再加一行 in_storm", ok: false, hint: "排在下面的分支永远抢不过上面已经成立的 if 哦！" }
         ],
         explain: "保命规则的优先级必须高于资源收集规则，否则高价值食物会截断生存逻辑。",
         steps: [
@@ -5345,9 +5369,9 @@ const STAGE_REVIEWS = {
         prompt: "某同学把规则顺序改成了下面这样，结果无论血量多低，小动物都从不逃跑。真正的原因是？",
         code: "1. if True:             return roam_around()\n2. elif hp_pct < 35:    return flee_edge()\n3. elif near_berry:     return eat_berry()",
         options: [
-          { text: "血量 35% 设得太低了，改成 50% 就能触发", ok: false, hint: "就算改成 99%，程序根本走不到第 2 行！" },
-          { text: "第 1 条 if True 永远成立，导致第 2、3 条变成永远执行不到的「死代码」", ok: true },
-          { text: "flee_edge() 必须写在第 3 条才能生效", ok: false, hint: "问题出在第 1 条无条件拦截了一切，而不是第 2、3 条的相对顺序。" }
+          { text: "第 2 条血量 35% 阈值设太低", ok: false, hint: "就算改成 99%，程序根本走不到第 2 行！" },
+          { text: "第 1 条恒真截断了后续分支", ok: true },
+          { text: "第 2 条逃跑必须放最后一行", ok: false, hint: "问题出在第 1 条无条件拦截了一切，而不是第 2、3 条的相对顺序。" }
         ],
         explain: "兜底条件（if True / else）必须永远放在最后，否则它会像一堵墙把后面的所有逻辑彻底遮死！",
         steps: [
@@ -5372,9 +5396,9 @@ const STAGE_REVIEWS = {
         prompt: "代码写着 DANGER_HP = 35，条件是 if pet.hp_pct < DANGER_HP: flee()。当小动物体力【恰好等于 35%】时，它会逃跑吗？",
         code: "DANGER_HP = 35\nif pet.hp_pct < DANGER_HP:\n    return flee_along_edge()\nelse:\n    return eat_berry()",
         options: [
-          { text: "会逃跑，因为 35 已经到了危险线", ok: false, hint: "注意符号是严格小于 < ，不是小于等于 <= ！35 < 35 是 False。" },
-          { text: "不会逃跑，会去吃草莓（因为 35 < 35 为 False）", ok: true },
-          { text: "程序会报错卡死", ok: false, hint: "35 < 35 是合法的比较运算，结果会明确返回 False。" }
+          { text: "触发逃跑，直接绕边溜", ok: false, hint: "注意符号是严格小于 < ，不是小于等于 <= ！35 < 35 是 False。" },
+          { text: "不会逃跑，转去吃草莓", ok: true },
+          { text: "比较出错，程序会卡死", ok: false, hint: "35 < 35 是合法的比较运算，结果会明确返回 False。" }
         ],
         explain: "编程中 < 和 <= 在边界点（正好 35%）结果完全相反，边界测试是工程师排查 Bug 的必修课！",
         steps: [
@@ -5404,9 +5428,9 @@ const STAGE_REVIEWS = {
         prompt: "在第 8 关的 3 次对照实验中：设逃跑线 92% 吃到 14 颗食物，设 45% 吃到 34 颗食物且同样活满 22 秒。造成巨大差异的根本原因是？",
         code: "Trial A: DANGER_HP = 92  -> 存活 22s, 食物 14\nTrial B: DANGER_HP = 45  -> 存活 22s, 食物 34",
         options: [
-          { text: "92% 过高，轻微擦伤就长期停留在「逃跑分支」，挤占了「觅食分支」的执行时间", ok: true },
-          { text: "设 92% 时地图一开始刷出来的草莓就更少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，两场起始地图布局完全一致（后续补给才会随采集动态补充）！" },
-          { text: "逃跑线越低越好，设成 0% 肯定能吃到最多食物且永远不死", ok: false, hint: "设成 0% 会彻底放弃保命，面对围攻很快被淘汰，反而没时间吃食物！" }
+          { text: "92% 过高导致频繁逃跑，挤占觅食时间", ok: true },
+          { text: "92% 配置使初始地图刷出的草莓变少", ok: false, hint: "我们锁定了同一个随机种子 MAP_SEED，两场起始地图布局完全一致（后续补给才会随采集动态补充）！" },
+          { text: "92% 会让角色在场上的移动速度变慢", ok: false, hint: "阈值只决定分支切换，不会改变角色移动速度！" }
         ],
         explain: "阈值太高会错失发育机会（机会成本），太低会增加死亡风险——好参数是在生存与资源收益之间找到平衡点！",
         steps: [
@@ -5447,9 +5471,9 @@ const STAGE_REVIEWS = {
         prompt: "已知 pet.level = 3，strong_enemy_near = False，hp_pct = 55。下面这条复合条件是否成立？",
         code: "if pet.level >= 3 and (not strong_enemy_near) and hp_pct > 50:\n    return charge_attack()",
         options: [
-          { text: "成立（True），小动物会发起强攻", ok: true },
-          { text: "不成立（False），因为 strong_enemy_near 是 False", ok: false, hint: "注意前面有 not！not False 反转之后变成了 True！" },
-          { text: "不成立（False），因为 hp_pct 需要大于 60", ok: false, hint: "仔细看代码：条件是 hp_pct > 50，55 > 50 是成立的哦！" }
+          { text: "成立（True），会发起强攻", ok: true },
+          { text: "不成立，强敌项为 False", ok: false, hint: "注意前面有 not！not False 反转之后变成了 True！" },
+          { text: "不成立，血量未超过阈值", ok: false, hint: "仔细看代码：条件是 hp_pct > 50，55 > 50 是成立的哦！" }
         ],
         explain: "三项分别求值为 True、not False (= True)、True，用 and 连接后整体为 True！",
         steps: [
@@ -5463,9 +5487,9 @@ const STAGE_REVIEWS = {
         prompt: "一位同学为大橘猫的回血绝招写了如下条件，但在实战中却经常【满血乱放】。请问是哪个输入组合触发了这个漏洞？",
         code: "if skill_ready and (hp_pct < 65 or enemy_near):\n    eat_dried_fish()   # 回复 28% 体力",
         options: [
-          { text: "hp_pct = 40，附近没敌人", ok: false, hint: "血量 40% 时回血很赚，不是满血乱放哦！" },
-          { text: "hp_pct = 100（满血），但刚好有敌人走近（enemy_near = True）", ok: true },
-          { text: "hp_pct = 100，附近没敌人，且技能还在冷却", ok: false, hint: "技能在冷却时 skill_ready 为 False，根本不会触发。" }
+          { text: "hp_pct = 40，且附近没敌人", ok: false, hint: "血量 40% 时回血很赚，不是满血乱放哦！" },
+          { text: "hp_pct = 100，且附近有敌人", ok: true },
+          { text: "hp_pct = 100，且技能冷却中", ok: false, hint: "技能在冷却时 skill_ready 为 False，根本不会触发。" }
         ],
         explain: "括号里用了 or：只要 enemy_near 为 True，即使满血 100% 也会触发回血白白浪费冷却！写复合条件时一定要验证极端反例。",
         steps: [
@@ -5490,9 +5514,9 @@ const STAGE_REVIEWS = {
         prompt: "小动物当前体力 50%，吃 1 颗烤鸡可直接回复 +44 体力并增加经验；去硬刚满血棕熊则大概率掉大量血甚至淘汰。若目标是「降低短期淘汰风险」，哪个选择更稳妥？",
         code: "方案A（抢烤鸡）：体力 +44，经验 +28，几乎无掉血风险\n方案B（硬刚满血熊）：大概率掉血 -60，淘汰风险高",
         options: [
-          { text: "方案 A（优先抢烤鸡），收益稳定且短期淘汰风险低", ok: true },
-          { text: "方案 B（追满血熊），打架永远最稳", ok: false, hint: "目标是降低短期淘汰风险，掉 60 血很可能直接出局，远不如先吃烤鸡发育！" },
-          { text: "两者风险完全相同", ok: false, hint: "一个稳赚血量和经验，一个面临高额掉血出局风险，差距非常大！" }
+          { text: "方案 A（抢烤鸡），收益稳定风险低", ok: true },
+          { text: "方案 B（硬刚熊），打架收益更稳妥", ok: false, hint: "目标是降低短期淘汰风险，掉 60 血很可能直接出局，远不如先吃烤鸡发育！" },
+          { text: "两者风险与收益相当，可以任选其一", ok: false, hint: "一个稳赚血量和经验，一个面临高额掉血出局风险，差距非常大！" }
         ],
         explain: "把「抢烤鸡」排在普通硬刚前面，是在明确「降风险、稳发育」目标后做出的高优先级排序。",
         steps: [
@@ -5506,9 +5530,9 @@ const STAGE_REVIEWS = {
         prompt: "当前体力 23%，附近有食物。第 #1 条是「有食物就吃」，第 #2 条是「体力 < 30% 撤退」。只允许交换一次顺序，怎样让它在 23% 时撤退，同时在体力 80% 时仍然吃食物？",
         code: "# 当前规则顺序：\n#1 如果 附近有食物   → 寻找食物\n#2 如果 生命值 < 30% → 撤退开溜",
         options: [
-          { text: "保持顺序不变，只把 30% 改成 50%", ok: false, hint: "只要 #1「附近有食物」还排在前面，看到食物就会截断 #2，改成 99% 也照样不会撤退！" },
-          { text: "把 #2「生命值 < 30% 撤退」交换到 #1，再用「23%有食物」和「80%有食物」两组输入验证", ok: true },
-          { text: "直接删掉「寻找食物」规则", ok: false, hint: "删掉后体力 80% 时也不会去吃食物了，不符合题目要求哦！" }
+          { text: "保持顺序不变，把 30% 改为 50%", ok: false, hint: "只要 #1「附近有食物」还排在前面，看到食物就会截断 #2，改成 99% 也照样不会撤退！" },
+          { text: "把 #2 撤退调到 #1，保留两条规则", ok: true },
+          { text: "直接删掉 #1 觅食，只保留 #2 撤退", ok: false, hint: "删掉后体力 80% 时也不会去吃食物了，不符合题目要求哦！" }
         ],
         explain: "调换后：23% 有食物时命中 #1 撤退；80% 有食物时 #1 为 False 落入 #2 吃食物；边界 30% 时 30 < 30 为 False 也会吃食物！",
         steps: [
@@ -5522,9 +5546,9 @@ const STAGE_REVIEWS = {
         prompt: "你修好了一个 Bug，想确认这次修改真的让策略变强，而不是「刚好碰上一张简单地图」。最科学的验证做法是？",
         code: "# 修改前：v1 规则（随机种子 #202620 存活 14s）\n# 修改后：v2 规则",
         options: [
-          { text: "随便随机开一把新地图，赢了就说明一定变强了", ok: false, hint: "新地图刷出烤鸡在你脚下也能赢，无法证明是代码修改带来的提升！" },
-          { text: "先在相同种子 #202620 上做回归对比，再跑多组随机种子检验是否普遍变强", ok: true },
-          { text: "看代码行数变多了，就说明一定更强", ok: false, hint: "代码行数多不等于逻辑更优，冗余规则甚至可能互相冲突！" }
+          { text: "随便开一局新地图，赢了即说明变强", ok: false, hint: "新地图刷出烤鸡在你脚下也能赢，无法证明是代码修改带来的提升！" },
+          { text: "先同种子回归对比，再跑多种子检验", ok: true },
+          { text: "对比修改前后代码，行数更多即更强", ok: false, hint: "代码行数多不等于逻辑更优，冗余规则甚至可能互相冲突！" }
         ],
         explain: "先「同种子回归测试」验证 Bug 确实修好，再「多种子批量测试」防止过拟合单张地图——这是软件工程黄金标准！",
         steps: [
@@ -5565,9 +5589,9 @@ const STAGE_REVIEWS = {
         prompt: "某同学同时把 FLEE_HP 设成 65%（高于一半血就跑），又把 CHASE_HP 设成 80%（敌人掉点血就追），且逃跑排在追击前面。对局中会出现什么现象？",
         code: "elif pet.hp_pct < 65:    return flee_edge()\nelif enemy.hp_pct < 80:  return chase_weak()",
         options: [
-          { text: "只要对拼掉到 65% 以下就立刻放弃追击转身开溜，经常把残血对手放跑", ok: true },
-          { text: "会一直追死对手绝不撤退", ok: false, hint: "逃跑排在追击前面，一旦自己血量降到 65% 以下，逃跑就会接管控制权！" },
-          { text: "两个参数互相抵消，原地不动", ok: false, hint: "不会不动，而是刚冲上去挨两下打就触发 65% 逃跑线撤退了！" }
+          { text: "血量跌破 65% 就中断追击并撤退", ok: true },
+          { text: "锁定残血后一直追到淘汰绝不撤退", ok: false, hint: "逃跑排在追击前面，一旦自己血量降到 65% 以下，逃跑就会接管控制权！" },
+          { text: "两个条件互相抵消导致角色原地发呆", ok: false, hint: "不会不动，而是刚冲上去挨两下打就触发 65% 逃跑线撤退了！" }
         ],
         explain: "参数不是孤立存在的：过高的逃跑线会打断激进的追击线，导致「敢追但不敢收尾」的策略内耗。",
         steps: [
@@ -5581,9 +5605,9 @@ const STAGE_REVIEWS = {
         prompt: "观察下面这套高阶积木策略：在【比赛第 15 秒、场上剩 18 人、附近有 2 个敌人、自身满血】时，小动物会执行哪条动作？",
         code: "1. 如果 附近敌人 >= 2 个 → 远离撤退\n2. 如果 开局前 20 秒     → 寻找食物发育\n3. 如果 剩余动物 <= 5 只 → 追击残血",
         options: [
-          { text: "寻找食物发育（因为在第 15 秒，处于开局前 20 秒）", ok: false, hint: "别忘了先查第 1 条！附近有 2 个敌人已经满足 >= 2 个了！" },
-          { text: "远离撤退（被 2 个敌人包夹，优先保命避战）", ok: true },
-          { text: "追击残血", ok: false, hint: "场上还剩 18 人，不满足 <= 5 只的条件。" }
+          { text: "寻找食物发育", ok: false, hint: "别忘了先查第 1 条！附近有 2 个敌人已经满足 >= 2 个了！" },
+          { text: "远离敌人撤退", ok: true },
+          { text: "追击残血对手", ok: false, hint: "场上还剩 18 人，不满足 <= 5 只的条件。" }
         ],
         explain: "虽然处于前 20 秒发育期，但第 1 条「防被多人包夹」优先级更高，避免了前期被集火淘汰——这正是高阶智能体的精细分层！",
         steps: [
@@ -5608,9 +5632,9 @@ const STAGE_REVIEWS = {
         prompt: "为了研究「大橘猫」和「小狐狸」谁更适合火山岛，小明用大橘猫配【苟活策略】跑草坪，用小狐狸配【强攻策略】跑火山岛。这个对比实验公平吗？",
         code: "实验组 A：大橘猫 + 苟活策略 + 阳光草坪\n实验组 B：小狐狸 + 强攻策略 + 甜甜火山岛",
         options: [
-          { text: "公平，谁赢了就说明谁更强", ok: false, hint: "这里同时改变了物种、策略、地图 3 个变量，根本分不清是谁起了作用！" },
-          { text: "不公平，违背了「控制变量法」，应固定相同场地与相同策略，只改变动物种类", ok: true },
-          { text: "只要多跑 100 场就公平了", ok: false, hint: "实验设计本身存在混杂变量，跑再多场也无法剥离物种与场地的各自影响！" }
+          { text: "公平，最终谁名次高就说明谁更适合", ok: false, hint: "这里同时改变了物种、策略、地图 3 个变量，根本分不清是谁起了作用！" },
+          { text: "不公平，同时改了物种、策略与场地", ok: true },
+          { text: "多跑满 100 场取平均就能消除差异", ok: false, hint: "实验设计本身存在混杂变量，跑再多场也无法剥离物种与场地的各自影响！" }
         ],
         explain: "控制变量是科学实验的底线：每次只改变你想研究的自变量，其余条件严格保持一致。",
         steps: [
@@ -5624,9 +5648,9 @@ const STAGE_REVIEWS = {
         prompt: "两位同学在【AI 策略实验室】各跑了 5 场 16 人对局，名次如下。请算出平均排名，并判断哪个结论有数据支持？",
         code: "策略甲（高风险强攻）名次：[1, 16, 2, 16, 15]\n策略乙（稳健运营）  名次：[5,  6, 7,  6,  6]",
         options: [
-          { text: "甲平均第 10 名、乙平均第 6 名；若目标「稳进前八」乙表现更稳，且不能仅凭 5 场就断定甲以后夺冠概率一定更高", ok: true },
-          { text: "甲拿过第 1 名，所以甲平均排名一定比乙更好", ok: false, hint: "算一下均值：甲 = (1+16+2+16+15)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
-          { text: "两人平均排名一样，没有区别", ok: false, hint: "均值不同（10 vs 6），波动幅度也天差地别！" }
+          { text: "甲均第 10、乙均第 6；稳进前八乙更稳", ok: true },
+          { text: "甲均第 6、乙均第 10；甲拿过第一更稳", ok: false, hint: "算一下均值：甲 = (1+16+2+16+15)/5 = 10；乙 = (5+6+7+6+6)/5 = 6！" },
+          { text: "甲乙平均排名相同，五场表现没有差异", ok: false, hint: "均值不同（10 vs 6），波动幅度也天差地别！" }
         ],
         explain: "均值看整体期望，波动看风险，且 5 场小样本不能直接外推长期夺冠概率——评价算法既要明确优化目标，也要看样本量！",
         steps: [
@@ -5640,9 +5664,9 @@ const STAGE_REVIEWS = {
         prompt: "在第 28 关同一张迷雾地图下，柯基调高逃跑线后，撤退规则被选中的步数从 0 步增加到 171 步，但名次仍为第 4。下列哪项结论有数据支持？",
         code: "Seed #202628（迷雾林 · 柯基）：\n逃跑线 15% -> 撤退执行   0 步，本局第 4 名\n逃跑线 95% -> 撤退执行 171 步，本局第 4 名",
         options: [
-          { text: "修改确实改变了程序的内部执行过程，只是在这单场比赛里的最终名次未变", ok: true },
-          { text: "修改对程序没有任何影响，因为两次名次都是第 4", ok: false, hint: "执行步数从 0 步变成了 171 步！程序内部行为已经明显改变，不能只看名次！" },
-          { text: "这套参数在所有地图上都能稳定拿到第 4 名", ok: false, hint: "这里只有单张地图单次种子的数据，不能过度推断到所有地图！" }
+          { text: "修改改变了内部执行过程，单局名次未变", ok: true },
+          { text: "两次名次都是第 4，说明修改没有任何作用", ok: false, hint: "执行步数从 0 步变成了 171 步！程序内部行为已经明显改变，不能只看名次！" },
+          { text: "说明这套参数在所有地图都能稳定拿第 4", ok: false, hint: "这里只有单张地图单次种子的数据，不能过度推断到所有地图！" }
         ],
         explain: "名次没变 ≠ 程序没变！学会区分「内部执行过程」和「外部单次结果」，并在多组新种子上对比两版策略，才是真正的科学实证！",
         steps: [
@@ -5657,6 +5681,13 @@ const STAGE_REVIEWS = {
 
 // Interactive mini-animation HTML + lightweight tick updater for each chapter!
 let stageAnimTimer = null;
+let stageQuizCooldownTimer = null;
+function clearStageQuizCooldown() {
+  if (stageQuizCooldownTimer) {
+    clearInterval(stageQuizCooldownTimer);
+    stageQuizCooldownTimer = null;
+  }
+}
 
 function buildStageAnimationHTML(animType) {
   if (animType === "flow_priority") {
@@ -5856,6 +5887,12 @@ function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
       return;
     }
 
+    clearStageQuizCooldown();
+    const shuffledStageOpts = typeof shuffleQuizOptions === "function"
+      ? shuffleQuizOptions(q.options)
+      : q.options.map((o, idx) => ({ ...o, _origIdx: idx }));
+    let wrongClicksOnCurrent = 0;
+
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <span class="stage-tag">${rev.badge}</span>
@@ -5874,20 +5911,20 @@ function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
         <pre style="background:#1e1b2e;color:#e2e8f0;padding:10px 12px;border-radius:11px;font-family:var(--mono);font-size:12.8px;overflow-x:auto;margin:0 0 9px;white-space:pre-wrap;">${escapeHtml(q.code)}</pre>
         <div id="sr-fb" style="display:none;margin-bottom:8px;" class="mission-banner"></div>
         <div class="choice-stack" id="sr-opts">
-          ${q.options.map((o, i) => `
+          ${shuffledStageOpts.map((o, i) => `
             <button class="choice-card" data-oi="${i}" style="padding:10px 13px;font-size:14px;">
               <span class="choice-icon">${["A", "B", "C"][i]}</span>
-              <span>${o.text}</span>
+              <span>${escapeHtml(o.text)}</span>
             </button>
           `).join("")}
         </div>
         ${(typeof platformSession !== "undefined" && platformSession.isTeacher) ? (() => {
-          const okIdx = q.options.findIndex(o => o.ok);
+          const okIdx = shuffledStageOpts.findIndex(o => o.ok);
           const ansLetter = ["A", "B", "C"][okIdx] || "";
-          const ansText = q.options[okIdx]?.text || "";
+          const ansText = shuffledStageOpts[okIdx]?.text || "";
           return `
             <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;">
-              <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与思考步骤）</summary>
+              <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，自动对齐当前乱序字母）</summary>
               <div style="margin-top:6px;line-height:1.65;color:#422006;">
                 <div><b>✅ 正确答案：${ansLetter}.</b> ${escapeHtml(ansText)}</div>
                 <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>${(q.steps || []).map(s => escapeHtml(s)).join("<br/>")}</div>
@@ -5903,28 +5940,51 @@ function openStageReviewModal(chapterId, onComplete = null, resumeFrom = null) {
 
     startStageAnimation(rev.animType);
 
-    body.querySelectorAll("#sr-opts button").forEach(btn => {
+    const optBtns = [...body.querySelectorAll("#sr-opts button")];
+    optBtns.forEach(btn => {
       btn.onclick = () => {
-        const opt = q.options[parseInt(btn.dataset.oi, 10)];
+        if (btn.disabled) return;
+        const opt = shuffledStageOpts[parseInt(btn.dataset.oi, 10)];
         const fb = document.getElementById("sr-fb");
         if (opt.ok) {
+          clearStageQuizCooldown();
           if (!hadWrongOnCurrent) firstTryCorrect++;
           btn.classList.add("selected");
-          body.querySelectorAll("#sr-opts button").forEach(b => { b.disabled = true; });
+          optBtns.forEach(b => { b.disabled = true; });
           fb.style.display = "block";
           fb.className = "mission-banner info";
           fb.innerHTML = `✅ <b>答对啦！</b>${q.explain}`;
           document.getElementById("sr-next-wrap").style.display = "block";
           document.getElementById("btn-sr-next").onclick = () => {
+            clearStageQuizCooldown();
             qIdx++; hadWrongOnCurrent = false; renderStep();
           };
           sfx.win();
         } else {
           hadWrongOnCurrent = true;
+          wrongClicksOnCurrent++;
           btn.classList.add("wrong");
-          fb.style.display = "block";
-          fb.className = "mission-banner feedback-err";
-          fb.innerHTML = `🤔 再推演一下：${opt.hint}`;
+          btn.dataset.pickedWrong = "1";
+          const coolSec = wrongClicksOnCurrent >= 2 ? 7 : 4;
+          optBtns.forEach(b => { b.disabled = true; });
+          let left = coolSec;
+          const renderCoolMsg = () => {
+            fb.style.display = "block";
+            fb.className = "mission-banner feedback-err";
+            fb.innerHTML = left > 0
+              ? `🤔 再推演一下：${escapeHtml(opt.hint || "")}<br/><span style="color:#92400e;">⏳ 请先读懂错因，<b>${left} 秒</b>后可重新选择…</span>`
+              : `🤔 提示回顾：${escapeHtml(opt.hint || "")}<br/><span style="color:#15803d;">✅ 冷静期结束，现在可以重新选择！</span>`;
+          };
+          renderCoolMsg();
+          clearStageQuizCooldown();
+          stageQuizCooldownTimer = setInterval(() => {
+            left--;
+            renderCoolMsg();
+            if (left <= 0) {
+              clearStageQuizCooldown();
+              optBtns.forEach(b => { if (b.dataset.pickedWrong !== "1") b.disabled = false; });
+            }
+          }, 1000);
           sfx.oops();
         }
       };
@@ -6028,6 +6088,7 @@ function pauseStageReviewForMatch() {
   if (modal && modal.classList.contains("open") && activeStageReviewSession) {
     pausedStageReviewSession = { ...activeStageReviewSession };
     clearInterval(stageAnimTimer);
+    clearStageQuizCooldown();
     modal.classList.remove("open");
   }
 }
@@ -6045,6 +6106,7 @@ function bindStageReviewControls() {
   if (closeBtn) {
     closeBtn.onclick = () => {
       clearInterval(stageAnimTimer);
+      clearStageQuizCooldown();
       document.getElementById("stage-review-modal").classList.remove("open");
       const sess = activeStageReviewSession;
       activeStageReviewSession = null;
@@ -7191,6 +7253,7 @@ function openCodePeekModal(codeFn) {
 }
 
 function switchView(viewName) {
+  clearQuizCooldown();
   state.view = viewName;
   document.getElementById("result-modal").classList.remove("open");
   document.getElementById("biome-modal").classList.remove("open");
@@ -7399,22 +7462,492 @@ function renderAdoptLevel(card, lvl, headerHtml) {
   document.getElementById("btn-adopt-start").onclick = () => launchLevelBattle(lvl);
 }
 
-// --- Type 2: Quiz Unlock ---
+let quizCooldownTimer = null;
+
+function clearQuizCooldown() {
+  if (quizCooldownTimer) {
+    clearInterval(quizCooldownTimer);
+    quizCooldownTimer = null;
+  }
+}
+
+function shuffleQuizOptions(options) {
+  const arr = (options || []).map((o, idx) => ({ ...o, _origIdx: idx }));
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function finishQuizViaVerify(lvl, guided = false) {
+  clearQuizCooldown();
+  markLevelCompleted(lvl.id);
+  sfx.win();
+  openBigModal({
+    emoji: guided ? "💡" : "✅",
+    title: guided ? "引导验证完成！" : "动手验证通过！",
+    unlockText: lvl.unlockText || "",
+    msgType: "good",
+    msg: `${guided ? "你已跟着程序演示走通了每一步：" : "你亲手验证了底层逻辑："}${escapeHtml(lvl.correctExplain || lvl.takeaway || "")}`,
+    codeFn: () => getLevelCodeCard(lvl),
+    buttons: [nextLevelButton(lvl.id)]
+  });
+}
+
+// Interactive post-error verification tasks (Item 4: no guessing on original 3-choice!)
+function renderQuizVerifyTask(box, lvl) {
+  const kind = lvl.verifyTask?.kind;
+  box.style.display = "block";
+  let wrongTries = 0;
+  let coolLeft = 3;
+  let activeReadyLabel = "▶ 验证";
+
+  const syncCooldownBtn = () => {
+    const b = document.getElementById("qv-run-btn");
+    if (!b) return;
+    if (coolLeft > 0) {
+      b.disabled = true;
+      b.textContent = `⏳ 请先看上方解析 (${coolLeft}s)`;
+    } else {
+      b.disabled = false;
+      b.textContent = activeReadyLabel;
+    }
+  };
+  const beginVerifyCooldown = (readyLabel) => {
+    activeReadyLabel = readyLabel;
+    clearQuizCooldown();
+    syncCooldownBtn();
+    quizCooldownTimer = setInterval(() => {
+      coolLeft--;
+      syncCooldownBtn();
+      if (coolLeft <= 0) clearQuizCooldown();
+    }, 1000);
+  };
+
+  if (kind === "l2_click_line") {
+    let picked = null;
+    const lines = [
+      { n: 1, text: "def 思考(萌兽):" },
+      { n: 2, text: "    # 脚边现在出现了草莓" },
+      { n: 3, text: "    return 吃草莓()" }
+    ];
+    const paint = () => {
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：把函数体换成 <code>return 吃草莓()</code> 后，请点出真正决定萌兽动作的那一行并运行！</div>
+        <div style="background:#1e1b2e;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;">
+          ${lines.map(l => `
+            <button type="button" class="qv-line" data-ln="${l.n}" style="text-align:left;font-family:var(--mono);font-size:14px;padding:8px 10px;border-radius:8px;cursor:pointer;border:2px solid ${picked === l.n ? "#fbbf24" : (wrongTries > 0 && l.n === 3 ? "#34d399" : "#334155")};background:${picked === l.n ? "#312e81" : "#0f172a"};color:#f8fafc;">
+              <span style="color:#94a3b8;margin-right:8px;">${l.n}:</span>${escapeHtml(l.text)}${wrongTries > 0 && l.n === 3 ? "  ← 提示：点这一行" : ""}
+            </button>
+          `).join("")}
+        </div>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;"></div>
+        <div style="margin-top:10px;text-align:center;">
+          <button type="button" class="btn btn-green" id="qv-run-btn">▶ 运行验证</button>
+        </div>
+      `;
+      box.querySelectorAll(".qv-line").forEach(b => {
+        b.onclick = () => { picked = parseInt(b.dataset.ln, 10); paint(); sfx.eat(false); };
+      });
+      const runBtn = document.getElementById("qv-run-btn");
+      runBtn.onclick = () => {
+        const fb = document.getElementById("qv-fb");
+        if (!picked) { fb.textContent = "请先点击上面代码中的某一行！"; sfx.oops(); return; }
+        if (picked === 3) {
+          finishQuizViaVerify(lvl, wrongTries > 0);
+        } else {
+          wrongTries++;
+          paint();
+          document.getElementById("qv-fb").textContent = picked === 1
+            ? "第 1 行只是函数名字定义，并不直接返回动作；请找带 return 的那一行！"
+            : "第 2 行以 # 开头是注释，电脑会直接跳过注释；请找带 return 的那一行！";
+          sfx.oops();
+        }
+      };
+      syncCooldownBtn();
+    };
+    activeReadyLabel = "▶ 运行验证";
+    paint();
+    beginVerifyCooldown("▶ 运行验证");
+    return;
+  }
+
+  if (kind === "l7_pair_boundary") {
+    let ans34 = "", ans35 = "";
+    let sliderMode = false;
+    let sliderVal = 34;
+    let movedTo35 = false;
+
+    const paint = () => {
+      if (sliderMode) {
+        const isRetreat = sliderVal < 35;
+        box.innerHTML = `
+          <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🧭 逐步推演：把体力滑块从 34 拖到 35，亲眼观察高亮执行行何时切换！</div>
+          <div style="background:#1e1b2e;color:#f8fafc;border-radius:12px;padding:10px 12px;font-family:var(--mono);font-size:13.5px;line-height:1.7;">
+            <div style="padding:3px 8px;border-radius:6px;background:${isRetreat ? "#065f46" : "transparent"};">if 萌兽体力 <span style="background:#f59e0b;color:#111;padding:0 5px;border-radius:4px;font-weight:900;">&lt;</span> 35:  # ${sliderVal} &lt; 35 为 ${isRetreat ? "True ✅" : "False ❌"}</div>
+            <div style="padding:3px 8px;border-radius:6px;background:${isRetreat ? "#047857" : "transparent"};">    return 绕边撤退() ${isRetreat ? " ← 当前执行" : ""}</div>
+            <div style="padding:3px 8px;border-radius:6px;background:${!isRetreat ? "#065f46" : "transparent"};">elif 附近有草莓:    # 固定为 True</div>
+            <div style="padding:3px 8px;border-radius:6px;background:${!isRetreat ? "#047857" : "transparent"};">    return 吃草莓()   ${!isRetreat ? " ← 当前执行" : ""}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:10px;justify-content:center;font-weight:900;">
+            <span>34%</span>
+            <input type="range" id="qv-l7-slider" min="34" max="35" step="1" value="${sliderVal}" style="width:180px;" />
+            <span>35%</span>
+            <span style="color:#b45309;">当前：${sliderVal}% → ${isRetreat ? "绕边撤退" : "吃草莓"}</span>
+          </div>
+          <div style="margin-top:10px;text-align:center;">
+            <button type="button" class="btn btn-green" id="qv-l7-done" ${movedTo35 ? "" : "disabled"}>${movedTo35 ? "✅ 看清 < 边界切换了，继续 →" : "请拖动滑块到 35% 观察切换"}</button>
+          </div>
+        `;
+        document.getElementById("qv-l7-slider").oninput = e => {
+          sliderVal = parseInt(e.target.value, 10);
+          if (sliderVal === 35) movedTo35 = true;
+          paint();
+          sfx.eat(false);
+        };
+        document.getElementById("qv-l7-done").onclick = () => finishQuizViaVerify(lvl, true);
+        return;
+      }
+
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：固定「附近有草莓 = True」，注意比较符号 <span style="background:#fde68a;color:#92400e;padding:1px 7px;border-radius:6px;font-family:var(--mono);">&lt;</span>，为两张卡分别选出结果！</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px;">
+            <div style="font-weight:900;margin-bottom:6px;">卡片 A：体力 = 34%</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm ${ans34 === "flee" ? "btn-green" : ""} qv-p34" data-v="flee">绕边撤退</button>
+              <button type="button" class="btn btn-sm ${ans34 === "berry" ? "btn-green" : ""} qv-p34" data-v="berry">吃草莓</button>
+            </div>
+          </div>
+          <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px;">
+            <div style="font-weight:900;margin-bottom:6px;">卡片 B：体力 = 35%</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm ${ans35 === "flee" ? "btn-green" : ""} qv-p35" data-v="flee">绕边撤退</button>
+              <button type="button" class="btn btn-sm ${ans35 === "berry" ? "btn-green" : ""} qv-p35" data-v="berry">吃草莓</button>
+            </div>
+          </div>
+        </div>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;"></div>
+        <div style="margin-top:10px;text-align:center;">
+          <button type="button" class="btn btn-green" id="qv-run-btn">▶ 检查配对结果</button>
+        </div>
+      `;
+      box.querySelectorAll(".qv-p34").forEach(b => { b.onclick = () => { ans34 = b.dataset.v; paint(); sfx.eat(false); }; });
+      box.querySelectorAll(".qv-p35").forEach(b => { b.onclick = () => { ans35 = b.dataset.v; paint(); sfx.eat(false); }; });
+      document.getElementById("qv-run-btn").onclick = () => {
+        const fb = document.getElementById("qv-fb");
+        if (!ans34 || !ans35) { fb.textContent = "请把 34% 和 35% 两张卡都选完再检查！"; sfx.oops(); return; }
+        if (ans34 === "flee" && ans35 === "berry") {
+          finishQuizViaVerify(lvl, false);
+        } else {
+          wrongTries++;
+          sliderMode = true;
+          paint();
+          sfx.oops();
+        }
+      };
+      syncCooldownBtn();
+    };
+    activeReadyLabel = "▶ 检查配对结果";
+    paint();
+    beginVerifyCooldown("▶ 检查配对结果");
+    return;
+  }
+
+  if (kind === "l12_hp_cap") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：体力上限 100，现在体力设为 <b>90</b>，吃一口 +26 点的小鱼干，实际增加了多少点？</div>
+      <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px 12px;">
+        <div style="height:22px;background:#efe2ce;border-radius:999px;overflow:hidden;position:relative;margin-bottom:8px;">
+          <div id="qv-hp-fill" style="height:100%;width:90%;background:#22c55e;transition:width 0.45s ease;"></div>
+        </div>
+        <div id="qv-hp-lbl" style="font-family:var(--mono);font-size:13.5px;font-weight:900;color:#475569;">当前体力：90 / 100（小鱼干理论回复 +26）</div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <span style="font-weight:900;">实际增加点数：</span>
+        <input type="number" id="qv-l12-in" min="0" max="100" placeholder="填数字" style="width:90px;padding:6px 8px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" />
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 运行血条动画验证</button>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const val = parseInt(document.getElementById("qv-l12-in").value, 10);
+      const fb = document.getElementById("qv-fb");
+      if (isNaN(val)) { fb.textContent = "请先输入一个整数！"; sfx.oops(); return; }
+      if (val === 10) {
+        document.getElementById("qv-hp-fill").style.width = "100%";
+        document.getElementById("qv-hp-lbl").textContent = "验证结果：90 → 100（实际 +10 点，另外 16 点超出上限被浪费！）";
+        runBtn.disabled = true;
+        setTimeout(() => finishQuizViaVerify(lvl, wrongTries > 0), 650);
+      } else {
+        wrongTries++;
+        fb.textContent = "再算一下：体力最多到 100，min(100, 90 + 26) = 100，所以实际增加 100 - 90 = 10 点！请填入 10 再运行验证。";
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 运行血条动画验证");
+    return;
+  }
+
+  if (kind === "l17_fix_branch") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：现在对手体力 = 10，请<b>只修改第 1 行条件</b>，让第 4 行「追拍残血()」真正被执行一次！</div>
+      <div style="background:#1e1b2e;color:#f8fafc;border-radius:12px;padding:10px 12px;font-family:var(--mono);font-size:13.5px;line-height:1.8;">
+        <div id="qv-17-l1" style="padding:2px 6px;border-radius:6px;">1: if <select id="qv-17-sel" style="padding:2px 6px;border-radius:6px;font-weight:900;"><option value="true">永远成立 (True)</option><option value="false">永不成立 (False)</option></select>:</div>
+        <div id="qv-17-l2" style="padding:2px 6px;border-radius:6px;">2:     吃草莓()</div>
+        <div id="qv-17-l3" style="padding:2px 6px;border-radius:6px;">3: elif 对手体力 &lt; 40:  # 10 &lt; 40 为 True</div>
+        <div id="qv-17-l4" style="padding:2px 6px;border-radius:6px;">4:     追拍残血()</div>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+      <div style="margin-top:10px;text-align:center;">
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 单步运行</button>
+      </div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const v = document.getElementById("qv-17-sel").value;
+      const fb = document.getElementById("qv-fb");
+      if (v === "false") {
+        document.getElementById("qv-17-l1").style.background = "#475569";
+        document.getElementById("qv-17-l2").style.background = "transparent";
+        document.getElementById("qv-17-l3").style.background = "#065f46";
+        document.getElementById("qv-17-l4").style.background = "#047857";
+        fb.style.color = "#15803d";
+        fb.textContent = "✅ 第 1 行跳过 → 第 3 行成立 → 第 4 行「追拍残血()」成功执行！";
+        runBtn.disabled = true;
+        setTimeout(() => finishQuizViaVerify(lvl, wrongTries > 0), 650);
+      } else {
+        wrongTries++;
+        document.getElementById("qv-17-l1").style.background = "#991b1b";
+        document.getElementById("qv-17-l2").style.background = "#7f1d1d";
+        fb.textContent = "第 1 行仍是「永远成立」，程序执行完第 2 行就结束了！请把第 1 行下拉框改成「永不成立 (False)」再单步运行。";
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 单步运行");
+    return;
+  }
+
+  if (kind === "l21_range_line") {
+    let picked = null;
+    const paint = () => {
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：设棕熊射程 <b>2 格</b>、小狐狸射程 <b>5 格</b>（均含端点）。请在数轴上选一个「狐狸打得到熊、熊打不到狐狸」的整数距离！</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;">
+          ${[1, 2, 3, 4, 5, 6].map(d => {
+            const safeHint = wrongTries > 0 && d >= 3 && d <= 5;
+            return `<button type="button" class="btn ${picked === d ? "btn-green" : (safeHint ? "btn-sky" : "")} qv-dist" data-d="${d}" style="min-width:68px;">${d} 格</button>`;
+          }).join("")}
+        </div>
+        <div style="font-size:12.8px;color:#64748b;text-align:center;">🐻 棕熊能打到：1~2 格 ｜ 🦊 小狐狸能打到：1~5 格</div>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+        <div style="margin-top:10px;text-align:center;">
+          <button type="button" class="btn btn-green" id="qv-run-btn">▶ 确认距离</button>
+        </div>
+      `;
+      box.querySelectorAll(".qv-dist").forEach(b => {
+        b.onclick = () => { picked = parseInt(b.dataset.d, 10); paint(); sfx.eat(false); };
+      });
+      document.getElementById("qv-run-btn").onclick = () => {
+        const fb = document.getElementById("qv-fb");
+        if (!picked) { fb.textContent = "请先在数轴上点选一个整数距离！"; sfx.oops(); return; }
+        if (picked >= 3 && picked <= 5) {
+          finishQuizViaVerify(lvl, wrongTries > 0);
+        } else {
+          wrongTries++;
+          paint();
+          document.getElementById("qv-fb").textContent = picked <= 2
+            ? `距离 ${picked} 格在棕熊 2 格射程内，小狐狸会挨打！请从大于 2 且不超过 5 的安全区（3、4、5 格）选一个。`
+            : "距离 6 格超出了小狐狸 5 格射程，打不到棕熊！请从 3、4、5 格里选一个。";
+          sfx.oops();
+        }
+      };
+      syncCooldownBtn();
+    };
+    activeReadyLabel = "▶ 确认距离";
+    paint();
+    beginVerifyCooldown("▶ 确认距离");
+    return;
+  }
+
+  if (kind === "l23_level_input") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：条件为 <code>enemy.level &gt; pet.level</code>，现在固定自己为 <b>3 级</b>，会触发撤退的<b>最低对手等级</b>是多少？</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+        <span style="font-weight:900;">最低触发对手等级：Lv.</span>
+        <input type="number" id="qv-l23-in" min="1" max="10" placeholder="填整数" style="width:86px;padding:6px 8px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" />
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 验证条件</button>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const val = parseInt(document.getElementById("qv-l23-in").value, 10);
+      const fb = document.getElementById("qv-fb");
+      if (isNaN(val)) { fb.textContent = "请先填入一个整数等级！"; sfx.oops(); return; }
+      if (val === 4) {
+        finishQuizViaVerify(lvl, wrongTries > 0);
+      } else {
+        wrongTries++;
+        fb.textContent = val === 3
+          ? "3 > 3 为 False，同级不会撤退！严格大于 3 的最小整数是 4，请填入 4 验证。"
+          : `代入检验：${val} > 3 ${val > 3 ? "虽然成立，但不是最低等级" : "不成立"}；比 3 严格高一级的最低整数是 4！`;
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 验证条件");
+    return;
+  }
+
+  if (kind === "l27_control_var") {
+    box.innerHTML = `
+      <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">🔬 动手验证：请<b>只修改实验乙的一个数字</b>，使甲、乙两组控制变量，只保留「回血」差异！</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">
+        <div style="background:#fff;border:2px solid #e5d5be;border-radius:12px;padding:10px;font-size:14px;">
+          <div style="font-weight:900;margin-bottom:6px;">实验甲（基准组）</div>
+          <div>移速：<b>0.78</b></div>
+          <div>回血：<b>1.15</b></div>
+        </div>
+        <div style="background:#fff;border:2px solid #c4b5fd;border-radius:12px;padding:10px;font-size:14px;">
+          <div style="font-weight:900;margin-bottom:6px;">实验乙（请只改一个数）</div>
+          <div style="margin-bottom:6px;">移速：<input type="number" step="0.01" id="qv-27-spd" value="1.00" style="width:76px;padding:3px 6px;border:1.5px solid #c4b5fd;border-radius:8px;font-weight:900;" /></div>
+          <div>回血：<input type="number" step="0.01" id="qv-27-heal" value="1.85" style="width:76px;padding:3px 6px;border:1.5px solid #c4b5fd;border-radius:8px;font-weight:900;" /></div>
+        </div>
+      </div>
+      <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+      <div style="margin-top:10px;text-align:center;">
+        <button type="button" class="btn btn-green" id="qv-run-btn">▶ 验证对照实验</button>
+      </div>
+    `;
+    const runBtn = document.getElementById("qv-run-btn");
+    runBtn.onclick = () => {
+      const spd = parseFloat(document.getElementById("qv-27-spd").value);
+      const heal = parseFloat(document.getElementById("qv-27-heal").value);
+      const fb = document.getElementById("qv-fb");
+      const spdOk = Math.abs(spd - 0.78) < 0.001;
+      const healOk = Math.abs(heal - 1.85) < 0.001;
+      if (spdOk && healOk) {
+        finishQuizViaVerify(lvl, wrongTries > 0);
+      } else {
+        wrongTries++;
+        fb.textContent = !healOk
+          ? "要保留回血差异（1.15 vs 1.85），请不要修改乙的回血（保持 1.85），只把乙的移速改成 0.78！"
+          : "两组移速仍不一致（0.78 vs " + spd + "），请把乙的移速改成与甲相同的 0.78！";
+        sfx.oops();
+      }
+    };
+    beginVerifyCooldown("▶ 验证对照实验");
+    return;
+  }
+
+  if (kind === "l29_maximin") {
+    const rows = lvl.quizTable.rows;
+    const pickedMins = [false, false, false];
+    let step = 1; // 1: pick each row's minimum; 2: pick the largest of the 3 minimums
+
+    const paint = () => {
+      const allMinsFound = pickedMins.every(Boolean);
+      if (allMinsFound) step = 2;
+      box.innerHTML = `
+        <div style="font-weight:900;font-size:15px;color:#5b21b6;margin-bottom:6px;">
+          ${step === 1
+            ? "🔬 动手验证（第 1/2 步）：请先在下面表格中，分别点出甲、乙、丙<b>每一行的最低存活时间</b>！"
+            : "🔬 动手验证（第 2/2 步）：三行的最低值已标出（22、29、34），请点击<b>其中最大的一个</b>！"}
+        </div>
+        <table style="width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;text-align:center;font-size:14px;">
+          <thead>
+            <tr style="background:#f5ead6;color:#5a4632;">
+              ${lvl.quizTable.headers.map(h => `<th style="padding:7px;">${escapeHtml(h)}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r, ri) => `
+              <tr style="border-bottom:1px solid #f0e3ce;">
+                <td style="padding:7px;font-weight:900;">${escapeHtml(r.name)}</td>
+                ${r.vals.map((v, ci) => {
+                  const isMinCell = ci === r.minIdx;
+                  const marked = pickedMins[ri] && isMinCell;
+                  return `<td style="padding:6px;">
+                    <button type="button" class="btn btn-sm qv-cell ${marked ? "btn-green" : ""}" data-ri="${ri}" data-ci="${ci}" style="min-width:56px;font-family:var(--mono);${wrongTries > 0 && isMinCell && !marked ? "border-color:#f59e0b;background:#fef3c7;" : ""}">${v}</button>
+                  </td>`;
+                }).join("")}
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+        <div id="qv-fb" style="margin-top:8px;font-size:13.5px;font-weight:800;color:#b91c1c;text-align:center;"></div>
+        <div style="margin-top:6px;font-size:12.5px;color:#64748b;text-align:center;">💡 选做思考：如果只比草坪单图，你会换成哪套策略？（答案：甲，55 秒）</div>
+      `;
+      box.querySelectorAll(".qv-cell").forEach(btn => {
+        btn.onclick = () => {
+          const ri = parseInt(btn.dataset.ri, 10);
+          const ci = parseInt(btn.dataset.ci, 10);
+          const fb = document.getElementById("qv-fb");
+          if (step === 1) {
+            if (ci === rows[ri].minIdx) {
+              pickedMins[ri] = true;
+              sfx.eat(true);
+              paint();
+            } else {
+              wrongTries++;
+              paint();
+              document.getElementById("qv-fb").textContent = `${rows[ri].name} 这一行三个数里最小的是 ${rows[ri].minVal}，请点选 ${rows[ri].minVal}！`;
+              sfx.oops();
+            }
+          } else {
+            if (ri === 2 && ci === rows[2].minIdx) {
+              finishQuizViaVerify(lvl, wrongTries > 0);
+            } else {
+              wrongTries++;
+              fb.textContent = "在三个已标绿的最低值（22、29、34）中，最大的是丙的 34 秒！请点选 34。";
+              sfx.oops();
+            }
+          }
+        };
+      });
+    };
+    paint();
+  }
+}
+
+// --- Type 2: Quiz Unlock (Single-Try Prediction + Post-Error Verification Task!) ---
 function renderQuizLevel(card, lvl, headerHtml) {
+  clearQuizCooldown();
+  const shuffledOpts = shuffleQuizOptions(lvl.options);
+  const letters = ["A", "B", "C"];
+  let answered = false;
+
+  const quizTableHtml = lvl.quizTable ? `
+    <table style="width:100%;border-collapse:collapse;background:#fff;border:2px solid #ecd9be;border-radius:12px;overflow:hidden;text-align:center;font-size:14.5px;margin-bottom:10px;">
+      <thead>
+        <tr style="background:#f5ead6;color:#5a4632;">
+          ${lvl.quizTable.headers.map(h => `<th style="padding:8px;">${escapeHtml(h)}</th>`).join("")}
+        </tr>
+      </thead>
+      <tbody>
+        ${lvl.quizTable.rows.map(r => `
+          <tr style="border-bottom:1px solid #f0e3ce;font-family:var(--mono);font-weight:800;">
+            <td style="padding:8px;font-family:inherit;font-weight:900;">${escapeHtml(r.name)}</td>
+            ${r.vals.map(v => `<td style="padding:8px;">${v}</td>`).join("")}
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  ` : "";
+
   const teacherHintHtml = platformSession.isTeacher ? (() => {
-    const okIdx = lvl.options.findIndex(o => o.ok);
-    const ans = lvl.options[okIdx];
-    const wrongs = lvl.options.filter(o => !o.ok);
+    const okIdx = shuffledOpts.findIndex(o => o.ok);
+    const ans = shuffledOpts[okIdx];
+    const wrongs = shuffledOpts.filter(o => !o.ok);
     return `
       <details style="margin-top:10px;background:#fefce8;border:1.5px dashed #eab308;border-radius:12px;padding:8px 12px;font-size:13px;text-align:left;">
-        <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，点此展开答案与讲题思路）</summary>
+        <summary style="cursor:pointer;font-weight:900;color:#854d0e;">👨‍🏫 教师备课提示（仅教师可见，自动对齐当前乱序字母）</summary>
         <div style="margin-top:6px;line-height:1.65;color:#422006;">
-          <div><b>✅ 正确答案：选项 ${["A", "B", "C"][okIdx] || ""} ·</b> ${escapeHtml(ans ? ans.text : "")}</div>
-          <div style="margin-top:4px;"><b>🧭 讲题思考步骤：</b><br/>
-            ① 先让学生读上方代码中的变量/条件顺序，独立预测分支走向。<br/>
-            ② 核心知识点：${escapeHtml(lvl.takeaway || "")}<br/>
-            ③ 误区纠偏：${wrongs.map(w => escapeHtml(w.hint || "")).filter(Boolean).join("；")}
-          </div>
+          <div><b>✅ 正确答案：选项 ${letters[okIdx] || ""} ·</b> ${escapeHtml(ans ? ans.text : "")}</div>
+          <div style="margin-top:4px;"><b>🧭 讲题依据：</b>${escapeHtml(lvl.correctExplain || lvl.takeaway || "")}</div>
+          <div style="margin-top:4px;"><b>误区点拨：</b>${wrongs.map(w => escapeHtml(w.hint || "")).filter(Boolean).join("；")}</div>
         </div>
       </details>
     `;
@@ -7423,21 +7956,29 @@ function renderQuizLevel(card, lvl, headerHtml) {
   card.innerHTML = `
     ${headerHtml}
     ${lvl.promptCodeEn ? `<div id="lvl-prompt-code">${getPromptCodeCard(lvl)}</div>` : ""}
+    ${quizTableHtml}
     <div class="mission-banner feedback-err" id="quiz-feedback" style="display:none;"></div>
     <div class="choice-stack" id="quiz-options">
-      ${lvl.options.map((o, i) => `
+      ${shuffledOpts.map((o, i) => `
         <button class="choice-card" data-oi="${i}">
-          <span class="choice-icon">${o.icon}</span>
-          <span>${o.text}</span>
+          <span class="choice-icon">${letters[i]}</span>
+          <span>${escapeHtml(o.text)}</span>
         </button>
       `).join("")}
     </div>
+    <div id="quiz-verify-box" style="display:none;margin-top:12px;padding:12px 14px;background:#f5f3ff;border:2px solid #c4b5fd;border-radius:14px;text-align:left;"></div>
     ${teacherHintHtml}
   `;
 
-  card.querySelectorAll("#quiz-options button").forEach(btn => {
+  const optionBtns = [...card.querySelectorAll("#quiz-options button")];
+  optionBtns.forEach(btn => {
     btn.onclick = () => {
-      const opt = lvl.options[parseInt(btn.dataset.oi, 10)];
+      if (answered) return;
+      answered = true;
+      optionBtns.forEach(b => { b.disabled = true; });
+
+      const idx = parseInt(btn.dataset.oi, 10);
+      const opt = shuffledOpts[idx];
       const fb = document.getElementById("quiz-feedback");
       if (opt.ok) {
         btn.classList.add("selected");
@@ -7445,18 +7986,24 @@ function renderQuizLevel(card, lvl, headerHtml) {
         sfx.win();
         openBigModal({
           emoji: "🎉",
-          title: "答对啦！",
+          title: "预测正确！",
           unlockText: lvl.unlockText || "",
           msgType: "good",
-          msg: `太聪明了！你一眼看穿了底层逻辑！`,
+          msg: escapeHtml(lvl.correctExplain || lvl.takeaway || "判断准确！"),
           codeFn: () => getLevelCodeCard(lvl),
           buttons: [nextLevelButton(lvl.id)]
         });
       } else {
         btn.classList.add("wrong");
+        // Hide unselected options so student cannot brute-force the remaining choices!
+        optionBtns.forEach((b, bi) => { if (bi !== idx) b.style.display = "none"; });
         fb.style.display = "block";
-        fb.innerHTML = `🤔 再想一下哦：${opt.hint}`;
+        fb.innerHTML = `🤔 你的预测（${letters[idx]}）不太对：${escapeHtml(opt.hint || "")}<br/>👇 请完成下方<b>动手验证</b>，用程序确认规律后即可过关！`;
         sfx.oops();
+        const vBox = document.getElementById("quiz-verify-box");
+        if (vBox && lvl.verifyTask) {
+          renderQuizVerifyTask(vBox, lvl);
+        }
       }
     };
   });
