@@ -2712,10 +2712,21 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   } else if (k === "beach_survive" || k === "fuzzy_showcase" || k === "escape_trial") {
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 460, minRadius: 130 };
     const botCnt = b.bots || 3;
-    state.warriors = [createWarrior(0, botCnt + 1, myName, mySpId, mySp.stats, "", rules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 + 120, y: WORLD_H / 2 })];
+    const isEscapeLab = k === "escape_trial";
+    state.warriors = [createWarrior(0, botCnt + 1, myName, mySpId, mySp.stats, "", rules, {
+      isPlayer: true, skillTrigger: isEscapeLab ? "none" : skill,
+      x: WORLD_W / 2, y: WORLD_H / 2,
+      startHp: isEscapeLab ? Math.round((195 + mySp.stats.def * 30) * 0.88) : null
+    })];
+    const botStrat = isEscapeLab ? PRESETS.berserker : PRESETS.turtle;
     for (let i = 0; i < botCnt; i++) {
       const sp = ANIMALS[(i + 3) % ANIMALS.length];
-      state.warriors.push(createWarrior(i + 1, botCnt + 1, sp.name, sp.id, sp.stats, PRESETS.turtle, compileChineseStrategy(PRESETS.turtle).rules, { isPlayer: false }));
+      const ang = (i / botCnt) * Math.PI * 2;
+      state.warriors.push(createWarrior(i + 1, botCnt + 1, sp.name, sp.id, sp.stats, botStrat, compileChineseStrategy(botStrat).rules, {
+        isPlayer: false,
+        x: isEscapeLab ? WORLD_W / 2 + Math.cos(ang) * 230 : null,
+        y: isEscapeLab ? WORLD_H / 2 + Math.sin(ang) * 180 : null
+      }));
     }
     for (let i = 0; i < 20; i++) spawnOrb(i < 2);
   } else if (k === "three_bears") {
