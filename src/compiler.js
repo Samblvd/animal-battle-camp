@@ -65,7 +65,7 @@ function compileChineseStrategy(rawText, opts = {}) {
       rule = { condition: { type: "strong_enemy_near" }, action: { type: "flee_enemy" }, label: "😱 遇到大佬 → 先躲远点" };
     } else if (/(烤鸡|大餐|金色|大球|超级|掉落|补给)/.test(clause)) {
       rule = { condition: { type: "super_orb_near" }, action: { type: "collect_super" }, label: "🍗 看到烤鸡 → 飞奔去抢" };
-    } else if (/(残血|没力气|体力低|体力少|血少|低于|小于|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
+    } else if (/(残血|没力气|体力低|体力少|血少|低于|小于|不到|不足|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
       const explicitPct = extractExplicitPercent(clause);
       if (strictFuzzy && explicitPct === null) {
         rule = {

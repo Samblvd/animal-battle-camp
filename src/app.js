@@ -230,7 +230,9 @@ async function submitPetToClass() {
     if (st) st.textContent = "请先在弹窗中完成学生登录，再提交萌兽参战！";
     return;
   }
-  compileWorkshopStrategy();
+  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
+    compileWorkshopStrategy(true);
+  }
   try {
     const res = await fetch("./api/submit-pet", {
       method: "POST",
@@ -240,7 +242,9 @@ async function submitPetToClass() {
         petName: state.playerName,
         speciesId: state.selectedAnimalId,
         strategyText: state.playerStrategyText,
+        compiledRules: state.playerRules,
         skillTrigger: state.playerSkillTrigger,
+        skillRange: state.playerSkillRange || null,
         completedCount: state.completedLevels.length
       })
     });
@@ -282,9 +286,12 @@ async function translateWithBackendAI() {
     state.playerRules = data.rules.map((r, i) => ({
       id: `ai_${i}`, priority: i + 1, condition: r.condition, action: r.action, label: r.label, sourceText: "AI翻译"
     }));
+    state.playerRulesSource = "ai";
+    state.playerStrategyText = text;
     if (data.skillTrigger && SKILL_TRIGGER_MODES[data.skillTrigger]) {
       state.playerSkillTrigger = data.skillTrigger;
     }
+    saveProgress();
     document.getElementById("ws-brain-rules").innerHTML = state.playerRules.map(r => `
       <div class="brain-rule"><span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span><span>${escapeHtml(r.label)}</span></div>
     `).join("");
@@ -528,6 +535,7 @@ function markLevelCompleted(id) {
 }
 
 function highestUnlockedLevel() {
+  if (classroomUnlockAll || platformSession.isTeacher) return 30;
   if (state.completedLevels.length === 0) return 1;
   return Math.min(30, Math.max(...state.completedLevels) + 1);
 }
@@ -684,6 +692,7 @@ function renderCurrentLevel() {
   else if (lvl.type === "order_puzzle") renderOrderLevel(card, lvl, headerHtml);
   else if (lvl.type === "skill_puzzle") renderSkillLevel(card, lvl, headerHtml);
   else if (lvl.type === "type_strategy") renderTypeLevel(card, lvl, headerHtml);
+  else if (lvl.type === "param_lab") renderParamLabLevel(card, lvl, headerHtml);
   else if (lvl.type === "code_edit") renderCodeEditLevel(card, lvl, headerHtml);
   else if (lvl.type === "experiment_ab") renderExperimentABLevel(card, lvl, headerHtml);
   else if (lvl.type === "battle_boss") renderBattleBossLevel(card, lvl, headerHtml);
@@ -979,7 +988,138 @@ function renderTypeLevel(card, lvl, headerHtml) {
   };
 }
 
-// --- Type 6: Hands-On Python Code Edit! (Kids actually edit real Python!) ---
+// --- Type 5b: L8 Parameter Tuning 3-Trial Scientific Experiment Table ---
+function renderParamLabLevel(card, lvl, headerHtml) {
+  const trials = [
+    { hp: "", surv: null, orbs: null },
+    { hp: "", surv: null, orbs: null },
+    { hp: "", surv: null, orbs: null }
+  ];
+  let chosenHp = 35;
+
+  const paint = () => {
+    const doneCount = trials.filter(t => t.surv !== null).length;
+    card.innerHTML = `
+      ${headerHtml}
+      <div class="mission-banner info">${lvl.mission}</div>
+      <div style="background:#fffaf1;border:2px solid #ecd9be;border-radius:16px;padding:14px;">
+        <div style="font-size:14.5px;font-weight:900;color:#7a5a30;margin-bottom:10px;">
+          📊 固定种子 #${lvl.seed} · 控制变量实验记录表（支持 5~95 任意数字，故意试试极端值也很有收获！）
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:14.5px;text-align:center;">
+          <thead>
+            <tr style="background:#f5ead6;color:#5a4632;">
+              <th style="padding:8px;border-radius:8px 0 0 8px;">实验次数</th>
+              <th style="padding:8px;">逃跑阈值 (5~95%)</th>
+              <th style="padding:8px;">存活时间</th>
+              <th style="padding:8px;">获取食物</th>
+              <th style="padding:8px;border-radius:0 8px 8px 0;">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${trials.map((t, i) => `
+              <tr style="border-bottom:1.5px solid #f0e3ce;">
+                <td style="padding:9px;font-weight:900;">第 ${i + 1} 次</td>
+                <td style="padding:9px;">
+                  <input type="number" min="5" max="95" class="lab-hp-in" data-ti="${i}" value="${escapeHtml(t.hp)}" placeholder="5~95"
+                    style="width:82px;padding:6px 8px;border:2px solid #d6c3a5;border-radius:10px;font-weight:900;text-align:center;font-size:15px;" /> %
+                </td>
+                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${t.surv !== null ? "var(--mint-dark)" : "var(--muted)"};">
+                  ${t.surv !== null ? `${t.surv} 秒` : "待运行"}
+                </td>
+                <td style="padding:9px;font-family:var(--mono);font-weight:900;color:${t.orbs !== null ? "var(--orange-dark)" : "var(--muted)"};">
+                  ${t.orbs !== null ? `${t.orbs} 颗` : "待运行"}
+                </td>
+                <td style="padding:9px;">
+                  <button class="btn btn-sm btn-green lab-run-btn" data-ti="${i}">▶ 运行实验</button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+      <div class="mission-banner feedback-err" id="param-lab-fb" style="display:none;"></div>
+      <div id="param-lab-reflect" style="display:${doneCount >= 3 ? "flex" : "none"};flex-direction:column;gap:10px;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:16px;padding:14px;">
+        <div style="font-size:15px;font-weight:900;color:#6d28d9;">🧠 实验总结（完成 3 次实验后解锁提交）：</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14.5px;font-weight:800;">
+          <span>我最终选择的逃跑阈值：</span>
+          <input type="number" id="param-lab-final-hp" min="5" max="95" value="${chosenHp}" style="width:76px;padding:6px;border:2px solid #c4b5fd;border-radius:10px;font-weight:900;text-align:center;" /> %
+        </div>
+        <textarea id="param-lab-reason" rows="2" placeholder="请简述：你为什么选择这个阈值？它有什么代价（比如逃太早吃不到食物，或逃太晚容易被拍晕）？"></textarea>
+        <div class="stage-footer">
+          <button class="btn btn-primary btn-xl" id="btn-param-lab-finish">✅ 提交实验报告并通关 →</button>
+        </div>
+      </div>
+    `;
+
+    card.querySelectorAll(".lab-hp-in").forEach(el => {
+      el.oninput = () => { trials[parseInt(el.dataset.ti, 10)].hp = el.value.trim(); };
+    });
+    card.querySelectorAll(".lab-run-btn").forEach(btn => {
+      btn.onclick = () => {
+        const idx = parseInt(btn.dataset.ti, 10);
+        const val = parseInt(trials[idx].hp, 10);
+        const fb = document.getElementById("param-lab-fb");
+        if (isNaN(val) || val < 5 || val > 95) {
+          fb.style.display = "block";
+          fb.textContent = "请在逃跑阈值框内输入 5~95 之间的整数后再运行！";
+          sfx.oops();
+          return;
+        }
+        fb.style.display = "none";
+        // Deterministic headless simulation on fixed seed
+        const prevHeadless = state.headless;
+        state.headless = true;
+        const rules = compileChineseStrategy(`涨潮大圈来了往中间跑，体力不到 ${val}% 就绕边开溜，平时吃草莓长大`).rules;
+        setupLevelBattle({ id: lvl.id, battle: { kind: "escape_trial", durationSec: lvl.durationSec || 22, biomeIdx: lvl.biomeIdx, seed: lvl.seed, bots: 4 } }, rules, "hp_65");
+        let ticks = 0;
+        const maxTicks = Math.round((lvl.durationSec || 22) * 60);
+        while (state.running && ticks < maxTicks) { stepSimulation(FIXED_DT); ticks++; }
+        const pl = state.warriors[0];
+        trials[idx].surv = Number((pl.alive ? state.time : pl.deathTime).toFixed(1));
+        trials[idx].orbs = pl.orbsEaten || 0;
+        state.running = false;
+        state.headless = prevHeadless;
+        chosenHp = val;
+        sfx.eat(true);
+        paint();
+      };
+    });
+
+    const finBtn = document.getElementById("btn-param-lab-finish");
+    if (finBtn) {
+      finBtn.onclick = () => {
+        const finalHp = parseInt(document.getElementById("param-lab-final-hp").value, 10);
+        const reason = (document.getElementById("param-lab-reason").value || "").trim();
+        const fb = document.getElementById("param-lab-fb");
+        if (isNaN(finalHp) || finalHp < 5 || finalHp > 95) {
+          fb.style.display = "block"; fb.textContent = "最终阈值请输入 5~95 之间的数字！"; sfx.oops(); return;
+        }
+        if (reason.length < 6) {
+          fb.style.display = "block"; fb.textContent = "请至少用一句话写下你的选择理由和代价（至少 6 个字）！"; sfx.oops(); return;
+        }
+        state.levelDraftEditVals = { hp: finalHp };
+        state.studentNote = state.studentNote
+          ? `${state.studentNote}\n[第8关实验] 阈值=${finalHp}%：${reason}`
+          : `[第8关实验] 阈值=${finalHp}%：${reason}`;
+        markLevelCompleted(lvl.id);
+        sfx.win();
+        openBigModal({
+          emoji: "🔬",
+          title: "第 8 关实验报告完成！",
+          msgType: "good",
+          stats: trials.map((t, i) => ({ num: `${t.surv}s / ${t.orbs}果`, lbl: `实验${i + 1} (${t.hp}%)` })),
+          msg: `你最终选择了 <b>${finalHp}%</b>，理由：「${escapeHtml(reason)}」。<br/>这就是工程决策：<b>没有绝对完美的参数，只有针对目标的权衡（Trade-off）！</b>`,
+          codeFn: () => getLevelCodeCard(lvl, { hp: finalHp }),
+          buttons: [nextLevelButton(lvl.id)]
+        });
+      };
+    }
+  };
+  paint();
+}
+
+// --- Type 6: Hands-On Python-Style Logic Edit! ---
 function renderCodeEditLevel(card, lvl, headerHtml) {
   state.levelDraftEditVals = {};
   const linesHtml = lvl.codeTemplate.map(line => {
@@ -1005,14 +1145,14 @@ function renderCodeEditLevel(card, lvl, headerHtml) {
     <div class="mission-banner info">${lvl.mission}</div>
     <div class="code-editor-box">
       <div class="code-editor-head">
-        <span>🐍 animal_ai.py（请直接修改蓝色发光框里的代码！）</span>
-        <span style="color:#7bf1c8;">● 可运行 Python</span>
+        <span>🐍 animal_ai.py（Python 风格策略逻辑 · 由确定性引擎实时执行）</span>
+        <span style="color:#7bf1c8;">● 参数实时生效</span>
       </div>
       <div class="code-editor-body">${linesHtml}</div>
     </div>
     <div class="mission-banner feedback-err" id="code-edit-fb" style="display:none;"></div>
     <div class="stage-footer">
-      <button class="btn btn-green btn-xl" id="btn-code-edit-run">▶ 运行我改好的 Python 代码！</button>
+      <button class="btn btn-green btn-xl" id="btn-code-edit-run">▶ 运行我改好的参数逻辑！</button>
     </div>
   `;
 
@@ -1027,14 +1167,15 @@ function renderCodeEditLevel(card, lvl, headerHtml) {
     const fb = document.getElementById("code-edit-fb");
     if (err) {
       fb.style.display = "block";
-      fb.innerHTML = `🐛 编译器提示：${err}`;
+      fb.innerHTML = `🐛 参数提示：${err}`;
       sfx.oops();
       return;
     }
     fb.style.display = "none";
     const rules = lvl.buildRulesFromEdit ? lvl.buildRulesFromEdit(state.levelDraftEditVals) : null;
     const sk = lvl.buildSkillFromEdit ? lvl.buildSkillFromEdit(state.levelDraftEditVals) : state.playerSkillTrigger;
-    launchLevelBattle(lvl, rules, sk);
+    const extraOpts = lvl.buildOptsFromEdit ? lvl.buildOptsFromEdit(state.levelDraftEditVals) : {};
+    launchLevelBattle(lvl, rules, sk, extraOpts);
   };
 }
 
@@ -1068,6 +1209,8 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
 
   document.getElementById("btn-ab-run").onclick = () => {
     // Run deterministic headless A/B simulation on EXACT same seed for 20% vs 50%!
+    const prevHeadless = state.headless;
+    state.headless = true;
     const runOne = (hpVal) => {
       const rules = compileChineseStrategy(`涨潮大圈来了往中间跑，体力不到 ${hpVal}% 就绕边开溜，平时吃草莓长大`).rules;
       state.mode = "level_battle";
@@ -1076,26 +1219,30 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
       let t = 0;
       while (state.running && t < 60 * 45) { stepSimulation(FIXED_DT); t++; }
       const pl = state.warriors[0];
-      return Math.round(pl.alive ? state.time : pl.deathTime);
+      return Number((pl.alive ? state.time : pl.deathTime).toFixed(1));
     };
     const s20 = runOne(20);
     const s50 = runOne(50);
     state.running = false;
-    const winnerId = s50 >= s20 ? "50" : "20";
-    const right = state.levelDraftGuess === winnerId;
+    state.headless = prevHeadless;
+    const isTie = Math.abs(s50 - s20) < 0.2;
+    const winnerId = isTie ? "tie" : (s50 > s20 ? "50" : "20");
+    const right = !isTie && state.levelDraftGuess === winnerId;
     markLevelCompleted(lvl.id);
     sfx.win();
 
     openBigModal({
-      emoji: right ? "🎯" : "🔬",
-      title: right ? "你的科学猜想完全正确！" : "实验结果出炉啦！",
+      emoji: isTie ? "⚖️" : (right ? "🎯" : "🔬"),
+      title: isTie ? "本次实验结果打成平手！" : (right ? "你的猜想在本次实验中得到验证！" : "本次实验结果出炉啦！"),
       msgType: "good",
       stats: [
         { num: `${s20}s`, lbl: "20% 血线存活" },
         { num: `${s50}s`, lbl: "50% 血线存活" },
         { num: `#${lvl.seed}`, lbl: "锁定同一种子" }
       ],
-      msg: `在同一张地图（同对手、同草莓）下，<b>${winnerId}% 血线</b>表现更稳！${right ? "直觉超准！" : "这就是为什么要靠实验数据说话，而不是拍脑袋猜！"}`,
+      msg: isTie
+        ? `在种子 <b>#${lvl.seed}</b> 下，20% 与 50% 血线存活时长几乎一致——<b>本次单次实验未观察到明显差异！</b>这说明单次实验样本远远不够，需要在【AI 策略实验室】增加实验次数（如 30/100 次）或更换环境条件！`
+        : `在种子 <b>#${lvl.seed}</b> 下，<b>${winnerId}% 血线</b>表现更久！但请思考：<b>仅凭 1 次随机种子的结果，就能断定 ${winnerId}% 永远更好吗？</b>后续我们会在【AI 策略实验室】跑 30~100 次做统计学检验！`,
       codeFn: () => getLevelCodeCard(lvl),
       buttons: [nextLevelButton(lvl.id)]
     });
@@ -1136,8 +1283,7 @@ function renderBattleBossLevel(card, lvl, headerHtml) {
       const wrap = document.getElementById("boss-skill-pills");
       wrap.innerHTML = ["hp_65", "enemy_close", "snack_near", "spam"].map(k => {
         const m = SKILL_TRIGGER_MODES[k], sel = state.playerSkillTrigger === k;
-        const star = k === sp.skill.bestTrigger ? " ⭐" : "";
-        return `<button class="sk-pill ${sel ? (m.isDumb ? "dumb" : "selected") : ""}" data-k="${k}">${m.icon} ${m.short}${star}</button>`;
+        return `<button class="sk-pill ${sel ? (m.isDumb ? "dumb" : "selected") : ""}" data-k="${k}">${m.icon} ${m.short}</button>`;
       }).join("");
       wrap.querySelectorAll("button").forEach(btn => {
         btn.onclick = () => { state.playerSkillTrigger = btn.dataset.k; paintSk(); saveProgress(); sfx.eat(true); };
@@ -1162,10 +1308,10 @@ function renderBattleBossLevel(card, lvl, headerHtml) {
 // =========================================================================
 // ARENA LAUNCH & RESULT HANDLING
 // =========================================================================
-function launchLevelBattle(lvl, customRules = null, customSkill = null) {
+function launchLevelBattle(lvl, customRules = null, customSkill = null, customOpts = {}) {
   switchView("arena");
   document.body.classList.add("mode-compact");
-  setupLevelBattle(lvl, customRules, customSkill);
+  setupLevelBattle(lvl, customRules, customSkill, customOpts);
 
   const b = currentBiome();
   document.getElementById("btn-speed").textContent = "⚡ 1x";
@@ -1182,7 +1328,9 @@ function launchLevelBattle(lvl, customRules = null, customSkill = null) {
 }
 
 async function launchFreeArena(mode, advanceBiome = false) {
-  compileWorkshopStrategy();
+  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
+    compileWorkshopStrategy(true);
+  }
   if (mode === "royale" && IS_HTTP_SERVER && platformSession.loggedIn) {
     await fetchClassRoster();
   }
@@ -1373,16 +1521,16 @@ function openWorkshop() {
   const ta = document.getElementById("strategy-input");
   if (!ta.value.trim()) ta.value = state.playerStrategyText || PRESETS.reaper;
 
-  // Render unlocked blocks!
+  // Render unlocked blocks! (honor classroomUnlockAll too!)
   const chipWrap = document.getElementById("ws-chips");
   chipWrap.innerHTML = UNLOCKABLE_BLOCKS.map(bl => {
-    const unlocked = isLevelCompleted(bl.unlockAt) || state.completedLevels.length >= 25;
+    const unlocked = isLevelCompleted(bl.unlockAt) || state.completedLevels.length >= 25 || classroomUnlockAll || platformSession.isTeacher;
     return `<button class="phrase-chip ${unlocked ? "" : "locked"}" data-txt="${escapeHtml(bl.text)}" ${unlocked ? "" : `title="通过第${bl.unlockAt}关解锁"`}>${unlocked ? bl.label : `🔒 ${bl.label.replace("+ ", "")}`}</button>`;
   }).join("");
   chipWrap.querySelectorAll("button:not(.locked)").forEach(btn => {
     btn.onclick = () => {
       ta.value = ta.value.trim() ? `${ta.value.trim()}，${btn.dataset.txt}` : btn.dataset.txt;
-      compileWorkshopStrategy();
+      compileWorkshopStrategy(true);
       sfx.eat(false);
     };
   });
@@ -1391,18 +1539,23 @@ function openWorkshop() {
     const wrap = document.getElementById("ws-skill-pills");
     wrap.innerHTML = ["hp_65", "enemy_close", "snack_near", "spam"].map(k => {
       const m = SKILL_TRIGGER_MODES[k], sel = state.playerSkillTrigger === k;
-      return `<button class="sk-pill ${sel ? (m.isDumb ? "dumb" : "selected") : ""}" data-k="${k}">${m.icon} ${m.short}${k === sp.skill.bestTrigger ? " ⭐" : ""}</button>`;
+      return `<button class="sk-pill ${sel ? (m.isDumb ? "dumb" : "selected") : ""}" data-k="${k}">${m.icon} ${m.short}</button>`;
     }).join("");
     wrap.querySelectorAll("button").forEach(btn => {
       btn.onclick = () => { state.playerSkillTrigger = btn.dataset.k; paintPills(); saveProgress(); sfx.eat(true); };
     });
   };
   paintPills();
-  compileWorkshopStrategy();
+  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
+    compileWorkshopStrategy(true);
+  }
 }
 
-function compileWorkshopStrategy() {
+function compileWorkshopStrategy(forceLocal = true) {
   const ta = document.getElementById("strategy-input");
+  if (!ta) return;
+  if (!forceLocal && state.playerRulesSource !== "local" && state.playerRules && state.playerRules.length) return;
+  state.playerRulesSource = "local";
   state.playerStrategyText = ta.value;
   saveProgress();
   const { rules, guesses } = compileChineseStrategy(ta.value, { strictFuzzy: true });

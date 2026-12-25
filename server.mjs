@@ -222,17 +222,29 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // 4. Submit pet to class roster & read class roster for 30-animal Royale
+    // 4. Submit pet to class roster & read class roster for Royale
     if (pathname === "/api/submit-pet" && req.method === "POST") {
       if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录学生账号后再提交参战" });
       const body = await readJsonBody(req);
+      const compiledRules = Array.isArray(body.compiledRules)
+        ? body.compiledRules.slice(0, 12).map((r, i) => ({
+            id: String(r.id || `cr_${i}`).slice(0, 24),
+            priority: i + 1,
+            condition: r.condition && typeof r.condition === "object" ? r.condition : { type: "always" },
+            action: r.action && typeof r.action === "object" ? r.action : { type: "roam_center" },
+            label: String(r.label || "策略规则").slice(0, 60)
+          }))
+        : null;
+      const skillRange = Number(body.skillRange);
       const entry = {
         userKey: session.userKey,
         studentName: session.student.name,
         petName: String(body.petName || session.student.name).slice(0, 14),
         speciesId: String(body.speciesId || "cat").slice(0, 20),
         strategyText: String(body.strategyText || "").slice(0, 500),
+        compiledRules,
         skillTrigger: String(body.skillTrigger || "hp_65").slice(0, 20),
+        skillRange: Number.isFinite(skillRange) && skillRange >= 50 && skillRange <= 900 ? Math.round(skillRange) : null,
         completedCount: Number(body.completedCount) || 0,
         submittedAt: new Date().toISOString()
       };

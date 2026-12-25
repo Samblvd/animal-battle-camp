@@ -11,6 +11,7 @@ const state = {
   activeLevelBattle: null,
 
   // Simulation runtime
+  headless: false,
   running: false,
   paused: false,
   speedMul: 1,
@@ -44,6 +45,8 @@ const state = {
   playerStats: { ...ANIMALS[0].stats },
   playerStrategyText: "",
   playerSkillTrigger: "hp_65",
+  playerSkillRange: null,
+  playerRulesSource: "local",
   playerRules: [],
   playerGuesses: [],
   versions: [],
@@ -86,6 +89,8 @@ function createWarrior(id, total, name, speciesId, stats, strategyText, rules, o
   return {
     id, name, speciesId, isPlayer,
     stats: { ...stats }, strategyText, rules, skillTrigger,
+    skillRange: opts.skillRange ? Number(opts.skillRange) : null,
+    skillOp: opts.skillOp || "and",
     x, y, vx: 0, vy: 0, angle: rand(0, Math.PI * 2),
     wobble: rand(0, 6.28), mood: "normal",
     hp: startHp !== null ? startHp : maxHp, maxHp, xp: 0, level: 1, radius: EVO_TIERS[0].radius,
@@ -103,15 +108,16 @@ function createWarrior(id, total, name, speciesId, stats, strategyText, rules, o
   };
 }
 
-function addSkillWave(x, y, maxR, color) { state.skillWaves.push({ x, y, r: 14, maxR, color, life: 0.45, maxLife: 0.45 }); }
+function addSkillWave(x, y, maxR, color) { if (state.headless) return; state.skillWaves.push({ x, y, r: 14, maxR, color, life: 0.45, maxLife: 0.45 }); }
 function spawnParticles(x, y, colors, count = 10, speed = 150) {
+  if (state.headless) return;
   const arr = Array.isArray(colors) ? colors : [colors];
   for (let i = 0; i < count; i++) {
     const a = state.rng() * Math.PI * 2, sp = speed * (0.3 + state.rng() * 0.7);
     state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color: arr[i % arr.length], size: 3 + state.rng() * 3.5, life: 0.3 + state.rng() * 0.38, maxLife: 0.68 });
   }
 }
-function addFloatText(x, y, text, color = "#33292a") { state.floatTexts.push({ x, y, text, color, life: 1.15, vy: -34 }); }
+function addFloatText(x, y, text, color = "#33292a") { if (state.headless) return; state.floatTexts.push({ x, y, text, color, life: 1.15, vy: -34 }); }
 
 function spawnOrb(isSuper = false, x = null, y = null, value = null) {
   const b = currentBiome();
@@ -130,10 +136,11 @@ function shouldTriggerSkill(w, nearestEnemy, nearestDist) {
   const hpPct = (w.hp / w.maxHp) * 100;
   const trig = w.skillTrigger || "spam";
   if (trig === "none") return false;
-  if (trig === "spam") return true;
+  if (trig === "spam" || w.skillOp === "or") return true;
   if (trig === "hp_65") return hpPct < 65;
   if (trig === "enemy_close") {
-    const closeDist = (w.speciesId === "panda" || w.speciesId === "dino") ? 165 : (w.speciesId === "bear" ? 250 : 320);
+    const defaultDist = (w.speciesId === "panda" || w.speciesId === "dino") ? 165 : (w.speciesId === "bear" ? 250 : 320);
+    const closeDist = w.skillRange && w.skillRange > 0 ? w.skillRange : defaultDist;
     return !!(nearestEnemy && nearestDist <= closeDist);
   }
   if (trig === "snack_near") {
@@ -651,7 +658,7 @@ function resetArenaBase(seed, biomeIdx) {
   state.feed = []; state.eliminationsOrder = []; state.inspectedId = null;
 }
 
-function setupLevelBattle(lvl, customRules, customSkill) {
+function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   const b = lvl.battle;
   state.mode = "level_battle";
   state.activeLevelBattle = b;
@@ -700,7 +707,10 @@ function setupLevelBattle(lvl, customRules, customSkill) {
   } else if (k === "spam_bear") {
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 560, minRadius: 240 };
     const bearRules = [{ id: "c3_a", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 冲上去拍晕" }];
-    const bear = createWarrior(0, 2, "糊涂憨棕熊", "bear", { spd: 5, atk: 8, vis: 5, def: 3 }, "", bearRules, { isPlayer: true, skillTrigger: skill, x: WORLD_W / 2 - 350, y: WORLD_H / 2, initialSkillCd: 0.25, hpOverride: 195 });
+    const bear = createWarrior(0, 2, "糊涂憨棕熊", "bear", { spd: 5, atk: 8, vis: 5, def: 3 }, "", bearRules, {
+      isPlayer: true, skillTrigger: skill, skillRange: customOpts.skillRange || null, skillOp: customOpts.skillOp || "and",
+      x: WORLD_W / 2 - 350, y: WORLD_H / 2, initialSkillCd: 0.25, hpOverride: 195
+    });
     const rival = createWarrior(1, 2, "擂台铁头鸭", "duck", { spd: 5, atk: 8, vis: 5, def: 3 }, "", [{ id: "r_a", priority: 1, condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🦆 正面决斗" }], { isPlayer: false, skillTrigger: "none", x: WORLD_W / 2 + 350, y: WORLD_H / 2, initialSkillCd: 99, hpOverride: 225 });
     state.warriors = [bear, rival];
   } else if (k === "heal_cat_duel") {
@@ -829,11 +839,15 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     for (const peer of frozenRoster) {
       const sp = getAnimal(peer.speciesId);
       const strat = peer.strategyText || PRESETS.reaper;
-      const comp = compileChineseStrategy(strat);
+      const rulesToUse = (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0)
+        ? peer.compiledRules
+        : compileChineseStrategy(strat).rules;
       const isMe = Boolean(myUserKey && peer.userKey === myUserKey);
       const dispName = isMe ? peer.petName : `${peer.studentName}·${peer.petName}`;
-      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, strat, comp.rules, {
-        isPlayer: isMe, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
+      state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, strat, rulesToUse, {
+        isPlayer: isMe,
+        skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
+        skillRange: peer.skillRange || null
       }));
       idx++;
     }
@@ -865,9 +879,13 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   for (const peer of realPeers) {
     const sp = getAnimal(peer.speciesId);
     const strat = peer.strategyText || PRESETS.reaper;
-    const comp = compileChineseStrategy(strat);
-    state.warriors.push(createWarrior(idx, totalSlots, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, comp.rules, {
-      isPlayer: false, skillTrigger: peer.skillTrigger || sp.skill.bestTrigger
+    const rulesToUse = (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0)
+      ? peer.compiledRules
+      : compileChineseStrategy(strat).rules;
+    state.warriors.push(createWarrior(idx, totalSlots, `${peer.studentName}·${peer.petName}`, sp.id, sp.stats, strat, rulesToUse, {
+      isPlayer: false,
+      skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
+      skillRange: peer.skillRange || null
     }));
     idx++;
   }

@@ -36,11 +36,21 @@ function buildCodeCardHTML({ concept, title, linesEn, linesZh, takeaway }) {
   `;
 }
 
-function getLevelCodeCard(lvl) {
-  if (!lvl || !lvl.codeEn) return "";
+function getLevelCodeCard(lvl, dynVals = null) {
+  if (!lvl || (!lvl.codeEn && !lvl.buildCodeCard)) return "";
+  if (typeof lvl.buildCodeCard === "function") {
+    const built = lvl.buildCodeCard(dynVals || state.levelDraftEditVals || {});
+    return buildCodeCardHTML({
+      concept: built.concept || lvl.codeConcept || "Python 风格策略逻辑视图",
+      title: built.title || "Python 风格逻辑视图（由确定性引擎实时执行）：",
+      linesEn: built.codeEn,
+      linesZh: built.codeZh || built.codeEn,
+      takeaway: built.takeaway || lvl.takeaway || ""
+    });
+  }
   return buildCodeCardHTML({
-    concept: lvl.codeConcept || "Python 代码揭秘",
-    title: "没有 AI 的年代 · 程序员这样写这一步：",
+    concept: lvl.codeConcept || "Python 风格策略逻辑视图",
+    title: "Python 风格逻辑视图（由确定性引擎实时执行）：",
     linesEn: lvl.codeEn,
     linesZh: lvl.codeZh || lvl.codeEn,
     takeaway: lvl.takeaway || ""
@@ -143,10 +153,10 @@ function getPlayerLiveCodeCard() {
   const en = generatePlayerPythonLines(state.playerRules, state.playerSkillTrigger, state.selectedAnimalId, "en");
   const zh = generatePlayerPythonLines(state.playerRules, state.playerSkillTrigger, state.selectedAnimalId, "zh");
   return buildCodeCardHTML({
-    concept: "自然语言编译 · NL → Python",
-    title: "你的中文秘籍已实时翻译成可执行 Python 代码：",
+    concept: "自然语言编译 · Python 风格逻辑视图",
+    title: "你的策略已编译为结构化规则（下方为等价 Python 风格逻辑，由确定性引擎实时执行）：",
     linesEn: en, linesZh: zh,
-    takeaway: "AI 帮你省去了背语法的麻烦，但每一条 if 的顺序、数字和策略都是你亲手设计的！"
+    takeaway: "无论手写中文还是 AI 翻译，最终生效的都是这些精确的条件、顺序与数值阈值！"
   });
 }
 

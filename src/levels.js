@@ -57,7 +57,7 @@ const LEVELS_30 = [
     id: 3, chapter: 1, type: "order_puzzle",
     tag: "第 3 关 · 动物诊所 ①",
     title: "救活总被淹晕的大橘猫！🐱",
-    mission: "🌊 大橘猫总冲到圈外捡草莓被淹晕！小动物会<b>先听第 1 条，再听第 2 条</b>，帮它换一下顺序！",
+    mission: "🌊 大橘猫每次都被圈外的草莓引诱过去，结果被涨潮淹晕！请检查下面 2 条规则的执行逻辑，自己找出病因并修复它。",
     rules: [
       { id: "c1_orb", condition: { type: "orb_near" }, action: { type: "collect_orb" }, label: "🍓 看到草莓 → 冲去吃草莓" },
       { id: "c1_storm", condition: { type: "in_storm" }, action: { type: "move_center" }, label: "🌊 涨潮水圈来了 → 赶紧往中间跑" }
@@ -201,38 +201,29 @@ const LEVELS_30 = [
     takeaway: "小于号 < 就像一道精准的门槛，跨过 35% 才会瞬间切换成逃跑状态！"
   },
   {
-    id: 8, chapter: 2, type: "code_edit",
-    tag: "第 8 关 · 亲手改 Python 代码！",
-    title: "💻 当一回程序员：把乱填的 96 改成合理的逃跑血线！",
-    mission: "下面就是控制你萌兽的真实 Python 代码！把 <b>96</b> 改成 <b>25 到 55 之间</b> 的数字，然后点击运行！",
-    codeTemplate: [
-      { text: "# 修改下面高亮框里的数字（推荐 30~45）", comment: true },
-      { parts: ["DANGER_HP = ", { kind: "number", id: "hp", init: 96, min: 5, max: 95 }, "   # 低于这个百分比才逃跑"] },
-      { text: "if in_storm:" },
-      { text: "    return run_to_center()" },
-      { text: "elif pet.hp_pct < DANGER_HP:" },
-      { text: "    return flee_along_edge()" },
-      { text: "elif near_berry:" },
-      { text: "    return eat_berry()" }
-    ],
-    validateEdit: (vals) => {
-      const hp = parseInt(vals.hp, 10);
-      if (isNaN(hp) || hp > 60) return `你填的 ${vals.hp}% 还是太胆小啦！掉一点血就乱跑，改成 25~55 之间的数字试试！`;
-      if (hp < 20) return `你填的 ${hp}% 太晚了，还没来得及跑就被拍晕啦！改成 25~55 之间试试！`;
-      return null;
-    },
-    buildRulesFromEdit: (vals) => compileChineseStrategy(`涨潮往中间跑，体力不到 ${vals.hp}% 绕边开溜，平时吃草莓长大`).rules,
-    battle: { kind: "escape_trial", durationSec: 13, biomeIdx: 0, seed: 202608, bots: 3 },
-    codeConcept: "修改常量 · Constant Tuning",
-    codeEn: [
-      "- DANGER_HP = 96   # 以前：太胆小，掉血就跑",
-      "+ DANGER_HP = 35   # 你改的：既敢干饭又会保命！"
-    ],
-    codeZh: [
-      "- 危险血量 = 96    # 以前：太胆小，掉血就跑",
-      "+ 危险血量 = 35    # 你改的：既敢干饭又会保命！"
-    ],
-    takeaway: "太棒了！刚才你亲自改了一行真正的 Python 常量代码，让小动物的行为瞬间变聪明！"
+    id: 8, chapter: 2, type: "param_lab",
+    tag: "第 8 关 · 逃跑阈值自主实验！",
+    title: "🔬 独立探究：给逃跑血线设计 3 次对照实验",
+    mission: "你的动物现在只要受到一点伤害（<b>96%</b>）就会满场逃跑，导致几乎吃不到资源。<br/>请自己在 <b>5~95</b> 之间自由输入不同逃跑阈值，完成 <b>3 次对照实验</b>（允许故意试极端错误数字观察后果！），再总结你的结论。",
+    seed: 202608,
+    biomeIdx: 0,
+    durationSec: 22,
+    codeConcept: "量化阈值与权衡 · Parameter Tuning",
+    buildCodeCard: (vals) => {
+      const hp = vals.hp || 35;
+      return {
+        concept: "量化阈值与权衡 · Parameter Tuning",
+        codeEn: [
+          "- DANGER_HP = 96   # 以前：掉一点血就满场乱跑，吃不到草莓",
+          `+ DANGER_HP = ${hp}   # 你通过 3 次实验选定的阈值！`
+        ],
+        codeZh: [
+          "- 危险血量 = 96    # 以前：掉一点血就满场乱跑，吃不到草莓",
+          `+ 危险血量 = ${hp}    # 你通过 3 次实验选定的阈值！`
+        ],
+        takeaway: `你用 3 次对照实验测出了 DANGER_HP = ${hp}% 的生存与资源权衡，这比背诵标准答案重要十倍！`
+      };
+    }
   },
   {
     id: 9, chapter: 2, type: "experiment_ab",
@@ -358,35 +349,37 @@ const LEVELS_30 = [
   },
   {
     id: 14, chapter: 3, type: "code_edit",
-    tag: "第 14 关 · 亲手补全 Python 逻辑！",
-    title: "💻 当一回程序员：填对 and 和距离，放准蜜糖大巴掌！",
-    mission: "下面这行代码有两个空位：请选对逻辑词（<b>and</b> 表示“同时满足”），并填一个近距离数字（<b>150~270</b>）！",
+    tag: "第 14 关 · 亲手补全逻辑守卫！",
+    title: "💻 独立调试：修好憨棕熊的布尔逻辑与出手距离",
+    mission: "憨棕熊的「蜜糖大巴掌」飞行距离有限，现在总是离很远就空放！请自己决定逻辑运算符（<code>and</code> / <code>or</code>）和触发距离（<code>50~900</code> 任意测试），上场实测能否反杀对手！",
     codeTemplate: [
-      { text: "# 只有「冷却好了」并且「对手靠近」才挥大巴掌！", comment: true },
+      { text: "# 自由修改运算符和触发距离，实测对技能命中的真实影响！", comment: true },
       { parts: ["if skill_ready ", { kind: "select", id: "op", options: ["or", "and"], init: "or" }, " enemy_dist < ", { kind: "number", id: "dist", init: 800, min: 50, max: 900 }, ":"] },
       { text: "    honey_slap()" }
     ],
     validateEdit: (vals) => {
-      if (vals.op !== "and") return "选 or 的话，只要「冷却好了」就会对着空气乱放！两个条件必须同时满足要选 and！";
       const d = parseInt(vals.dist, 10);
-      if (isNaN(d) || d > 275) return `距离 ${vals.dist} 太远啦！大巴掌飞不到那么远，改成 150~260 试试！`;
-      if (d < 120) return `距离 ${d} 太近了，还没拍出去就先挨打了，改成 150~260 试试！`;
+      if (isNaN(d) || d < 50 || d > 900) return "请输入 50~900 之间的数字进行实战测试！";
       return null;
     },
-    buildSkillFromEdit: () => "enemy_close",
+    buildSkillFromEdit: (vals) => (vals.op === "or" ? "spam" : "enemy_close"),
+    buildOptsFromEdit: (vals) => ({ skillOp: vals.op, skillRange: parseInt(vals.dist, 10) }),
     battle: { kind: "spam_bear", durationSec: 18, biomeIdx: 1, seed: 202603 },
-    codeConcept: "布尔运算 · and vs or",
-    codeEn: [
-      "# and：两个条件【全部成立】才执行",
-      "# or ：只要【任意一个成立】就执行",
-      "+ if skill_ready and enemy_dist < 250:"
-    ],
-    codeZh: [
-      "# and：两个条件【全部成立】才执行",
-      "# or ：只要【任意一个成立】就执行",
-      "+ if 技能冷却好了 and 对手距离 < 250:"
-    ],
-    takeaway: "and（且）和 or（或）是整个计算机世界最底层的逻辑砖块！"
+    codeConcept: "布尔运算与真实射程 · Boolean Guard",
+    buildCodeCard: (vals) => ({
+      concept: "布尔运算与真实射程 · Boolean Guard",
+      codeEn: [
+        "# 你的实战配置已真实生效于物理引擎：",
+        `+ if skill_ready ${vals.op || "and"} enemy_dist < ${vals.dist || 250}:`,
+        "      honey_slap()"
+      ],
+      codeZh: [
+        "# 你的实战配置已真实生效于物理引擎：",
+        `+ if 技能冷却好了 ${vals.op || "and"} 对手距离 < ${vals.dist || 250}:`,
+        "      放蜜糖大巴掌()"
+      ],
+      takeaway: "你可以尝试把距离改成 450 或 80 亲眼观察空放/迟放的后果——真实物理约束决定参数边界！"
+    })
   },
   {
     id: 15, chapter: 3, type: "battle_boss", isBoss: true,
@@ -416,7 +409,7 @@ const LEVELS_30 = [
     id: 16, chapter: 4, type: "order_puzzle",
     tag: "第 16 关 · 抓出僵尸代码！",
     title: "救活小狐狸：哪条规则把「开溜保命」彻底挡死了？🦊",
-    mission: "这只受伤小狐狸写了开溜，却从不逃跑（触发率 0%）！把被挡死的「开溜保命」拖到「永远硬刚」前面！",
+    mission: "这只受伤小狐狸明明写了开溜规则，对局里触发率却是 <b>0%</b>！请分析下面 3 条规则为什么会出现「死代码」，独立调顺并上场验证。",
     rules: [
       { id: "c2_storm", condition: { type: "in_storm" }, action: { type: "move_center" }, label: "🌊 涨潮来了 → 往中间跑" },
       { id: "c2_aggro", condition: { type: "always" }, action: { type: "attack_nearest" }, label: "🐻 永远执行 → 不管血量硬刚到底！" },
@@ -635,36 +628,39 @@ const LEVELS_30 = [
   },
   {
     id: 24, chapter: 5, type: "code_edit",
-    tag: "第 24 关 · 双参数 Python 调优！",
-    title: "💻 亲手调优两个参数：逃跑血线 + 残血收割线！",
-    mission: "同时配置 <b>FLEE_HP（低于多少%开溜）</b> 和 <b>CHASE_HP（对手低于多少%去追拍）</b>，打造攻守平衡的代码！",
+    tag: "第 24 关 · 双参数自主调优！",
+    title: "💻 独立调优两个参数：逃跑血线 + 残血追击线",
+    mission: "请自主设定 <b>FLEE_HP（逃跑线）</b> 与 <b>CHASE_HP（追击线）</b>（支持 5~95 任意测试，不设预设区间），用真实 6 兽混战检验你能否打进前 3 名！",
     codeTemplate: [
-      { text: "# 同时调优逃跑线（推荐 30~45）和追击线（推荐 40~65）", comment: true },
-      { parts: ["FLEE_HP  = ", { kind: "number", id: "flee", init: 85, min: 10, max: 95 }, "   # 自己低于多少%就溜"] },
-      { parts: ["CHASE_HP = ", { kind: "number", id: "chase", init: 10, min: 5, max: 90 }, "   # 对手低于多少%就追"] },
-      { text: "if in_storm:               return run_to_center()" },
-      { text: "elif pet.hp_pct < FLEE_HP: return flee_along_edge()" },
+      { text: "# 自由调优逃跑线与追击线，思考两者如何相互制约！", comment: true },
+      { parts: ["FLEE_HP  = ", { kind: "number", id: "flee", init: 85, min: 5, max: 95 }, "   # 自己低于多少%就撤退"] },
+      { parts: ["CHASE_HP = ", { kind: "number", id: "chase", init: 10, min: 5, max: 95 }, "   # 对手低于多少%就追击"] },
+      { text: "if in_storm:                  return run_to_center()" },
+      { text: "elif pet.hp_pct < FLEE_HP:    return flee_along_edge()" },
       { text: "elif enemy.hp_pct < CHASE_HP: return chase_weak_enemy()" },
-      { text: "elif near_berry:           return eat_berry()" }
+      { text: "elif near_berry:              return eat_berry()" }
     ],
     validateEdit: (vals) => {
       const f = parseInt(vals.flee, 10), c = parseInt(vals.chase, 10);
-      if (isNaN(f) || f > 55 || f < 20) return `FLEE_HP (${vals.flee}%) 不太合理，推荐 25~50 之间！`;
-      if (isNaN(c) || c < 30 || c > 75) return `CHASE_HP (${vals.chase}%) 不太合理，推荐 35~65 之间！`;
+      if (isNaN(f) || f < 5 || f > 95) return "FLEE_HP 请输入 5~95 之间的数字！";
+      if (isNaN(c) || c < 5 || c > 95) return "CHASE_HP 请输入 5~95 之间的数字！";
       return null;
     },
     buildRulesFromEdit: (vals) => compileChineseStrategy(`涨潮往中间跑，体力不到 ${vals.flee}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${vals.chase}% 的追着拍，平时吃草莓长大`).rules,
     battle: { kind: "six_top3", durationSec: 18, biomeIdx: 0, seed: 202624 },
     codeConcept: "多参数权衡 · Trade-off",
-    codeEn: [
-      "- FLEE_HP = 85,  CHASE_HP = 10   # 胆小又不补刀",
-      "+ FLEE_HP = 35,  CHASE_HP = 50   # 攻守兼备的黄金参数！"
-    ],
-    codeZh: [
-      "- 逃跑线 = 85,   追击线 = 10     # 胆小又不补刀",
-      "+ 逃跑线 = 35,   追击线 = 50     # 攻守兼备的黄金参数！"
-    ],
-    takeaway: "工程世界很少有非黑即白，真正的高手都是在「防守」和「进攻」之间找到最佳平衡点！"
+    buildCodeCard: (vals) => ({
+      concept: "多参数权衡 · Trade-off",
+      codeEn: [
+        "- FLEE_HP = 85,  CHASE_HP = 10   # 初始：过早逃跑且几乎不追击",
+        `+ FLEE_HP = ${vals.flee},  CHASE_HP = ${vals.chase}   # 你亲自调出的实战参数！`
+      ],
+      codeZh: [
+        "- 逃跑线 = 85,   追击线 = 10     # 初始：过早逃跑且几乎不追击",
+        `+ 逃跑线 = ${vals.flee},   追击线 = ${vals.chase}     # 你亲自调出的实战参数！`
+      ],
+      takeaway: "没有标准答案！不同动物在进攻（CHASE_HP）与生存（FLEE_HP）之间的最优平衡点各不相同。"
+    })
   },
   {
     id: 25, chapter: 5, type: "battle_boss", isBoss: true,
@@ -742,60 +738,63 @@ const LEVELS_30 = [
   {
     id: 28, chapter: 6, type: "code_edit",
     tag: "第 28 关 · 🌙 蘑菇林迷雾调参！",
-    title: "💻 迷雾起雾视野 -36%：亲自改代码调高保命安全线！",
-    mission: "萤火蘑菇林起大雾，看不清远处敌人！把逃跑血线调高一点（<b>40~60%</b>）防止被草丛偷袭，撑过 <b>15 秒</b>！",
+    title: "💻 信息受限决策：视野缩减 36% 时如何调整安全余量？",
+    mission: "萤火蘑菇林起大雾（<code>VISION = 0.64</code>），容易遭遇近距离突袭！请自主设定 <b>SAFE_HP</b>（5~95 任意尝试），实战撑过 <b>15 秒</b>（或进前 3）！",
     codeTemplate: [
-      { text: "# 🌙 萤火蘑菇林：VISION = 0.64 (视野变短，容易被偷袭！)", comment: true },
-      { parts: ["SAFE_HP = ", { kind: "number", id: "hp", init: 15, min: 10, max: 85 }, "   # 雾天建议调高到 40~60%"] },
-      { text: "if in_storm:             return run_to_center()" },
+      { text: "# 🌙 萤火蘑菇林：VISION = 0.64 (传感器视野缩短，危险发现更晚)", comment: true },
+      { parts: ["SAFE_HP = ", { kind: "number", id: "hp", init: 15, min: 5, max: 95 }, "   # 信息受限时，你认为安全血线该设多少？"] },
+      { text: "if in_storm:               return run_to_center()" },
       { text: "elif pet.hp_pct < SAFE_HP: return flee_along_edge()" },
-      { text: "elif strong_enemy_near:  return flee_from_enemy()" },
-      { text: "elif near_berry:         return eat_berry()" }
+      { text: "elif strong_enemy_near:    return flee_from_enemy()" },
+      { text: "elif near_berry:           return eat_berry()" }
     ],
     validateEdit: (vals) => {
       const hp = parseInt(vals.hp, 10);
-      if (isNaN(hp) || hp < 38 || hp > 65) return `雾天视野很短！SAFE_HP (${vals.hp}%) 建议调到 40~60% 之间防偷袭！`;
+      if (isNaN(hp) || hp < 5 || hp > 95) return "请输入 5~95 之间的数字进行测试！";
       return null;
     },
     buildRulesFromEdit: (vals) => compileChineseStrategy(`涨潮往中间跑，体力不到 ${vals.hp}% 绕边开溜，遇到大佬先躲开，平时吃草莓长大`).rules,
     battle: { kind: "six_top3", durationSec: 15, biomeIdx: 3, seed: 202628 },
     codeConcept: "信息受限决策 · Partial Observability",
-    codeEn: [
-      "# 传感器视野缩小（起雾）时，要留出更大的安全余量！",
-      "+ SAFE_HP = 50   # 提高安全边际"
-    ],
-    codeZh: [
-      "# 传感器视野缩小（起雾）时，要留出更大的安全余量！",
-      "+ 安全血线 = 50  # 提高安全边际"
-    ],
-    takeaway: "自动驾驶在雨雾天气会主动降速留余量——你的动物在蘑菇林里调高保命线，是同一个道理！"
+    buildCodeCard: (vals) => ({
+      concept: "信息受限决策 · Partial Observability",
+      codeEn: [
+        "# 感知受限（起雾）时，决策必须留出合适的安全余量",
+        `+ SAFE_HP = ${vals.hp || 50}   # 你在迷雾环境实测验证的参数`
+      ],
+      codeZh: [
+        "# 感知受限（起雾）时，决策必须留出合适的安全余量",
+        `+ 安全血线 = ${vals.hp || 50}  # 你在迷雾环境实测验证的参数`
+      ],
+      takeaway: "自动驾驶在雨雾天气会主动提高安全余量——在信息不完全时调整阈值，是鲁棒决策的核心原则。"
+    })
   },
   {
     id: 29, chapter: 6, type: "quiz_unlock",
-    tag: "第 29 关 · 达尔文终极问答",
-    title: "🎓 科学家终极一问：世界上有没有“在所有地图永远第 1”的无敌秘籍？",
-    unlockText: "🏆 正式解锁：【全班 30 兽派对大乱斗入场券】！",
+    tag: "第 29 关 · 环境适应性与泛化思考",
+    title: "🎓 科学探究一问：一套在草坪夺冠的策略，为什么换地图后可能失效？",
+    unlockText: "🏆 正式解锁：【全班大乱斗 + AI 策略实验室】！",
     promptCodeEn: [
       "# 🌿 阳光草坪 · 🌋 甜甜火山 · ❄️ 冰激凌雪原 · 🌙 蘑菇林 · ⛈️ 雷雨滩"
     ],
     promptCodeZh: [
-      "# 5 种完全不同的生态环境，环境参数不断突变"
+      "# 5 种环境参数分布截然不同的测试场地"
     ],
     options: [
-      { icon: "👑", text: "有！只要抄上一局冠军的秘籍，每局都能第 1", ok: false, hint: "草坪苟王去了火山岛（外圈没吃的）就会立刻翻车哦！" },
-      { icon: "🌍", text: "没有永远最强的算法，只有最适应当前环境的策略！", ok: true },
-      { icon: "🎲", text: "全靠运气，写不写秘籍都一样", ok: false, hint: "第 25 关你已经 1v1 碾压了呆呆兽，逻辑设计决定上限！" }
+      { icon: "👑", text: "只要抄上一局冠军的秘籍，在所有环境都能稳定第 1", ok: false, hint: "在草坪边缘发育的策略，到了外圈几乎无资源的火山岛就会严重过拟合而翻车！" },
+      { icon: "🌍", text: "策略表现高度依赖环境分布，需要权衡「单场最优」与「跨环境鲁棒性/泛化能力」", ok: true },
+      { icon: "🎲", text: "换地图结果完全随机，算法设计没有任何作用", ok: false, hint: "可以通过多轮重复实验的统计数据证明：策略结构显著影响平均排名与胜率！" }
     ],
-    codeConcept: "自然选择与泛化 · Natural Selection",
+    codeConcept: "环境适应与泛化 · Generalization",
     codeEn: [
-      "# 达尔文法则 & 没有免费午餐定理 (No Free Lunch)",
-      "winner = most_adapted(population, current_biome)"
+      "# 评估策略不能只看单张地图单次成绩，要看跨环境鲁棒性：",
+      "robustness = mean(evaluate(strategy, biome) for biome in BIOMES)"
     ],
     codeZh: [
-      "# 达尔文法则：物竞天择，适者生存",
-      "冠军 = 最适应当前环境的策略(全班萌兽, 当前生态)"
+      "# 严谨评估：跨多种环境与多轮重复实验，检验策略的泛化能力",
+      "泛化鲁棒性 = 均值(评估(我的策略, 场地) for 场地 in 五大环境)"
     ],
-    takeaway: "恭喜解锁 30 兽大乱斗入场券！你刚刚悟出了进化论和人工智能共同的底层定律！"
+    takeaway: "单次换地图反映的是「环境适应性与泛化能力」；要研究真正的达尔文自然选择，还需要跨代遗传、变异与选择——稍后我们将在【种群演化实验室】亲手实验！"
   },
   {
     id: 30, chapter: 6, type: "battle_boss", isBoss: true,
