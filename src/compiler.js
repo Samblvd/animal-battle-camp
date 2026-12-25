@@ -1,6 +1,8 @@
 // =========================================================================
 // 2. VISUAL BLOCK SCHEMA & CHINESE STRATEGY COMPILER (10+ ADVANCED CONDITIONS)
 // =========================================================================
+const MAX_STRATEGY_RULES = 14;
+
 function getAnimal(id) {
   return ANIMALS.find(a => a.id === id) || ANIMALS[0];
 }
@@ -62,6 +64,93 @@ function formatBlockRuleLabel(condition, action) {
   const actDef = BLOCK_ACTIONS.find(a => a.type === action?.type);
   const actTxt = actDef ? actDef.label : (action?.type || "行动");
   return `如果 ${formatSingleConditionLabel(condition)} → ${actTxt}`;
+}
+
+function canExpressRulesAsBlocks(rules) {
+  if (!Array.isArray(rules) || !rules.length) return { ok: true, reasons: [] };
+  const validConds = new Set(BLOCK_CONDITIONS.map(c => c.type));
+  const validActs = new Set(BLOCK_ACTIONS.map(a => a.type));
+  const reasons = [];
+  rules.forEach((r, idx) => {
+    const cond = r?.condition;
+    const actType = r?.action?.type;
+    if (!validActs.has(actType)) {
+      reasons.push(`第 ${idx + 1} 条动作「${actType || "未知"}」暂不支持积木表示`);
+    }
+    if (!cond || typeof cond !== "object") {
+      reasons.push(`第 ${idx + 1} 条缺少条件`);
+      return;
+    }
+    if (cond.type === "and") {
+      if (!Array.isArray(cond.items) || cond.items.length < 1 || cond.items.length > 2) {
+        reasons.push(`第 ${idx + 1} 条复合条件超过 2 项，积木仅支持两项「且」`);
+      } else {
+        for (const sub of cond.items) {
+          if (!sub || !validConds.has(sub.type) || sub.type === "always") {
+            reasons.push(`第 ${idx + 1} 条子条件「${sub?.type || "未知"}」暂不支持积木表示`);
+          }
+        }
+      }
+    } else if (!validConds.has(cond.type)) {
+      reasons.push(`第 ${idx + 1} 条条件「${cond.type || "未知"}」暂不支持积木表示`);
+    }
+  });
+  return { ok: reasons.length === 0, reasons };
+}
+
+function singleConditionToChineseClause(c) {
+  if (!c) return "平时";
+  switch (c.type) {
+    case "in_storm": return "涨潮圈外";
+    case "hp_below": return `体力不到 ${c.value ?? 35}%`;
+    case "hp_above": return `体力高于 ${c.value ?? 70}%`;
+    case "time_below": return `开局前 ${c.value ?? 20} 秒`;
+    case "time_above": return `超过 ${c.value ?? 40} 秒`;
+    case "enemies_near_gte": return `附近有 ${c.value ?? 2} 个敌人`;
+    case "alive_lte": return `剩余不到 ${c.value ?? 5} 只`;
+    case "level_gte": return `达到 ${c.value ?? 3} 级`;
+    case "enemy_dist_lt": return `敌人距离小于 ${c.value ?? 200}`;
+    case "orbs_near_gte": return `附近有 ${c.value ?? 3} 颗草莓`;
+    case "skill_ready": return "技能冷却完";
+    case "weaker_enemy_near": return "发现比我弱的敌人";
+    case "strong_enemy_near": return "遇到强敌";
+    case "no_strong_enemy": return "附近没有强敌";
+    case "weak_enemy_near": return `专挑体力不到 ${c.value ?? 45}% 的残血`;
+    case "super_orb_near": return "看到烤鸡";
+    case "enemy_near": return "遇到对手";
+    case "orb_near": return "看到草莓";
+    case "always": return "平时";
+    case "and": return (c.items || []).map(singleConditionToChineseClause).join(" 且 ");
+    default: return formatSingleConditionLabel(c);
+  }
+}
+
+function actionToChineseClause(actType) {
+  switch (actType) {
+    case "move_center": return "往中间安全区跑";
+    case "flee_edge": return "绕边开溜";
+    case "flee_enemy": return "远离撤退";
+    case "collect_super": return "优先抢烤鸡";
+    case "collect_orb": return "吃草莓长大";
+    case "chase_weak": return "追着拍";
+    case "kite_enemy": return "边退边丢球放风筝";
+    case "attack_nearest": return "冲上去贴脸拍";
+    case "patrol_edge": return "贴边躲草丛";
+    case "roam_center": return "随机探索";
+    default: return "随机探索";
+  }
+}
+
+function compiledRulesToChineseText(rules) {
+  if (!Array.isArray(rules) || !rules.length) return "";
+  const clauses = [];
+  for (const r of rules) {
+    if (r.condition?.type === "always" && r.action?.type === "roam_center" && r.isFallback) continue;
+    const cTxt = singleConditionToChineseClause(r.condition);
+    const aTxt = actionToChineseClause(r.action?.type);
+    clauses.push(`${cTxt}就${aTxt}`);
+  }
+  return clauses.join("，");
 }
 
 function extractExplicitPercent(clause) {

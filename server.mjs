@@ -56,9 +56,11 @@ async function readJsonStrict(filePath) {
   }
 }
 
+const MAX_STRATEGY_RULES = 14;
+
 function sanitizeCompiledRules(rules) {
   if (!Array.isArray(rules)) return null;
-  return rules.slice(0, 14).map((r, i) => ({
+  return rules.map((r, i) => ({
     id: String(r?.id || `cr_${i}`).slice(0, 24),
     priority: i + 1,
     condition: r?.condition && typeof r.condition === "object" ? r.condition : { type: "always" },
@@ -70,7 +72,7 @@ function sanitizeCompiledRules(rules) {
 
 function sanitizeBlockDraft(blocks) {
   if (!Array.isArray(blocks)) return null;
-  return blocks.slice(0, 14).map((b, i) => ({
+  return blocks.map((b, i) => ({
     id: String(b?.id || `blk_${i}`).slice(0, 28),
     c1Type: String(b?.c1Type || "always").slice(0, 24),
     c1Val: Number.isFinite(Number(b?.c1Val)) ? Number(b.c1Val) : 35,
@@ -264,6 +266,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === "POST") {
         const body = await readJsonBody(req);
+        if (
+          (Array.isArray(body.playerRules) && body.playerRules.length > MAX_STRATEGY_RULES) ||
+          (Array.isArray(body.blockDraftRules) && body.blockDraftRules.length > MAX_STRATEGY_RULES)
+        ) {
+          return sendJson(res, 400, { error: `规则总数最多 ${MAX_STRATEGY_RULES} 条（含兜底规则），请删减后再保存` });
+        }
         const result = await withFileLock(session.userKey, async () => {
           const prevRead = await readJsonStrict(file);
           if (!prevRead.ok) {
@@ -316,15 +324,10 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/submit-pet" && req.method === "POST") {
       if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录学生账号后再提交参战" });
       const body = await readJsonBody(req);
-      const compiledRules = Array.isArray(body.compiledRules)
-        ? body.compiledRules.slice(0, 12).map((r, i) => ({
-            id: String(r.id || `cr_${i}`).slice(0, 24),
-            priority: i + 1,
-            condition: r.condition && typeof r.condition === "object" ? r.condition : { type: "always" },
-            action: r.action && typeof r.action === "object" ? r.action : { type: "roam_center" },
-            label: String(r.label || "策略规则").slice(0, 60)
-          }))
-        : null;
+      if (Array.isArray(body.compiledRules) && body.compiledRules.length > MAX_STRATEGY_RULES) {
+        return sendJson(res, 400, { error: `参战规则总数最多 ${MAX_STRATEGY_RULES} 条（含兜底规则），请删减后再提交` });
+      }
+      const compiledRules = sanitizeCompiledRules(body.compiledRules);
       const skillRange = Number(body.skillRange);
       const entry = {
         userKey: session.userKey,

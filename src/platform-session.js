@@ -14,7 +14,7 @@ let sessionCheckSeq = 0;
 let progressLoadSeq = 0;
 
 let syncTimer = null;
-let syncInFlight = false;
+let activeSyncGen = null;
 let syncPendingSnapshot = null;
 let syncGeneration = 0;
 let lastLocalSaveOk = true;
@@ -79,6 +79,7 @@ function resetInMemoryProfile() {
     playerRulesSource: "local",
     playerRules: [],
     blockDraftRules: [],
+    workshopRuleLimitExceeded: false,
     playerGuesses: [],
     progressRev: 0,
     bestRank: null,
@@ -119,8 +120,8 @@ function buildProfileSnapshot() {
     selectedAnimalId: ANIMALS.some(a => a.id === state.selectedAnimalId) ? state.selectedAnimalId : "cat",
     playerStrategyText: String(state.playerStrategyText || "").slice(0, 600),
     playerRulesSource: ["local", "blocks", "ai"].includes(state.playerRulesSource) ? state.playerRulesSource : "local",
-    playerRules: Array.isArray(state.playerRules) ? state.playerRules.slice(0, 14).map(r => ({ ...r })) : [],
-    blockDraftRules: Array.isArray(state.blockDraftRules) ? state.blockDraftRules.slice(0, 14).map(b => ({ ...b })) : [],
+    playerRules: Array.isArray(state.playerRules) ? state.playerRules.map(r => ({ ...r })) : [],
+    blockDraftRules: Array.isArray(state.blockDraftRules) ? state.blockDraftRules.map(b => ({ ...b })) : [],
     playerSkillTrigger: SKILL_TRIGGER_MODES[state.playerSkillTrigger] ? state.playerSkillTrigger : "hp_65",
     playerSkillRange: Number.isFinite(skillRange) && skillRange >= 50 && skillRange <= 900 ? Math.round(skillRange) : null,
     bestRank: Number(state.bestRank) > 0 ? Number(state.bestRank) : null,
@@ -161,10 +162,10 @@ function applyProfileSnapshot(data, opts = {}) {
     state.playerRulesSource = data.playerRulesSource;
   }
   if (Array.isArray(data.playerRules) && data.playerRules.length) {
-    state.playerRules = data.playerRules.slice(0, 14).map(r => ({ ...r }));
+    state.playerRules = data.playerRules.map(r => ({ ...r }));
   }
-  if (Array.isArray(data.blockDraftRules) && data.blockDraftRules.length) {
-    state.blockDraftRules = data.blockDraftRules.slice(0, 14).map(b => ({ ...b }));
+  if (Array.isArray(data.blockDraftRules)) {
+    state.blockDraftRules = data.blockDraftRules.map(b => ({ ...b }));
     if (typeof resetBlockDraftCache === "function") resetBlockDraftCache(state.blockDraftRules);
   }
   const sr = Number(data.playerSkillRange);
@@ -215,6 +216,7 @@ function loadProgress() {
 
 function cancelPendingServerSync() {
   syncGeneration++;
+  activeSyncGen = null; // Immediately detach any prior session's in-flight request!
   clearTimeout(syncTimer);
   syncTimer = null;
   syncPendingSnapshot = null;
@@ -227,7 +229,7 @@ function scheduleServerSync(snapshot = null, immediate = false) {
   syncPendingSnapshot = snapshot || buildProfileSnapshot();
   clearTimeout(syncTimer);
   syncTimer = null;
-  if (syncInFlight) return; // Active request will flush the latest syncPendingSnapshot upon completion.
+  if (activeSyncGen === syncGeneration) return; // Only wait if CURRENT session has an in-flight POST!
   if (immediate) {
     flushServerSync();
   } else {
@@ -244,12 +246,12 @@ function retryServerSyncNow() {
 
 async function flushServerSync() {
   if (!IS_HTTP_SERVER || !platformSession.loggedIn || !isPlatformWriteReady()) return;
-  if (syncInFlight || !syncPendingSnapshot) return;
+  if (activeSyncGen === syncGeneration || !syncPendingSnapshot) return;
 
   const myGen = syncGeneration;
   const snap = syncPendingSnapshot;
   syncPendingSnapshot = null;
-  syncInFlight = true;
+  activeSyncGen = myGen;
 
   try {
     const res = await fetch("./api/progress", {
@@ -307,9 +309,12 @@ async function flushServerSync() {
       showGlobalToast(`⚠️ 网络异常，云端未保存。${localMsg}`);
     }
   } finally {
-    syncInFlight = false;
-    if (myGen === syncGeneration && syncPendingSnapshot && isPlatformWriteReady()) {
-      flushServerSync();
+    // Only the CURRENT session's request may clear activeSyncGen or trigger the next flush!
+    if (activeSyncGen === myGen) {
+      activeSyncGen = null;
+      if (myGen === syncGeneration && syncPendingSnapshot && isPlatformWriteReady()) {
+        flushServerSync();
+      }
     }
   }
 }

@@ -1238,6 +1238,8 @@ const sfx = new SoundFX();
 // =========================================================================
 // 2. VISUAL BLOCK SCHEMA & CHINESE STRATEGY COMPILER (10+ ADVANCED CONDITIONS)
 // =========================================================================
+const MAX_STRATEGY_RULES = 14;
+
 function getAnimal(id) {
   return ANIMALS.find(a => a.id === id) || ANIMALS[0];
 }
@@ -1299,6 +1301,93 @@ function formatBlockRuleLabel(condition, action) {
   const actDef = BLOCK_ACTIONS.find(a => a.type === action?.type);
   const actTxt = actDef ? actDef.label : (action?.type || "行动");
   return `如果 ${formatSingleConditionLabel(condition)} → ${actTxt}`;
+}
+
+function canExpressRulesAsBlocks(rules) {
+  if (!Array.isArray(rules) || !rules.length) return { ok: true, reasons: [] };
+  const validConds = new Set(BLOCK_CONDITIONS.map(c => c.type));
+  const validActs = new Set(BLOCK_ACTIONS.map(a => a.type));
+  const reasons = [];
+  rules.forEach((r, idx) => {
+    const cond = r?.condition;
+    const actType = r?.action?.type;
+    if (!validActs.has(actType)) {
+      reasons.push(`第 ${idx + 1} 条动作「${actType || "未知"}」暂不支持积木表示`);
+    }
+    if (!cond || typeof cond !== "object") {
+      reasons.push(`第 ${idx + 1} 条缺少条件`);
+      return;
+    }
+    if (cond.type === "and") {
+      if (!Array.isArray(cond.items) || cond.items.length < 1 || cond.items.length > 2) {
+        reasons.push(`第 ${idx + 1} 条复合条件超过 2 项，积木仅支持两项「且」`);
+      } else {
+        for (const sub of cond.items) {
+          if (!sub || !validConds.has(sub.type) || sub.type === "always") {
+            reasons.push(`第 ${idx + 1} 条子条件「${sub?.type || "未知"}」暂不支持积木表示`);
+          }
+        }
+      }
+    } else if (!validConds.has(cond.type)) {
+      reasons.push(`第 ${idx + 1} 条条件「${cond.type || "未知"}」暂不支持积木表示`);
+    }
+  });
+  return { ok: reasons.length === 0, reasons };
+}
+
+function singleConditionToChineseClause(c) {
+  if (!c) return "平时";
+  switch (c.type) {
+    case "in_storm": return "涨潮圈外";
+    case "hp_below": return `体力不到 ${c.value ?? 35}%`;
+    case "hp_above": return `体力高于 ${c.value ?? 70}%`;
+    case "time_below": return `开局前 ${c.value ?? 20} 秒`;
+    case "time_above": return `超过 ${c.value ?? 40} 秒`;
+    case "enemies_near_gte": return `附近有 ${c.value ?? 2} 个敌人`;
+    case "alive_lte": return `剩余不到 ${c.value ?? 5} 只`;
+    case "level_gte": return `达到 ${c.value ?? 3} 级`;
+    case "enemy_dist_lt": return `敌人距离小于 ${c.value ?? 200}`;
+    case "orbs_near_gte": return `附近有 ${c.value ?? 3} 颗草莓`;
+    case "skill_ready": return "技能冷却完";
+    case "weaker_enemy_near": return "发现比我弱的敌人";
+    case "strong_enemy_near": return "遇到强敌";
+    case "no_strong_enemy": return "附近没有强敌";
+    case "weak_enemy_near": return `专挑体力不到 ${c.value ?? 45}% 的残血`;
+    case "super_orb_near": return "看到烤鸡";
+    case "enemy_near": return "遇到对手";
+    case "orb_near": return "看到草莓";
+    case "always": return "平时";
+    case "and": return (c.items || []).map(singleConditionToChineseClause).join(" 且 ");
+    default: return formatSingleConditionLabel(c);
+  }
+}
+
+function actionToChineseClause(actType) {
+  switch (actType) {
+    case "move_center": return "往中间安全区跑";
+    case "flee_edge": return "绕边开溜";
+    case "flee_enemy": return "远离撤退";
+    case "collect_super": return "优先抢烤鸡";
+    case "collect_orb": return "吃草莓长大";
+    case "chase_weak": return "追着拍";
+    case "kite_enemy": return "边退边丢球放风筝";
+    case "attack_nearest": return "冲上去贴脸拍";
+    case "patrol_edge": return "贴边躲草丛";
+    case "roam_center": return "随机探索";
+    default: return "随机探索";
+  }
+}
+
+function compiledRulesToChineseText(rules) {
+  if (!Array.isArray(rules) || !rules.length) return "";
+  const clauses = [];
+  for (const r of rules) {
+    if (r.condition?.type === "always" && r.action?.type === "roam_center" && r.isFallback) continue;
+    const cTxt = singleConditionToChineseClause(r.condition);
+    const aTxt = actionToChineseClause(r.action?.type);
+    clauses.push(`${cTxt}就${aTxt}`);
+  }
+  return clauses.join("，");
 }
 
 function extractExplicitPercent(clause) {
@@ -4321,7 +4410,7 @@ const LAB_GUIDES = {
     title: "🎉 恭喜毕业解锁【自由驯兽工坊】！30 秒上手指南：",
     steps: [
       { icon: "1️⃣", head: "双模式编策略", body: "可切换「✍️ 中文策略（支持开局时间/敌人数/决赛圈等 10 类高阶条件）」或「🧩 积木式编程（下拉选条件 + 复合 AND + 调顺序，零 AI 依赖）」。" },
-      { icon: "2️⃣", head: "6 兽热身快速对比", body: "点「🎈 6 兽热身」在固定地图上快速验证改一句规则前后的存活时间差异，再决定是否提交！" },
+      { icon: "2️⃣", head: "6 兽试跑快速对比", body: "点「🎈 6 兽试跑」在固定地图上快速验证改一句规则前后的存活时间差异，再决定是否提交！" },
       { icon: "3️⃣", head: "换隐藏彩蛋 + 全班开赛", body: "点「🐾 换一只宠物」可体验刚解锁的 6 只隐藏角色（皮卡丘/奥特曼等），调好后点「📤 提交进全班大战」准备 40 人同步决战！" }
     ],
     cta: "✅ 我懂了，开始打造我的冠军 AI！"
@@ -4389,25 +4478,55 @@ function showLabGuide(key, forceShow = false) {
 // -------------------------------------------------------------------------
 let workshopEditorMode = "text"; // "text" | "blocks"
 let blockDraftRules = [];
+let blockConvertBlockedReasons = null;
 
 function resetBlockDraftCache(nextBlocks = []) {
   blockDraftRules = Array.isArray(nextBlocks) ? nextBlocks.map(b => ({ ...b })) : [];
+  blockConvertBlockedReasons = null;
+}
+
+function countEffectiveBlockRules(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) return 1;
+  return blocks.length + (blocks.some(b => b.c1Type === "always") ? 0 : 1);
+}
+
+function showWorkshopRuleTip(msg) {
+  const tip = document.getElementById("ws-guess-tip");
+  if (!tip) return;
+  if (msg) { tip.style.display = "block"; tip.textContent = msg; }
+  else { tip.style.display = "none"; tip.textContent = ""; }
+}
+
+function renderWorkshopBrainPreview(rules) {
+  const wrap = document.getElementById("ws-brain-rules");
+  if (!wrap) return;
+  wrap.innerHTML = (rules || []).map(r => `
+    <div class="brain-rule">
+      <span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span>
+      <span style="flex:1;">${escapeHtml(r.label)}</span>
+    </div>
+  `).join("");
 }
 
 function normalizeRulesToBlocks(rules) {
   const list = Array.isArray(rules) && rules.length ? rules : compileChineseStrategy(PRESETS.reaper).rules;
+  const validConds = new Set(BLOCK_CONDITIONS.map(c => c.type));
+  const validActs = new Set(BLOCK_ACTIONS.map(a => a.type));
   return list.map((r, i) => {
     const isAnd = r.condition && r.condition.type === "and" && Array.isArray(r.condition.items);
-    const c1 = isAnd ? r.condition.items[0] : (r.condition || { type: "always" });
-    const c2 = isAnd && r.condition.items[1] ? r.condition.items[1] : null;
+    const rawC1 = isAnd ? r.condition.items[0] : (r.condition || { type: "always" });
+    const rawC2 = isAnd && r.condition.items[1] ? r.condition.items[1] : null;
+    const c1Type = validConds.has(rawC1?.type) ? rawC1.type : "always";
+    const c2Type = rawC2 && validConds.has(rawC2.type) && rawC2.type !== "always" ? rawC2.type : "enemy_near";
+    const actType = validActs.has(r.action?.type) ? r.action.type : "roam_center";
     return {
       id: r.id || `blk_${Date.now()}_${i}`,
-      c1Type: c1.type || "always",
-      c1Val: c1.value ?? (BLOCK_CONDITIONS.find(x => x.type === c1.type)?.def ?? 35),
-      useAnd: Boolean(c2),
-      c2Type: c2 ? c2.type : "enemy_near",
-      c2Val: c2 ? (c2.value ?? (BLOCK_CONDITIONS.find(x => x.type === c2.type)?.def ?? 200)) : 200,
-      actType: r.action?.type || "roam_center"
+      c1Type,
+      c1Val: rawC1?.value ?? (BLOCK_CONDITIONS.find(x => x.type === c1Type)?.def ?? 35),
+      useAnd: Boolean(rawC2 && c1Type !== "always"),
+      c2Type,
+      c2Val: rawC2 ? (rawC2.value ?? (BLOCK_CONDITIONS.find(x => x.type === c2Type)?.def ?? 200)) : 200,
+      actType
     };
   });
 }
@@ -4448,28 +4567,59 @@ function blocksToCompiledRules(blocks) {
 }
 
 function syncBlocksToPlayerRules() {
-  state.blockDraftRules = blockDraftRules.map(b => ({ ...b }));
-  state.playerRules = blocksToCompiledRules(blockDraftRules);
-  state.playerRulesSource = "blocks";
-  saveProgress();
-  const wrap = document.getElementById("ws-brain-rules");
-  if (wrap) {
-    wrap.innerHTML = state.playerRules.map(r => `
-      <div class="brain-rule">
-        <span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span>
-        <span style="flex:1;">${escapeHtml(r.label)}</span>
-      </div>
-    `).join("");
+  const compiled = blocksToCompiledRules(blockDraftRules);
+  if (compiled.length > MAX_STRATEGY_RULES) {
+    showWorkshopRuleTip(`⚠️ 规则总数上限为 ${MAX_STRATEGY_RULES} 条（含末条兜底规则），当前共 ${compiled.length} 条，请先删减或合并规则！`);
+    return false;
   }
-  const tip = document.getElementById("ws-guess-tip");
-  if (tip) tip.style.display = "none";
+  blockConvertBlockedReasons = null;
+  state.workshopRuleLimitExceeded = false;
+  state.blockDraftRules = blockDraftRules.map(b => ({ ...b }));
+  state.playerRules = compiled;
+  state.playerRulesSource = "blocks";
+  // Keep Chinese text in sync so switching to text tab never shows stale old strategy!
+  state.playerStrategyText = compiledRulesToChineseText(compiled);
+  const ta = document.getElementById("strategy-input");
+  if (ta) ta.value = state.playerStrategyText;
+  saveProgress();
+  renderWorkshopBrainPreview(state.playerRules);
+  showWorkshopRuleTip("");
+  return true;
 }
 
 function renderBlockEditor() {
   const host = document.getElementById("ws-block-list");
   if (!host) return;
+  const addBtn = document.getElementById("btn-ws-add-block");
+
+  // If current strategy contains non-block-representable rules, keep original rules untouched until explicit confirm!
+  if (blockConvertBlockedReasons && blockConvertBlockedReasons.length) {
+    if (addBtn) addBtn.style.display = "none";
+    host.innerHTML = `
+      <div style="background:#fff7ed;border:2px solid #fdba74;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.65;color:#7c2d12;">
+        <div style="font-weight:900;margin-bottom:6px;">⚠️ 当前策略包含积木暂不支持的条件/动作，已完整保留你的原执行规则：</div>
+        <ul style="margin:0 0 10px 18px;padding:0;">
+          ${blockConvertBlockedReasons.map(r => `<li>${escapeHtml(r)}</li>`).join("")}
+        </ul>
+        <button class="btn btn-sm btn-warn" id="btn-ws-confirm-block-convert">⚠️ 确认按积木近似转换（将覆盖不兼容项）</button>
+      </div>
+    `;
+    const cBtn = document.getElementById("btn-ws-confirm-block-convert");
+    if (cBtn) {
+      cBtn.onclick = () => {
+        blockConvertBlockedReasons = null;
+        blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+        syncBlocksToPlayerRules();
+        renderBlockEditor();
+        sfx.boing();
+      };
+    }
+    return;
+  }
+
+  if (addBtn) addBtn.style.display = "inline-flex";
   if (!blockDraftRules.length) {
-    blockDraftRules = (Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
+    blockDraftRules = (state.playerRulesSource === "blocks" && Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
       ? state.blockDraftRules.map(b => ({ ...b }))
       : normalizeRulesToBlocks(state.playerRules);
   }
@@ -4517,11 +4667,22 @@ function renderBlockEditor() {
   host.querySelectorAll(".blk-c1").forEach(el => {
     el.onchange = () => {
       const i = parseInt(el.dataset.bi, 10);
+      const prevType = blockDraftRules[i].c1Type;
+      const prevVal = blockDraftRules[i].c1Val;
+      const prevAnd = blockDraftRules[i].useAnd;
       blockDraftRules[i].c1Type = el.value;
       const d = BLOCK_CONDITIONS.find(x => x.type === el.value);
       if (d && d.hasVal) blockDraftRules[i].c1Val = d.def;
       if (el.value === "always") blockDraftRules[i].useAnd = false;
-      syncBlocksToPlayerRules(); renderBlockEditor(); sfx.eat(false);
+      if (!syncBlocksToPlayerRules()) {
+        blockDraftRules[i].c1Type = prevType;
+        blockDraftRules[i].c1Val = prevVal;
+        blockDraftRules[i].useAnd = prevAnd;
+        renderBlockEditor();
+        sfx.oops();
+        return;
+      }
+      renderBlockEditor(); sfx.eat(false);
     };
   });
   host.querySelectorAll(".blk-v1").forEach(el => {
@@ -4578,6 +4739,8 @@ function renderBlockEditor() {
   });
 }
 
+// Pure view switch: NEVER overwrites state.playerRules or calls saveProgress()!
+// Last actual edit always remains the authoritative rule set.
 function setWorkshopEditorMode(mode) {
   workshopEditorMode = mode;
   const textPane = document.getElementById("ws-text-pane");
@@ -4591,16 +4754,33 @@ function setWorkshopEditorMode(mode) {
     blockPane.style.display = "flex";
     if (tabBlocks) tabBlocks.className = "btn btn-sm btn-green";
     if (tabText) tabText.className = "btn btn-sm";
-    blockDraftRules = (Array.isArray(state.blockDraftRules) && state.blockDraftRules.length)
-      ? state.blockDraftRules.map(b => ({ ...b }))
-      : normalizeRulesToBlocks(state.playerRules);
+    if (state.playerRulesSource === "blocks" && Array.isArray(state.blockDraftRules) && state.blockDraftRules.length) {
+      blockConvertBlockedReasons = null;
+      blockDraftRules = state.blockDraftRules.map(b => ({ ...b }));
+    } else {
+      const check = canExpressRulesAsBlocks(state.playerRules);
+      if (check.ok) {
+        blockConvertBlockedReasons = null;
+        blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+      } else {
+        blockConvertBlockedReasons = check.reasons;
+      }
+    }
     renderBlockEditor();
-    syncBlocksToPlayerRules();
+    renderWorkshopBrainPreview(state.playerRules);
   } else {
     textPane.style.display = "block";
     blockPane.style.display = "none";
     if (tabText) tabText.className = "btn btn-sm btn-green";
     if (tabBlocks) tabBlocks.className = "btn btn-sm";
+    const ta = document.getElementById("strategy-input");
+    if (ta) {
+      if (state.playerRulesSource === "blocks") {
+        state.playerStrategyText = compiledRulesToChineseText(state.playerRules);
+      }
+      ta.value = state.playerStrategyText || "";
+    }
+    renderWorkshopBrainPreview(state.playerRules);
   }
 }
 
@@ -5073,7 +5253,15 @@ function bindAdvancedLabControls() {
   on("tab-ws-text", () => setWorkshopEditorMode("text"));
   on("tab-ws-blocks", () => setWorkshopEditorMode("blocks"));
   on("btn-ws-add-block", () => {
-    blockDraftRules.splice(Math.max(0, blockDraftRules.length - 1), 0, {
+    if (countEffectiveBlockRules(blockDraftRules) >= MAX_STRATEGY_RULES) {
+      showWorkshopRuleTip(`⚠️ 规则总数上限为 ${MAX_STRATEGY_RULES} 条（含末条兜底规则），请先删减或合并一条规则后再新增！`);
+      sfx.oops();
+      return;
+    }
+    const insertAt = blockDraftRules.length && blockDraftRules[blockDraftRules.length - 1].c1Type === "always"
+      ? blockDraftRules.length - 1
+      : blockDraftRules.length;
+    blockDraftRules.splice(insertAt, 0, {
       id: `blk_${Date.now()}`,
       c1Type: "enemies_near_gte", c1Val: 2,
       useAnd: false, c2Type: "hp_below", c2Val: 50,
@@ -5895,7 +6083,7 @@ let sessionCheckSeq = 0;
 let progressLoadSeq = 0;
 
 let syncTimer = null;
-let syncInFlight = false;
+let activeSyncGen = null;
 let syncPendingSnapshot = null;
 let syncGeneration = 0;
 let lastLocalSaveOk = true;
@@ -5960,6 +6148,7 @@ function resetInMemoryProfile() {
     playerRulesSource: "local",
     playerRules: [],
     blockDraftRules: [],
+    workshopRuleLimitExceeded: false,
     playerGuesses: [],
     progressRev: 0,
     bestRank: null,
@@ -6000,8 +6189,8 @@ function buildProfileSnapshot() {
     selectedAnimalId: ANIMALS.some(a => a.id === state.selectedAnimalId) ? state.selectedAnimalId : "cat",
     playerStrategyText: String(state.playerStrategyText || "").slice(0, 600),
     playerRulesSource: ["local", "blocks", "ai"].includes(state.playerRulesSource) ? state.playerRulesSource : "local",
-    playerRules: Array.isArray(state.playerRules) ? state.playerRules.slice(0, 14).map(r => ({ ...r })) : [],
-    blockDraftRules: Array.isArray(state.blockDraftRules) ? state.blockDraftRules.slice(0, 14).map(b => ({ ...b })) : [],
+    playerRules: Array.isArray(state.playerRules) ? state.playerRules.map(r => ({ ...r })) : [],
+    blockDraftRules: Array.isArray(state.blockDraftRules) ? state.blockDraftRules.map(b => ({ ...b })) : [],
     playerSkillTrigger: SKILL_TRIGGER_MODES[state.playerSkillTrigger] ? state.playerSkillTrigger : "hp_65",
     playerSkillRange: Number.isFinite(skillRange) && skillRange >= 50 && skillRange <= 900 ? Math.round(skillRange) : null,
     bestRank: Number(state.bestRank) > 0 ? Number(state.bestRank) : null,
@@ -6042,10 +6231,10 @@ function applyProfileSnapshot(data, opts = {}) {
     state.playerRulesSource = data.playerRulesSource;
   }
   if (Array.isArray(data.playerRules) && data.playerRules.length) {
-    state.playerRules = data.playerRules.slice(0, 14).map(r => ({ ...r }));
+    state.playerRules = data.playerRules.map(r => ({ ...r }));
   }
-  if (Array.isArray(data.blockDraftRules) && data.blockDraftRules.length) {
-    state.blockDraftRules = data.blockDraftRules.slice(0, 14).map(b => ({ ...b }));
+  if (Array.isArray(data.blockDraftRules)) {
+    state.blockDraftRules = data.blockDraftRules.map(b => ({ ...b }));
     if (typeof resetBlockDraftCache === "function") resetBlockDraftCache(state.blockDraftRules);
   }
   const sr = Number(data.playerSkillRange);
@@ -6096,6 +6285,7 @@ function loadProgress() {
 
 function cancelPendingServerSync() {
   syncGeneration++;
+  activeSyncGen = null; // Immediately detach any prior session's in-flight request!
   clearTimeout(syncTimer);
   syncTimer = null;
   syncPendingSnapshot = null;
@@ -6108,7 +6298,7 @@ function scheduleServerSync(snapshot = null, immediate = false) {
   syncPendingSnapshot = snapshot || buildProfileSnapshot();
   clearTimeout(syncTimer);
   syncTimer = null;
-  if (syncInFlight) return; // Active request will flush the latest syncPendingSnapshot upon completion.
+  if (activeSyncGen === syncGeneration) return; // Only wait if CURRENT session has an in-flight POST!
   if (immediate) {
     flushServerSync();
   } else {
@@ -6125,12 +6315,12 @@ function retryServerSyncNow() {
 
 async function flushServerSync() {
   if (!IS_HTTP_SERVER || !platformSession.loggedIn || !isPlatformWriteReady()) return;
-  if (syncInFlight || !syncPendingSnapshot) return;
+  if (activeSyncGen === syncGeneration || !syncPendingSnapshot) return;
 
   const myGen = syncGeneration;
   const snap = syncPendingSnapshot;
   syncPendingSnapshot = null;
-  syncInFlight = true;
+  activeSyncGen = myGen;
 
   try {
     const res = await fetch("./api/progress", {
@@ -6188,9 +6378,12 @@ async function flushServerSync() {
       showGlobalToast(`⚠️ 网络异常，云端未保存。${localMsg}`);
     }
   } finally {
-    syncInFlight = false;
-    if (myGen === syncGeneration && syncPendingSnapshot && isPlatformWriteReady()) {
-      flushServerSync();
+    // Only the CURRENT session's request may clear activeSyncGen or trigger the next flush!
+    if (activeSyncGen === myGen) {
+      activeSyncGen = null;
+      if (myGen === syncGeneration && syncPendingSnapshot && isPlatformWriteReady()) {
+        flushServerSync();
+      }
     }
   }
 }
@@ -6531,8 +6724,18 @@ async function submitPetToClass() {
     if (st) st.textContent = "⏳ 账号记录加载中，暂未提交，请稍候重试。";
     return;
   }
-  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
-    compileWorkshopStrategy(true);
+  if (state.workshopRuleLimitExceeded || (Array.isArray(state.playerRules) && state.playerRules.length > MAX_STRATEGY_RULES)) {
+    if (st) st.textContent = `⚠️ 规则总数超过上限 ${MAX_STRATEGY_RULES} 条（含末条兜底），请精简后再提交参赛！`;
+    sfx.oops();
+    return;
+  }
+  if (state.playerRulesSource === "local" && (!state.playerRules || !state.playerRules.length)) {
+    compileWorkshopStrategy(true, true);
+  }
+  if (Array.isArray(state.playerRules) && state.playerRules.length > MAX_STRATEGY_RULES) {
+    if (st) st.textContent = `⚠️ 规则总数超过上限 ${MAX_STRATEGY_RULES} 条（含末条兜底），请精简后再提交参赛！`;
+    sfx.oops();
+    return;
   }
   if (st) st.textContent = "⏳ 正在提交参战作品...";
   try {
@@ -6600,11 +6803,19 @@ async function translateWithBackendAI() {
       if (st) st.textContent = `🛡️ ${data.error || "平台 AI 未开启，已自动使用本地极速引擎解析！"}`;
       return;
     }
+    if (data.rules.length > MAX_STRATEGY_RULES) {
+      if (st) st.textContent = `⚠️ AI 返回了 ${data.rules.length} 条规则，超过上限 ${MAX_STRATEGY_RULES} 条，请精简中文描述后重试！`;
+      sfx.oops();
+      return;
+    }
+    state.workshopRuleLimitExceeded = false;
     state.playerRules = data.rules.map((r, i) => ({
       id: `ai_${i}`, priority: i + 1, condition: r.condition, action: r.action, label: r.label, sourceText: "AI翻译"
     }));
     state.playerRulesSource = "ai";
     state.playerStrategyText = text;
+    state.blockDraftRules = [];
+    if (typeof resetBlockDraftCache === "function") resetBlockDraftCache([]);
     if (data.skillTrigger && SKILL_TRIGGER_MODES[data.skillTrigger]) {
       state.playerSkillTrigger = data.skillTrigger;
     }
@@ -7759,8 +7970,13 @@ function launchLevelBattle(lvl, customRules = null, customSkill = null, customOp
 }
 
 async function launchFreeArena(mode, advanceBiome = false) {
-  if (state.playerRulesSource === "local" || !state.playerRules || !state.playerRules.length) {
-    compileWorkshopStrategy(true);
+  if (state.workshopRuleLimitExceeded || (Array.isArray(state.playerRules) && state.playerRules.length > MAX_STRATEGY_RULES)) {
+    showGlobalToast(`⚠️ 规则总数超过上限 ${MAX_STRATEGY_RULES} 条（含末条兜底），请精简后再上场！`);
+    sfx.oops();
+    return;
+  }
+  if (state.playerRulesSource === "local" && (!state.playerRules || !state.playerRules.length)) {
+    compileWorkshopStrategy(true, true);
   }
   if (mode === "royale" && IS_HTTP_SERVER && platformSession.loggedIn) {
     await fetchClassRoster();
@@ -7774,13 +7990,13 @@ async function launchFreeArena(mode, advanceBiome = false) {
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
-  document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 30兽大乱斗` : `🎈 6兽热身`;
+  document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 30兽大乱斗` : `🎈 6兽试跑`;
   document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
   if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>！`, "storm");
-  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 30 兽大乱斗开打！` : "🎈 6 兽热身对比！盯紧「★ 我」！");
+  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 30 兽大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
   sfx.grow();
   updateArenaHUD();
   renderLeaderboard();
@@ -7920,7 +8136,7 @@ function finishMatch(winner, earlyExit = false) {
     }
     openBigModal({
       emoji: rank === 1 ? "🏆" : "🎈",
-      title: rank === 1 ? "热身赛吃鸡！" : `热身赛第 ${rank} 名！`,
+      title: rank === 1 ? "6 兽试跑吃鸡！" : `6 兽试跑第 ${rank} 名！`,
       msgType: rank === 1 ? "good" : "",
       stats: [{ num: `#${rank}`, lbl: "排名" }, { num: `${surv}s`, lbl: "存活" }, { num: `${player.kills}`, lbl: "拍晕" }],
       msg: diffTxt,
@@ -8021,6 +8237,9 @@ function openWorkshop() {
   document.getElementById("ws-skill-title").textContent = `${sp.skill.icon} 绝招「${sp.skill.name}」触发条件：`;
 
   const ta = document.getElementById("strategy-input");
+  if (state.playerRulesSource === "blocks" && state.playerRules && state.playerRules.length) {
+    state.playerStrategyText = compiledRulesToChineseText(state.playerRules);
+  }
   ta.value = state.playerStrategyText || PRESETS.reaper;
 
   // Render unlocked blocks! (honor classroomUnlockAll too!)
@@ -8058,40 +8277,68 @@ function compileWorkshopStrategy(forceLocal = true, skipSave = false) {
   const ta = document.getElementById("strategy-input");
   if (!ta) return;
   if (!forceLocal && state.playerRulesSource !== "local" && state.playerRules && state.playerRules.length) return;
-  state.playerRulesSource = "local";
-  state.playerStrategyText = ta.value;
-  if (!skipSave) saveProgress();
-  const { rules, guesses } = compileChineseStrategy(ta.value, { strictFuzzy: true });
-  state.playerRules = rules; state.playerGuesses = guesses;
 
+  // Compile FIRST so state.playerRules is ALWAYS up-to-date before saveProgress()!
+  const rawText = ta.value;
+  const { rules, guesses } = compileChineseStrategy(rawText, { strictFuzzy: true });
   const tip = document.getElementById("ws-guess-tip");
-  if (guesses.length) { tip.style.display = "block"; tip.textContent = `⚠️ 发现模糊词！${guesses[0].guessText}`; }
-  else tip.style.display = "none";
-
-  const nonFb = rules.filter(r => !r.isFallback);
   const wrap = document.getElementById("ws-brain-rules");
-  wrap.innerHTML = rules.map((r, i) => `
-    <div class="brain-rule ${r.guessed ? "is-guessed" : ""}">
-      <span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span>
-      <span style="flex:1;">${r.label}</span>
-      ${!r.isFallback && nonFb.length > 1 ? `
-        <div style="display:flex;gap:4px;">
-          <button class="mini-move" data-ri="${i}" data-dir="-1">▲</button>
-          <button class="mini-move" data-ri="${i}" data-dir="1">▼</button>
-        </div>` : ""}
-    </div>
-  `).join("");
-  wrap.querySelectorAll(".mini-move").forEach(btn => {
-    btn.onclick = () => {
-      const i = parseInt(btn.dataset.ri, 10), d = parseInt(btn.dataset.dir, 10), t = i + d;
-      if (t < 0 || t >= nonFb.length) return;
-      const cl = nonFb.map(x => x.sourceText);
-      [cl[i], cl[t]] = [cl[t], cl[i]];
-      ta.value = cl.join("，");
-      compileWorkshopStrategy();
-      sfx.boing();
-    };
-  });
+  const nonFb = rules.filter(r => !r.isFallback);
+
+  const paintPreview = () => {
+    if (!wrap) return;
+    wrap.innerHTML = rules.map((r, i) => `
+      <div class="brain-rule ${r.guessed ? "is-guessed" : ""}">
+        <span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span>
+        <span style="flex:1;">${escapeHtml(r.label)}</span>
+        ${!r.isFallback && nonFb.length > 1 ? `
+          <div style="display:flex;gap:4px;">
+            <button class="mini-move" data-ri="${i}" data-dir="-1">▲</button>
+            <button class="mini-move" data-ri="${i}" data-dir="1">▼</button>
+          </div>` : ""}
+      </div>
+    `).join("");
+    wrap.querySelectorAll(".mini-move").forEach(btn => {
+      btn.onclick = () => {
+        const i = parseInt(btn.dataset.ri, 10), d = parseInt(btn.dataset.dir, 10), t = i + d;
+        if (t < 0 || t >= nonFb.length) return;
+        const cl = nonFb.map(x => x.sourceText);
+        [cl[i], cl[t]] = [cl[t], cl[i]];
+        ta.value = cl.join("，");
+        compileWorkshopStrategy(true);
+        sfx.boing();
+      };
+    });
+  };
+
+  if (rules.length > MAX_STRATEGY_RULES) {
+    state.workshopRuleLimitExceeded = true;
+    if (tip) {
+      tip.style.display = "block";
+      tip.textContent = `⚠️ 当前策略共解析出 ${rules.length} 条规则（含末条兜底规则），超过上限 ${MAX_STRATEGY_RULES} 条！请精简至 ${MAX_STRATEGY_RULES} 条以内后再保存或提交参赛。`;
+    }
+    paintPreview();
+    return;
+  }
+
+  state.workshopRuleLimitExceeded = false;
+  state.playerRulesSource = "local";
+  state.playerStrategyText = rawText;
+  state.playerRules = rules;
+  state.playerGuesses = guesses;
+  if (!skipSave) {
+    // Invalidate stale block draft whenever Chinese strategy is actively edited!
+    state.blockDraftRules = [];
+    if (typeof resetBlockDraftCache === "function") resetBlockDraftCache([]);
+  }
+
+  if (tip) {
+    if (guesses.length) { tip.style.display = "block"; tip.textContent = `⚠️ 发现模糊词！${guesses[0].guessText}`; }
+    else { tip.style.display = "none"; tip.textContent = ""; }
+  }
+  paintPreview();
+
+  if (!skipSave) saveProgress();
 }
 
 function openAwardView() {
