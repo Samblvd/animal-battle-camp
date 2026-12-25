@@ -136,6 +136,12 @@ function spawnOrb(isSuper = false, x = null, y = null, value = null) {
   state.orbs.push({ x: ox, y: oy, isSuper, value: value || (isSuper ? 28 : 10), heal: (isSuper ? 44 : 16) * b.healMul, radius: isSuper ? 13 : 8.5, pulse: rand(0, Math.PI * 2) });
 }
 
+function getSpeciesDefaultSkillRange(speciesId) {
+  if (speciesId === "panda" || speciesId === "dino") return 165;
+  if (speciesId === "bear") return 250;
+  return 320;
+}
+
 function shouldTriggerSkill(w, nearestEnemy, nearestDist) {
   const hpPct = (w.hp / w.maxHp) * 100;
   const trig = w.skillTrigger || "spam";
@@ -143,9 +149,8 @@ function shouldTriggerSkill(w, nearestEnemy, nearestDist) {
   if (trig === "spam" || w.skillOp === "or") return true;
   if (trig === "hp_65") return hpPct < 65;
   if (trig === "enemy_close") {
-    const defaultDist = (w.speciesId === "panda" || w.speciesId === "dino") ? 165 : (w.speciesId === "bear" ? 250 : 320);
-    const closeDist = w.skillRange && w.skillRange > 0 ? w.skillRange : defaultDist;
-    return !!(nearestEnemy && nearestDist <= closeDist);
+    const closeDist = w.skillRange && w.skillRange > 0 ? w.skillRange : getSpeciesDefaultSkillRange(w.speciesId);
+    return !!(nearestEnemy && nearestDist < closeDist);
   }
   if (trig === "snack_near") {
     let cnt = 0, hasSuper = false;
@@ -866,22 +871,38 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   }
 }
 
+function summarizeRuleExecution(player) {
+  if (!player || !Array.isArray(player.rules)) return "";
+  const total = player.totalTicks || 0;
+  const tracked = player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze");
+  if (!tracked.length) {
+    return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1.5px solid #fed7aa;font-size:13px;color:#9a3412;">📊 过程记录：当前未编写有效策略规则（处于默认发呆状态，总模拟步数 ${total} 步）。</div>`;
+  }
+  // Pick the most pedagogically meaningful target rule (escape / chase / storm / first non-fallback)
+  const target = tracked.find(r => r.condition?.type === "hp_below" || r.condition?.type === "weak_enemy_near") || tracked[0];
+  const hits = player.ruleHits?.[target.id] || 0;
+  const zeroHint = hits === 0
+    ? `<br/><span style="color:#6d28d9;">💡 思考：本局该规则被选中 <b>0 步</b>——注意区分「本局碰巧未出现该条件」与「代码被前面规则挡死永远不可达」！</span>`
+    : "";
+  return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>过程执行记录</b>：目标规则「${escapeHtml(target.label)}」在本局被选中 <b>${hits}</b> / ${total} 个模拟步${zeroHint}</div>`;
+}
+
 function evaluateLevelBattleOutcome(lvl, player, rank) {
   const k = lvl.battle.kind;
   if (k === "v0_test" || k === "fuzzy_showcase") return { passed: true, msg: `哈哈，你亲眼看到了没写清逻辑时有多搞笑！` };
   if (k === "drowning_cat") {
     const ok = player && player.alive && state.time >= lvl.battle.durationSec - 0.1;
-    return { passed: ok, msg: ok ? "大橘猫乖乖先跑回安全圈，完美活满 12 秒！" : "大橘猫还是冲去圈外捡草莓淹晕了！回去把「🌊 涨潮水圈来了」移到第 1 条！" };
+    return { passed: ok, msg: ok ? "大橘猫乖乖先跑回安全圈，完美活满 12 秒！" : "大橘猫还是冲去圈外捡草莓淹晕了！回去检查哪条规则该放第 1 条！" };
   }
   if (k === "zombie_fox") {
     const fleeHits = player?.ruleHits?.["c2_flee"] || 0;
     const ok = player && player.alive && fleeHits > 0 && state.time >= lvl.battle.durationSec - 0.1;
-    return { passed: ok, msg: ok ? "漂亮！原本 0% 的开溜规则成功复活，小狐狸丝滑撑过 14 秒！" : "小狐狸还是没触发开溜被双熊拍晕了！把「💨 绕边开溜」移到「🐻 硬刚到底」前面！" };
+    return { passed: ok, msg: ok ? `漂亮！原本 0 步的开溜规则成功激活（执行 ${fleeHits} 模拟步），小狐狸丝滑撑过 14 秒！` : "小狐狸还是没触发开溜被双熊拍晕了！检查哪条规则挡死了开溜！" };
   }
   if (k === "spam_bear" || k === "heal_cat_duel") {
     const rival = state.warriors.find(w => !w.isPlayer);
     const ok = player && player.alive && rival && !rival.alive && player.skillsEffective >= 1;
-    return { passed: ok, msg: ok ? "绝招精准命中，漂亮反杀对手！" : "绝招还是放早浪费冷却啦！回去选对触发条件再试一次！" };
+    return { passed: ok, msg: ok ? "绝招精准命中，漂亮反杀对手！" : "绝招还是放早浪费冷却或射程不对啦！回去调参再试一次！" };
   }
   if (k === "hero_skill_duel" || k === "duel_v0") {
     const rival = state.warriors.find(w => !w.isPlayer);
@@ -892,12 +913,18 @@ function evaluateLevelBattleOutcome(lvl, player, rank) {
     const ok = player && player.alive && player.kills >= 1;
     return { passed: ok, msg: ok ? "精准收割残血，拍晕 1 只对手通关！" : "还没拍晕残血对手哦！确保写了「专挑体力不到 50% 的追着拍」再试！" };
   }
-  if (k === "six_top3" || k === "ten_grad_exam") {
-    const limit = k === "ten_grad_exam" ? 4 : 3;
-    const ok = (player && player.alive) || rank <= limit;
-    return { passed: ok, msg: ok ? `太强了！拿到第 ${rank} 名，顺利通过本关考验！` : `本场第 ${rank} 名，差一点进前 ${limit} 名！微调秘籍再战一次！` };
+  if (k === "ten_grad_exam") {
+    const hasRealRule = Boolean(player && Array.isArray(player.rules) && player.rules.some(r => !r.isFallback && r.action?.type !== "idle_daze"));
+    if (!hasRealRule) {
+      return { passed: false, msg: "⚠️ 你提交的是空白策略（原地发呆）！空白策略允许试玩观察，但毕业总考必须由你编写至少 1 条有效策略规则才能达标！" };
+    }
+    const ok = (player && player.alive) || rank <= 4;
+    return { passed: ok, msg: ok ? `太强了！用自己的有效策略拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
   }
-  // Default survival trials: beach_survive, escape_trial, three_bears, six_skirmish, kite_bear_trial
+  if (k === "six_top3") {
+    const ok = (player && player.alive) || rank <= 3;
+    return { passed: ok, msg: ok ? `太强了！拿到第 ${rank} 名，顺利通过本关考验！` : `本场第 ${rank} 名，差一点进前 3 名！微调秘籍再战一次！` };
+  }
   const ok = player && player.alive;
   return { passed: ok, msg: ok ? `稳稳活满 ${lvl.battle.durationSec} 秒，漂亮通关！` : `撑了 ${Math.round(player ? player.deathTime : 0)} 秒晕倒了，再微调一下试试！` };
 }

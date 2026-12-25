@@ -1060,7 +1060,7 @@ function renderOrderLevel(card, lvl, headerHtml) {
         emoji: "📋",
         title: "顺序还差一点点！",
         msgType: "bad",
-        msg: "记住保命优先原则：<b>第 1 条放「躲涨潮」，第 2 条放「残血开溜」</b>，再点上场试试！",
+        msg: "请检查全部 4 条规则的优先级顺序：<b>生存（躲涨潮） → 保命（残血开溜） → 高价值目标（抢烤鸡） → 日常发育（吃草莓）</b>！",
         buttons: [{ label: "🔧 回去再调一下", cls: "btn-primary", onClick: () => document.getElementById("result-modal").classList.remove("open") }]
       });
       return;
@@ -1278,6 +1278,9 @@ function renderParamLabLevel(card, lvl, headerHtml) {
         if (trials.filter(validTrial).length < 3) {
           fb.style.display = "block"; fb.textContent = "你有修改过但尚未重新运行的实验行，请全部运行后再提交！"; sfx.oops(); return;
         }
+        if (new Set(trials.map(t => t.ranHp)).size < 2) {
+          fb.style.display = "block"; fb.textContent = "3 次实验都填了相同的阈值，尚未比较不同数值哦！请至少修改 1 次不同阈值并重新运行！"; sfx.oops(); return;
+        }
         const finalHp = parseInt(document.getElementById("param-lab-final-hp").value, 10);
         const reason = (document.getElementById("param-lab-reason").value || "").trim();
         if (isNaN(finalHp) || finalHp < 5 || finalHp > 95) {
@@ -1415,7 +1418,7 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
     state.headless = prevHeadless;
     const isTie = Math.abs(s50 - s20) < 0.2;
     const winnerId = isTie ? "tie" : (s50 > s20 ? "50" : "20");
-    const right = !isTie && state.levelDraftGuess === winnerId;
+    const right = state.levelDraftGuess === winnerId;
     markLevelCompleted(lvl.id);
     sfx.win();
 
@@ -1440,7 +1443,9 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
 // --- Type 8: Battle Boss / Tactical Trial ---
 function renderBattleBossLevel(card, lvl, headerHtml) {
   const sp = getAnimal(lvl.forceSpecies || state.selectedAnimalId);
-  const startStrat = state.playerStrategyText || lvl.defaultStrategy || PRESETS.reaper;
+  const startStrat = lvl.forceSpecies
+    ? (lvl.defaultStrategy || PRESETS.kiter)
+    : (state.playerStrategyText || lvl.defaultStrategy || PRESETS.reaper);
   let skillHtml = "";
   if (lvl.showSkillPicker) {
     skillHtml = `
@@ -1456,7 +1461,13 @@ function renderBattleBossLevel(card, lvl, headerHtml) {
     <div class="mission-banner">${lvl.mission}</div>
     ${lvl.biomePreviewDiff ? getBiomeDiffCodeCard(BIOMES[lvl.biomePreviewDiff[0]], BIOMES[lvl.biomePreviewDiff[1]]) : ""}
     <div>
-      <div style="font-size:15px;font-weight:900;margin-bottom:6px;">📝 本关出战中文秘籍（可自由微调）：</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <span style="font-size:15px;font-weight:900;">📝 本关出战中文秘籍（可自由微调）：</span>
+        <div style="display:flex;gap:6px;">
+          ${lvl.defaultStrategy ? `<button class="btn btn-sm btn-sky" id="btn-boss-load-demo">🎯 载入本关示例</button>` : ""}
+          ${state.playerStrategyText ? `<button class="btn btn-sm" id="btn-boss-load-mine">📝 保留我的策略</button>` : ""}
+        </div>
+      </div>
       <textarea id="boss-strat-input">${escapeHtml(startStrat)}</textarea>
     </div>
     ${skillHtml}
@@ -1479,6 +1490,11 @@ function renderBattleBossLevel(card, lvl, headerHtml) {
     };
     paintSk();
   }
+
+  const demoBtn = document.getElementById("btn-boss-load-demo");
+  if (demoBtn) demoBtn.onclick = () => { document.getElementById("boss-strat-input").value = lvl.defaultStrategy || ""; sfx.eat(false); };
+  const mineBtn = document.getElementById("btn-boss-load-mine");
+  if (mineBtn) mineBtn.onclick = () => { document.getElementById("boss-strat-input").value = state.playerStrategyText || ""; sfx.eat(false); };
 
   document.getElementById("btn-boss-code").onclick = () => {
     const comp = compileChineseStrategy(document.getElementById("boss-strat-input").value, { strictFuzzy: true });
@@ -1613,6 +1629,22 @@ function finishMatch(winner, earlyExit = false) {
   if (state.mode === "level_battle") {
     const lvl = getLevel(state.currentLevelId);
     const res = evaluateLevelBattleOutcome(lvl, player, rank);
+    const traceHtml = typeof summarizeRuleExecution === "function" ? summarizeRuleExecution(player) : "";
+    let migrationHtml = "";
+    if (res.passed && lvl.id === 30 && player && typeof runHeadlessRoyaleTrial === "function") {
+      // Automatic cross-biome transfer check: freeze exact same strategy and re-test on Volcano Island!
+      const mig = runHeadlessRoyaleTrial({
+        speciesId: player.speciesId,
+        rules: player.rules,
+        skillTrigger: player.skillTrigger,
+        skillRange: player.skillRange || null,
+        biomeIdx: 1, // Volcano Island!
+        seed: 202631,
+        botProfile: "mixed",
+        totalWarriors: 10
+      });
+      migrationHtml = `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#ecfdf5;border:1.5px solid #86efac;font-size:13px;color:#14532d;text-align:left;">🌍 <b>跨场地迁移复测（冻结同一策略）</b>：阳光草坪第 <b>#${rank}</b> 名 → 换成「🌋 甜甜火山岛」10兽复测得第 <b>#${mig.rank}</b> 名（存活 ${mig.surv.toFixed(1)}s）。思考：这套策略换到火山岛后，哪条结论还成立、哪条需要重新验证？</div>`;
+    }
     if (res.passed) {
       markLevelCompleted(lvl.id);
       sfx.win();
@@ -1621,7 +1653,7 @@ function finishMatch(winner, earlyExit = false) {
         title: lvl.id === 1 ? `呆呆兽只撑了 ${surv} 秒！` : `第 ${lvl.id} 关通关啦！`,
         unlockText: lvl.unlockText || "",
         msgType: "good",
-        msg: res.msg,
+        msg: `${res.msg}${traceHtml}${migrationHtml}`,
         codeFn: () => getLevelCodeCard(lvl),
         buttons: [nextLevelButton(lvl.id)]
       });
@@ -1634,7 +1666,7 @@ function finishMatch(winner, earlyExit = false) {
         emoji: "🔧",
         title: `第 ${lvl.id} 关还差一点！`,
         msgType: "bad",
-        msg: res.msg,
+        msg: `${res.msg}${traceHtml}`,
         codeFn: () => getLevelCodeCard(lvl),
         buttons: [{ label: "🔧 回去修改再来一次", cls: "btn-primary btn-xl", onClick: () => openLevel(lvl.id) }]
       });

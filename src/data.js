@@ -81,7 +81,7 @@ const CHAPTER_LESSONS = {
   5: {
     subtitle: "读懂代码里的「点号 .」，学会给小动物设计高手战术！",
     cards: [
-      { code: "点号 .", meaning: "中文里的「……的……」", example: "pet.hp_pct = 萌兽的体力百分比；enemy.level = 对手的等级！" },
+      { code: "点号 .", meaning: "中文里的「……的……」", example: "pet.hp_pct 表示萌兽的体力百分比；enemy.level 表示对手的等级！" },
       { code: "Trade-off", meaning: "参数权衡（没有两全其美）", example: "逃跑线调高很安全但抢不到人头；调低很猛但容易晕——高手都在找平衡点！" },
       { code: "Kiting", meaning: "放风筝（边退边打）", example: "代码同时算「往后退 + 侧身绕圈」，远程小动物就能把慢速壮熊耗晕！" }
     ],

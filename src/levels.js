@@ -140,65 +140,65 @@ const LEVELS_30 = [
   {
     id: 6, chapter: 2, type: "type_strategy",
     tag: "第 6 关 · 模糊词翻车现场",
-    title: "故意写一句「遇到危险就跑」，看看 AI 会怎么瞎猜！😂",
-    mission: "先体验一次 AI 的“笨脑瓜”！直接点下面按钮（或自己打「遇到危险就跑」），看看它把“危险”猜成了什么！",
+    title: "故意写一句「遇到危险就跑」，看看解析器的默认预设值有多离谱！😂",
+    mission: "如果不给具体数字，本地解析器只能套用一个离谱的默认预设值！直接点下面按钮（或输入「遇到危险就跑」），看看它把“危险”映射成了什么！",
     prefill: "遇到危险就跑，平时吃草莓长大",
     placeholder: "试试输入：遇到危险就跑，平时吃草莓长大",
     allowFuzzyPass: true,
     validate: (comp) => {
-      if (comp.guesses.length === 0) return "这关是专门体验模糊词露馅的！先输入「遇到危险就跑」试试看吧！";
+      if (comp.guesses.length === 0) return "这关是专门体验模糊词默认预设值的！先输入「遇到危险就跑」试试看吧！";
       return null;
     },
     battle: { kind: "fuzzy_showcase", durationSec: 10, biomeIdx: 0, seed: 202606, bots: 3 },
     codeConcept: "模糊需求陷阱 · Ambiguity",
     codeEn: [
-      "# 你只说了“遇到危险就跑”，没写数字：",
+      "# 你只说了“遇到危险就跑”，没写具体数字：",
       "- DANGER_HP = ???",
-      "+ DANGER_HP = 96   # ⚠️ AI 瞎猜：掉 1 滴血就满场逃命！"
+      "+ DANGER_HP = 96   # ⚠️ 本地解析器默认预设值：掉一点血就满场逃命！"
     ],
     codeZh: [
-      "# 你只说了“遇到危险就跑”，没写数字：",
+      "# 你只说了“遇到危险就跑”，没写具体数字：",
       "- 危险血量 = ???",
-      "+ 危险血量 = 96    # ⚠️ AI 瞎猜：掉 1 滴血就满场逃命！"
+      "+ 危险血量 = 96    # ⚠️ 本地解析器默认预设值：掉一点血就满场逃命！"
     ],
-    takeaway: "AI 不会读心术！你不给具体数字，它就会自己乱填一个离谱默认值！"
+    takeaway: "程序不会读心术！你不给出明确阈值，系统只能套用固定的默认预设值，往往与你的真实想法南辕北辙！"
   },
   {
     id: 7, chapter: 2, type: "quiz_unlock",
-    tag: "第 7 关 · 看代码猜动作",
-    title: "答对解锁「绕边开溜」：现在萌兽体力 40%，它会干嘛？❓",
+    tag: "第 7 关 · 信息是否充分？",
+    title: "答对解锁「绕边开溜」：现在萌兽体力 40%，仅凭这些信息能确定什么？❓",
     unlockText: "💨 解锁新积木：【体力不到 35% 绕边开溜】",
     promptCodeEn: [
       "DANGER_HP = 35",
-      "if pet.hp_pct < DANGER_HP:   # 40 < 35 是 True 还是 False？",
+      "if pet.hp_pct < DANGER_HP:   # 已知：pet.hp_pct = 40",
       "    return flee_along_edge()",
-      "elif near_berry:",
+      "elif near_berry:             # 注意：题目未说明附近有没有草莓！",
       "    return eat_berry()"
     ],
     promptCodeZh: [
       "危险血量 = 35",
-      "if 萌兽体力 < 危险血量:      # 40 < 35 成立吗？",
+      "if 萌兽体力 < 危险血量:      # 已知：萌兽体力 = 40",
       "    return 绕边开溜()",
-      "elif 附近有草莓:",
+      "elif 附近有草莓:             # 注意：题目未说明附近有没有草莓！",
       "    return 吃草莓长大()"
     ],
     options: [
-      { icon: "💨", text: "立刻绕边开溜，不管草莓", ok: false, hint: "算一算：40 比 35 大还是小？40 < 35 不成立哦！" },
-      { icon: "🍓", text: "继续安心吃草莓（因为 40% 还高于 35%）", ok: true },
-      { icon: "❓", text: "原地发呆不动", ok: false, hint: "第 1 个 if 不成立时，电脑会接着检查 elif 哦！" }
+      { icon: "🍓", text: "一定吃草莓", ok: false, hint: "第 1 条不成立，并不代表第 2 条一定成立哦！题目有没有说附近有草莓？" },
+      { icon: "❓", text: "一定原地等待", ok: false, hint: "如果附近恰好有草莓，它会去吃草莓；题目缺少 near_berry 的信息！" },
+      { icon: "🔍", text: "不会触发第一条（40 < 35 为 False），还需要知道附近有没有草莓才能决定下一步", ok: true }
     ],
-    codeConcept: "比较运算符 · Comparison (<)",
+    codeConcept: "比较运算与充分条件 · Comparison (<)",
     codeEn: [
-      "pet.hp_pct = 40",
-      "40 < 35   # 结果为 False（不逃跑）",
-      "30 < 35   # 结果为 True（立刻开溜！）"
+      "pet.hp_pct = 40   ->  40 < 35 is False（不触发第 1 条）",
+      "# 能否进第 2 条，取决于 near_berry 是 True 还是 False！",
+      "# 追问：若体力恰好 = 35%，35 < 35 依然是 False！"
     ],
     codeZh: [
-      "萌兽体力 = 40",
-      "40 < 35   # 不成立（继续干饭）",
-      "30 < 35   # 成立（立刻开溜！）"
+      "萌兽体力 = 40     ->  40 < 35 不成立（不触发第 1 条）",
+      "# 能否进第 2 条，取决于「附近有草莓」是否为 True！",
+      "# 追问：若体力恰好等于 35%，35 < 35 依然不成立！"
     ],
-    takeaway: "小于号 < 就像一道精准的门槛，跨过 35% 才会瞬间切换成逃跑状态！"
+    takeaway: "严谨读程序：第一条 if 不成立，不等于第二条 elif 一定成立——必须核对所有输入条件是否充分！"
   },
   {
     id: 8, chapter: 2, type: "param_lab",
@@ -234,7 +234,8 @@ const LEVELS_30 = [
     biomeIdx: 0,
     choices: [
       { id: "20", icon: "🔥", text: "我猜 20% 血线活更久（拼到残血再跑）" },
-      { id: "50", icon: "🛡️", text: "我猜 50% 血线活更久（半血就提前开溜）" }
+      { id: "50", icon: "🛡️", text: "我猜 50% 血线活更久（半血就提前开溜）" },
+      { id: "tie", icon: "⚖️", text: "我猜本次单场可能打平，或仅凭 1 场证据不足" }
     ],
     codeConcept: "控制变量与随机种子 · Seed",
     codeEn: [
@@ -483,7 +484,7 @@ const LEVELS_30 = [
       { id: "r4_flee", condition: { type: "hp_below", value: 40 }, action: { type: "flee_edge" }, label: "💨 体力低于 40% → 绕边开溜" },
       { id: "r4_storm", condition: { type: "in_storm" }, action: { type: "move_center" }, label: "🌊 涨潮水圈来了 → 赶紧往中间跑" }
     ],
-    checkOrder: (rules) => rules[0].id === "r4_storm" && rules[1].id === "r4_flee",
+    checkOrder: (rules) => rules[0].id === "r4_storm" && rules[1].id === "r4_flee" && rules[2].id === "r4_chicken" && rules[3].id === "r4_berry",
     battle: { kind: "six_skirmish", durationSec: 15, biomeIdx: 0, seed: 202618 },
     codeConcept: "多分支决策树 · Decision Tree",
     codeEn: [
@@ -535,7 +536,7 @@ const LEVELS_30 = [
     mission: "带着你排错完成的完整秘籍，在 6 兽小混战里坚持进入 <b>前 3 名</b>（或活满 20 秒）！",
     defaultStrategy: PRESETS.reaper,
     showSkillPicker: true,
-    battle: { kind: "six_top3", durationSec: 22, biomeIdx: 0, seed: 202620 },
+    battle: { kind: "six_top3", durationSec: 20, biomeIdx: 0, seed: 202620 },
     codeConcept: "完整排错闭环 · Debug Loop",
     codeEn: [
       "# 排错四步法：观察现象 -> 定位代码 -> 改 1 处 -> 重跑验证",
@@ -637,6 +638,7 @@ const LEVELS_30 = [
       { parts: ["CHASE_HP = ", { kind: "number", id: "chase", init: 10, min: 5, max: 95 }, "   # 对手低于多少%就追击"] },
       { text: "if in_storm:                  return run_to_center()" },
       { text: "elif pet.hp_pct < FLEE_HP:    return flee_along_edge()" },
+      { text: "elif roast_chicken_near:      return grab_chicken()" },
       { text: "elif enemy.hp_pct < CHASE_HP: return chase_weak_enemy()" },
       { text: "elif near_berry:              return eat_berry()" }
     ],
@@ -709,15 +711,15 @@ const LEVELS_30 = [
   {
     id: 27, chapter: 6, type: "quiz_unlock",
     tag: "第 27 关 · ❄️ 冰激凌雪原思考",
-    title: "雪原移速减慢 -22%，但吃一颗草莓回血翻倍！哪种打法更赚？❓",
+    title: "雪原移速减慢 22%（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）！哪种打法更稳？❓",
     unlockText: "❄️ 解锁【雪原生态分析】心得！",
     promptCodeEn: [
-      "MOVE_SPEED = 0.78   # 大家走路都变慢",
-      "HEAL_MUL   = 1.85   # 吃一颗草莓回血翻倍！"
+      "MOVE_SPEED = 0.78   # 大家走路都变慢 -22%",
+      "HEAL_MUL   = 1.85   # 吃草莓回血比基础高 85%（草坪为 1.15x）"
     ],
     promptCodeZh: [
-      "移速倍率 = 0.78     # 雪地脚滑走得慢",
-      "回血倍率 = 1.85     # 吃一颗草莓回血翻倍！"
+      "移速倍率 = 0.78     # 雪地脚滑走得慢 -22%",
+      "回血倍率 = 1.85     # 吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）"
     ],
     options: [
       { icon: "🎯", text: "远程放风筝 + 边打边吃草莓回血（近战追不上！）", ok: true },
@@ -799,9 +801,9 @@ const LEVELS_30 = [
   {
     id: 30, chapter: 6, type: "battle_boss", isBoss: true,
     tag: "第 30 关 · 🎓 科学营毕业总考！",
-    title: "🎓 终极 10 兽精英赛：打进前 4 名正式毕业！🏆",
-    unlockText: "🎓 毕业大满贯！解锁【自由驯兽工坊 + 30 兽大乱斗 + 满级奖状】！",
-    mission: "这是新手闯关营的最后一战！带上你全部解锁的积木和绝招，在 10 兽混战中杀进 <b>前 4 名</b>（或活满 25 秒）！",
+    title: "🎓 终极 10 兽精英赛：用你编写的有效策略通关毕业！🏆",
+    unlockText: "🎓 毕业大满贯！解锁【自由工坊 + 全班大乱斗 + 策略实验室 + 种群演化】！",
+    mission: "请用你亲手设计的<b>有效策略规则</b>（空白留空不可达标！）在 10 兽混战中打进 <b>前 4 名</b>（或活满 25 秒）；结算时系统还将自动冻结这套策略去「🌋 甜甜火山岛」做一次跨环境迁移复测！",
     defaultStrategy: PRESETS.reaper,
     showSkillPicker: true,
     battle: { kind: "ten_grad_exam", durationSec: 25, biomeIdx: 0, seed: 202630 },

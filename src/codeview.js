@@ -72,16 +72,17 @@ function generatePlayerPythonLines(rules, skillTrigger, speciesId, lang = "en") 
   const sp = getAnimal(speciesId);
   const lines = [];
   const isZh = lang === "zh";
+  const effDist = state.playerSkillRange || (typeof getSpeciesDefaultSkillRange === "function" ? getSpeciesDefaultSkillRange(speciesId) : 250);
   const skMapEn = {
     spam: "skill_ready",
     hp_65: "skill_ready and pet.hp_pct < 65",
-    enemy_close: "skill_ready and enemy_dist < 250",
+    enemy_close: `skill_ready and enemy_dist < ${effDist}`,
     snack_near: "skill_ready and snacks_near >= 2"
   };
   const skMapZh = {
     spam: "绝招冷却好了",
     hp_65: "绝招冷却好了 and 体力百分比 < 65",
-    enemy_close: "绝招冷却好了 and 对手距离 < 250",
+    enemy_close: `绝招冷却好了 and 对手距离 < ${effDist}`,
     snack_near: "绝招冷却好了 and 附近美食 >= 2"
   };
 

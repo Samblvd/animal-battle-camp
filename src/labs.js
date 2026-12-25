@@ -450,9 +450,11 @@ async function runStrategyLabExperiment(mode = "sweep") {
       ? state.playerRules
       : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
     let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+    const effTrig = useWorkshop ? (state.playerSkillTrigger || "enemy_close") : "enemy_close";
+    const effRange = useWorkshop ? (state.playerSkillRange || skillRange) : skillRange;
     for (let r = 0; r < runs; r++) {
       if (myToken !== labRunningToken) return;
-      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
+      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: effTrig, skillRange: effRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
       sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
       if ((r + 1) % 4 === 0 || r === runs - 1) { paintProgress(r + 1, runs); await yieldFrame(); }
     }
@@ -501,8 +503,11 @@ async function runStrategyLabExperiment(mode = "sweep") {
 
   const perGroupCount = mode === "sweep" ? Math.min(runs, 30) : runs;
   out.innerHTML = `
-    <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
+    <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:4px;">
       ✅ 批量仿真完成（${mode === "sweep" ? `6 组 × 每组 ${perGroupCount} 场 = 共 ${rows.length * perGroupCount} 场` : `单组共 ${perGroupCount} 场`} · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
+    </div>
+    <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:8px;">
+      注：批量实验采用 16 兽 30Hz 高速模型用于同条件下相对比较，不替代 60Hz 全班赛精确复现。
     </div>
     ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
     <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">

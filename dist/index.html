@@ -1073,7 +1073,7 @@ const CHAPTER_LESSONS = {
   5: {
     subtitle: "读懂代码里的「点号 .」，学会给小动物设计高手战术！",
     cards: [
-      { code: "点号 .", meaning: "中文里的「……的……」", example: "pet.hp_pct = 萌兽的体力百分比；enemy.level = 对手的等级！" },
+      { code: "点号 .", meaning: "中文里的「……的……」", example: "pet.hp_pct 表示萌兽的体力百分比；enemy.level 表示对手的等级！" },
       { code: "Trade-off", meaning: "参数权衡（没有两全其美）", example: "逃跑线调高很安全但抢不到人头；调低很猛但容易晕——高手都在找平衡点！" },
       { code: "Kiting", meaning: "放风筝（边退边打）", example: "代码同时算「往后退 + 侧身绕圈」，远程小动物就能把慢速壮熊耗晕！" }
     ],
@@ -1637,65 +1637,65 @@ const LEVELS_30 = [
   {
     id: 6, chapter: 2, type: "type_strategy",
     tag: "第 6 关 · 模糊词翻车现场",
-    title: "故意写一句「遇到危险就跑」，看看 AI 会怎么瞎猜！😂",
-    mission: "先体验一次 AI 的“笨脑瓜”！直接点下面按钮（或自己打「遇到危险就跑」），看看它把“危险”猜成了什么！",
+    title: "故意写一句「遇到危险就跑」，看看解析器的默认预设值有多离谱！😂",
+    mission: "如果不给具体数字，本地解析器只能套用一个离谱的默认预设值！直接点下面按钮（或输入「遇到危险就跑」），看看它把“危险”映射成了什么！",
     prefill: "遇到危险就跑，平时吃草莓长大",
     placeholder: "试试输入：遇到危险就跑，平时吃草莓长大",
     allowFuzzyPass: true,
     validate: (comp) => {
-      if (comp.guesses.length === 0) return "这关是专门体验模糊词露馅的！先输入「遇到危险就跑」试试看吧！";
+      if (comp.guesses.length === 0) return "这关是专门体验模糊词默认预设值的！先输入「遇到危险就跑」试试看吧！";
       return null;
     },
     battle: { kind: "fuzzy_showcase", durationSec: 10, biomeIdx: 0, seed: 202606, bots: 3 },
     codeConcept: "模糊需求陷阱 · Ambiguity",
     codeEn: [
-      "# 你只说了“遇到危险就跑”，没写数字：",
+      "# 你只说了“遇到危险就跑”，没写具体数字：",
       "- DANGER_HP = ???",
-      "+ DANGER_HP = 96   # ⚠️ AI 瞎猜：掉 1 滴血就满场逃命！"
+      "+ DANGER_HP = 96   # ⚠️ 本地解析器默认预设值：掉一点血就满场逃命！"
     ],
     codeZh: [
-      "# 你只说了“遇到危险就跑”，没写数字：",
+      "# 你只说了“遇到危险就跑”，没写具体数字：",
       "- 危险血量 = ???",
-      "+ 危险血量 = 96    # ⚠️ AI 瞎猜：掉 1 滴血就满场逃命！"
+      "+ 危险血量 = 96    # ⚠️ 本地解析器默认预设值：掉一点血就满场逃命！"
     ],
-    takeaway: "AI 不会读心术！你不给具体数字，它就会自己乱填一个离谱默认值！"
+    takeaway: "程序不会读心术！你不给出明确阈值，系统只能套用固定的默认预设值，往往与你的真实想法南辕北辙！"
   },
   {
     id: 7, chapter: 2, type: "quiz_unlock",
-    tag: "第 7 关 · 看代码猜动作",
-    title: "答对解锁「绕边开溜」：现在萌兽体力 40%，它会干嘛？❓",
+    tag: "第 7 关 · 信息是否充分？",
+    title: "答对解锁「绕边开溜」：现在萌兽体力 40%，仅凭这些信息能确定什么？❓",
     unlockText: "💨 解锁新积木：【体力不到 35% 绕边开溜】",
     promptCodeEn: [
       "DANGER_HP = 35",
-      "if pet.hp_pct < DANGER_HP:   # 40 < 35 是 True 还是 False？",
+      "if pet.hp_pct < DANGER_HP:   # 已知：pet.hp_pct = 40",
       "    return flee_along_edge()",
-      "elif near_berry:",
+      "elif near_berry:             # 注意：题目未说明附近有没有草莓！",
       "    return eat_berry()"
     ],
     promptCodeZh: [
       "危险血量 = 35",
-      "if 萌兽体力 < 危险血量:      # 40 < 35 成立吗？",
+      "if 萌兽体力 < 危险血量:      # 已知：萌兽体力 = 40",
       "    return 绕边开溜()",
-      "elif 附近有草莓:",
+      "elif 附近有草莓:             # 注意：题目未说明附近有没有草莓！",
       "    return 吃草莓长大()"
     ],
     options: [
-      { icon: "💨", text: "立刻绕边开溜，不管草莓", ok: false, hint: "算一算：40 比 35 大还是小？40 < 35 不成立哦！" },
-      { icon: "🍓", text: "继续安心吃草莓（因为 40% 还高于 35%）", ok: true },
-      { icon: "❓", text: "原地发呆不动", ok: false, hint: "第 1 个 if 不成立时，电脑会接着检查 elif 哦！" }
+      { icon: "🍓", text: "一定吃草莓", ok: false, hint: "第 1 条不成立，并不代表第 2 条一定成立哦！题目有没有说附近有草莓？" },
+      { icon: "❓", text: "一定原地等待", ok: false, hint: "如果附近恰好有草莓，它会去吃草莓；题目缺少 near_berry 的信息！" },
+      { icon: "🔍", text: "不会触发第一条（40 < 35 为 False），还需要知道附近有没有草莓才能决定下一步", ok: true }
     ],
-    codeConcept: "比较运算符 · Comparison (<)",
+    codeConcept: "比较运算与充分条件 · Comparison (<)",
     codeEn: [
-      "pet.hp_pct = 40",
-      "40 < 35   # 结果为 False（不逃跑）",
-      "30 < 35   # 结果为 True（立刻开溜！）"
+      "pet.hp_pct = 40   ->  40 < 35 is False（不触发第 1 条）",
+      "# 能否进第 2 条，取决于 near_berry 是 True 还是 False！",
+      "# 追问：若体力恰好 = 35%，35 < 35 依然是 False！"
     ],
     codeZh: [
-      "萌兽体力 = 40",
-      "40 < 35   # 不成立（继续干饭）",
-      "30 < 35   # 成立（立刻开溜！）"
+      "萌兽体力 = 40     ->  40 < 35 不成立（不触发第 1 条）",
+      "# 能否进第 2 条，取决于「附近有草莓」是否为 True！",
+      "# 追问：若体力恰好等于 35%，35 < 35 依然不成立！"
     ],
-    takeaway: "小于号 < 就像一道精准的门槛，跨过 35% 才会瞬间切换成逃跑状态！"
+    takeaway: "严谨读程序：第一条 if 不成立，不等于第二条 elif 一定成立——必须核对所有输入条件是否充分！"
   },
   {
     id: 8, chapter: 2, type: "param_lab",
@@ -1731,7 +1731,8 @@ const LEVELS_30 = [
     biomeIdx: 0,
     choices: [
       { id: "20", icon: "🔥", text: "我猜 20% 血线活更久（拼到残血再跑）" },
-      { id: "50", icon: "🛡️", text: "我猜 50% 血线活更久（半血就提前开溜）" }
+      { id: "50", icon: "🛡️", text: "我猜 50% 血线活更久（半血就提前开溜）" },
+      { id: "tie", icon: "⚖️", text: "我猜本次单场可能打平，或仅凭 1 场证据不足" }
     ],
     codeConcept: "控制变量与随机种子 · Seed",
     codeEn: [
@@ -1980,7 +1981,7 @@ const LEVELS_30 = [
       { id: "r4_flee", condition: { type: "hp_below", value: 40 }, action: { type: "flee_edge" }, label: "💨 体力低于 40% → 绕边开溜" },
       { id: "r4_storm", condition: { type: "in_storm" }, action: { type: "move_center" }, label: "🌊 涨潮水圈来了 → 赶紧往中间跑" }
     ],
-    checkOrder: (rules) => rules[0].id === "r4_storm" && rules[1].id === "r4_flee",
+    checkOrder: (rules) => rules[0].id === "r4_storm" && rules[1].id === "r4_flee" && rules[2].id === "r4_chicken" && rules[3].id === "r4_berry",
     battle: { kind: "six_skirmish", durationSec: 15, biomeIdx: 0, seed: 202618 },
     codeConcept: "多分支决策树 · Decision Tree",
     codeEn: [
@@ -2032,7 +2033,7 @@ const LEVELS_30 = [
     mission: "带着你排错完成的完整秘籍，在 6 兽小混战里坚持进入 <b>前 3 名</b>（或活满 20 秒）！",
     defaultStrategy: PRESETS.reaper,
     showSkillPicker: true,
-    battle: { kind: "six_top3", durationSec: 22, biomeIdx: 0, seed: 202620 },
+    battle: { kind: "six_top3", durationSec: 20, biomeIdx: 0, seed: 202620 },
     codeConcept: "完整排错闭环 · Debug Loop",
     codeEn: [
       "# 排错四步法：观察现象 -> 定位代码 -> 改 1 处 -> 重跑验证",
@@ -2134,6 +2135,7 @@ const LEVELS_30 = [
       { parts: ["CHASE_HP = ", { kind: "number", id: "chase", init: 10, min: 5, max: 95 }, "   # 对手低于多少%就追击"] },
       { text: "if in_storm:                  return run_to_center()" },
       { text: "elif pet.hp_pct < FLEE_HP:    return flee_along_edge()" },
+      { text: "elif roast_chicken_near:      return grab_chicken()" },
       { text: "elif enemy.hp_pct < CHASE_HP: return chase_weak_enemy()" },
       { text: "elif near_berry:              return eat_berry()" }
     ],
@@ -2206,15 +2208,15 @@ const LEVELS_30 = [
   {
     id: 27, chapter: 6, type: "quiz_unlock",
     tag: "第 27 关 · ❄️ 冰激凌雪原思考",
-    title: "雪原移速减慢 -22%，但吃一颗草莓回血翻倍！哪种打法更赚？❓",
+    title: "雪原移速减慢 22%（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）！哪种打法更稳？❓",
     unlockText: "❄️ 解锁【雪原生态分析】心得！",
     promptCodeEn: [
-      "MOVE_SPEED = 0.78   # 大家走路都变慢",
-      "HEAL_MUL   = 1.85   # 吃一颗草莓回血翻倍！"
+      "MOVE_SPEED = 0.78   # 大家走路都变慢 -22%",
+      "HEAL_MUL   = 1.85   # 吃草莓回血比基础高 85%（草坪为 1.15x）"
     ],
     promptCodeZh: [
-      "移速倍率 = 0.78     # 雪地脚滑走得慢",
-      "回血倍率 = 1.85     # 吃一颗草莓回血翻倍！"
+      "移速倍率 = 0.78     # 雪地脚滑走得慢 -22%",
+      "回血倍率 = 1.85     # 吃草莓回血提升至 1.85 倍（草坪为 1.15 倍）"
     ],
     options: [
       { icon: "🎯", text: "远程放风筝 + 边打边吃草莓回血（近战追不上！）", ok: true },
@@ -2296,9 +2298,9 @@ const LEVELS_30 = [
   {
     id: 30, chapter: 6, type: "battle_boss", isBoss: true,
     tag: "第 30 关 · 🎓 科学营毕业总考！",
-    title: "🎓 终极 10 兽精英赛：打进前 4 名正式毕业！🏆",
-    unlockText: "🎓 毕业大满贯！解锁【自由驯兽工坊 + 30 兽大乱斗 + 满级奖状】！",
-    mission: "这是新手闯关营的最后一战！带上你全部解锁的积木和绝招，在 10 兽混战中杀进 <b>前 4 名</b>（或活满 25 秒）！",
+    title: "🎓 终极 10 兽精英赛：用你编写的有效策略通关毕业！🏆",
+    unlockText: "🎓 毕业大满贯！解锁【自由工坊 + 全班大乱斗 + 策略实验室 + 种群演化】！",
+    mission: "请用你亲手设计的<b>有效策略规则</b>（空白留空不可达标！）在 10 兽混战中打进 <b>前 4 名</b>（或活满 25 秒）；结算时系统还将自动冻结这套策略去「🌋 甜甜火山岛」做一次跨环境迁移复测！",
     defaultStrategy: PRESETS.reaper,
     showSkillPicker: true,
     battle: { kind: "ten_grad_exam", durationSec: 25, biomeIdx: 0, seed: 202630 },
@@ -2457,6 +2459,12 @@ function spawnOrb(isSuper = false, x = null, y = null, value = null) {
   state.orbs.push({ x: ox, y: oy, isSuper, value: value || (isSuper ? 28 : 10), heal: (isSuper ? 44 : 16) * b.healMul, radius: isSuper ? 13 : 8.5, pulse: rand(0, Math.PI * 2) });
 }
 
+function getSpeciesDefaultSkillRange(speciesId) {
+  if (speciesId === "panda" || speciesId === "dino") return 165;
+  if (speciesId === "bear") return 250;
+  return 320;
+}
+
 function shouldTriggerSkill(w, nearestEnemy, nearestDist) {
   const hpPct = (w.hp / w.maxHp) * 100;
   const trig = w.skillTrigger || "spam";
@@ -2464,9 +2472,8 @@ function shouldTriggerSkill(w, nearestEnemy, nearestDist) {
   if (trig === "spam" || w.skillOp === "or") return true;
   if (trig === "hp_65") return hpPct < 65;
   if (trig === "enemy_close") {
-    const defaultDist = (w.speciesId === "panda" || w.speciesId === "dino") ? 165 : (w.speciesId === "bear" ? 250 : 320);
-    const closeDist = w.skillRange && w.skillRange > 0 ? w.skillRange : defaultDist;
-    return !!(nearestEnemy && nearestDist <= closeDist);
+    const closeDist = w.skillRange && w.skillRange > 0 ? w.skillRange : getSpeciesDefaultSkillRange(w.speciesId);
+    return !!(nearestEnemy && nearestDist < closeDist);
   }
   if (trig === "snack_near") {
     let cnt = 0, hasSuper = false;
@@ -3187,22 +3194,38 @@ function setupLevelBattle(lvl, customRules, customSkill, customOpts = {}) {
   }
 }
 
+function summarizeRuleExecution(player) {
+  if (!player || !Array.isArray(player.rules)) return "";
+  const total = player.totalTicks || 0;
+  const tracked = player.rules.filter(r => !r.isFallback && r.action?.type !== "idle_daze");
+  if (!tracked.length) {
+    return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#fff7ed;border:1.5px solid #fed7aa;font-size:13px;color:#9a3412;">📊 过程记录：当前未编写有效策略规则（处于默认发呆状态，总模拟步数 ${total} 步）。</div>`;
+  }
+  // Pick the most pedagogically meaningful target rule (escape / chase / storm / first non-fallback)
+  const target = tracked.find(r => r.condition?.type === "hp_below" || r.condition?.type === "weak_enemy_near") || tracked[0];
+  const hits = player.ruleHits?.[target.id] || 0;
+  const zeroHint = hits === 0
+    ? `<br/><span style="color:#6d28d9;">💡 思考：本局该规则被选中 <b>0 步</b>——注意区分「本局碰巧未出现该条件」与「代码被前面规则挡死永远不可达」！</span>`
+    : "";
+  return `<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;font-size:13px;color:#4c1d95;text-align:left;">📊 <b>过程执行记录</b>：目标规则「${escapeHtml(target.label)}」在本局被选中 <b>${hits}</b> / ${total} 个模拟步${zeroHint}</div>`;
+}
+
 function evaluateLevelBattleOutcome(lvl, player, rank) {
   const k = lvl.battle.kind;
   if (k === "v0_test" || k === "fuzzy_showcase") return { passed: true, msg: `哈哈，你亲眼看到了没写清逻辑时有多搞笑！` };
   if (k === "drowning_cat") {
     const ok = player && player.alive && state.time >= lvl.battle.durationSec - 0.1;
-    return { passed: ok, msg: ok ? "大橘猫乖乖先跑回安全圈，完美活满 12 秒！" : "大橘猫还是冲去圈外捡草莓淹晕了！回去把「🌊 涨潮水圈来了」移到第 1 条！" };
+    return { passed: ok, msg: ok ? "大橘猫乖乖先跑回安全圈，完美活满 12 秒！" : "大橘猫还是冲去圈外捡草莓淹晕了！回去检查哪条规则该放第 1 条！" };
   }
   if (k === "zombie_fox") {
     const fleeHits = player?.ruleHits?.["c2_flee"] || 0;
     const ok = player && player.alive && fleeHits > 0 && state.time >= lvl.battle.durationSec - 0.1;
-    return { passed: ok, msg: ok ? "漂亮！原本 0% 的开溜规则成功复活，小狐狸丝滑撑过 14 秒！" : "小狐狸还是没触发开溜被双熊拍晕了！把「💨 绕边开溜」移到「🐻 硬刚到底」前面！" };
+    return { passed: ok, msg: ok ? `漂亮！原本 0 步的开溜规则成功激活（执行 ${fleeHits} 模拟步），小狐狸丝滑撑过 14 秒！` : "小狐狸还是没触发开溜被双熊拍晕了！检查哪条规则挡死了开溜！" };
   }
   if (k === "spam_bear" || k === "heal_cat_duel") {
     const rival = state.warriors.find(w => !w.isPlayer);
     const ok = player && player.alive && rival && !rival.alive && player.skillsEffective >= 1;
-    return { passed: ok, msg: ok ? "绝招精准命中，漂亮反杀对手！" : "绝招还是放早浪费冷却啦！回去选对触发条件再试一次！" };
+    return { passed: ok, msg: ok ? "绝招精准命中，漂亮反杀对手！" : "绝招还是放早浪费冷却或射程不对啦！回去调参再试一次！" };
   }
   if (k === "hero_skill_duel" || k === "duel_v0") {
     const rival = state.warriors.find(w => !w.isPlayer);
@@ -3213,12 +3236,18 @@ function evaluateLevelBattleOutcome(lvl, player, rank) {
     const ok = player && player.alive && player.kills >= 1;
     return { passed: ok, msg: ok ? "精准收割残血，拍晕 1 只对手通关！" : "还没拍晕残血对手哦！确保写了「专挑体力不到 50% 的追着拍」再试！" };
   }
-  if (k === "six_top3" || k === "ten_grad_exam") {
-    const limit = k === "ten_grad_exam" ? 4 : 3;
-    const ok = (player && player.alive) || rank <= limit;
-    return { passed: ok, msg: ok ? `太强了！拿到第 ${rank} 名，顺利通过本关考验！` : `本场第 ${rank} 名，差一点进前 ${limit} 名！微调秘籍再战一次！` };
+  if (k === "ten_grad_exam") {
+    const hasRealRule = Boolean(player && Array.isArray(player.rules) && player.rules.some(r => !r.isFallback && r.action?.type !== "idle_daze"));
+    if (!hasRealRule) {
+      return { passed: false, msg: "⚠️ 你提交的是空白策略（原地发呆）！空白策略允许试玩观察，但毕业总考必须由你编写至少 1 条有效策略规则才能达标！" };
+    }
+    const ok = (player && player.alive) || rank <= 4;
+    return { passed: ok, msg: ok ? `太强了！用自己的有效策略拿到第 ${rank} 名，正式毕业！` : `本场第 ${rank} 名，差一点进前 4 名！微调策略再战一次！` };
   }
-  // Default survival trials: beach_survive, escape_trial, three_bears, six_skirmish, kite_bear_trial
+  if (k === "six_top3") {
+    const ok = (player && player.alive) || rank <= 3;
+    return { passed: ok, msg: ok ? `太强了！拿到第 ${rank} 名，顺利通过本关考验！` : `本场第 ${rank} 名，差一点进前 3 名！微调秘籍再战一次！` };
+  }
   const ok = player && player.alive;
   return { passed: ok, msg: ok ? `稳稳活满 ${lvl.battle.durationSec} 秒，漂亮通关！` : `撑了 ${Math.round(player ? player.deathTime : 0)} 秒晕倒了，再微调一下试试！` };
 }
@@ -3390,16 +3419,17 @@ function generatePlayerPythonLines(rules, skillTrigger, speciesId, lang = "en") 
   const sp = getAnimal(speciesId);
   const lines = [];
   const isZh = lang === "zh";
+  const effDist = state.playerSkillRange || (typeof getSpeciesDefaultSkillRange === "function" ? getSpeciesDefaultSkillRange(speciesId) : 250);
   const skMapEn = {
     spam: "skill_ready",
     hp_65: "skill_ready and pet.hp_pct < 65",
-    enemy_close: "skill_ready and enemy_dist < 250",
+    enemy_close: `skill_ready and enemy_dist < ${effDist}`,
     snack_near: "skill_ready and snacks_near >= 2"
   };
   const skMapZh = {
     spam: "绝招冷却好了",
     hp_65: "绝招冷却好了 and 体力百分比 < 65",
-    enemy_close: "绝招冷却好了 and 对手距离 < 250",
+    enemy_close: `绝招冷却好了 and 对手距离 < ${effDist}`,
     snack_near: "绝招冷却好了 and 附近美食 >= 2"
   };
 
@@ -5251,7 +5281,7 @@ function renderOrderLevel(card, lvl, headerHtml) {
         emoji: "📋",
         title: "顺序还差一点点！",
         msgType: "bad",
-        msg: "记住保命优先原则：<b>第 1 条放「躲涨潮」，第 2 条放「残血开溜」</b>，再点上场试试！",
+        msg: "请检查全部 4 条规则的优先级顺序：<b>生存（躲涨潮） → 保命（残血开溜） → 高价值目标（抢烤鸡） → 日常发育（吃草莓）</b>！",
         buttons: [{ label: "🔧 回去再调一下", cls: "btn-primary", onClick: () => document.getElementById("result-modal").classList.remove("open") }]
       });
       return;
@@ -5469,6 +5499,9 @@ function renderParamLabLevel(card, lvl, headerHtml) {
         if (trials.filter(validTrial).length < 3) {
           fb.style.display = "block"; fb.textContent = "你有修改过但尚未重新运行的实验行，请全部运行后再提交！"; sfx.oops(); return;
         }
+        if (new Set(trials.map(t => t.ranHp)).size < 2) {
+          fb.style.display = "block"; fb.textContent = "3 次实验都填了相同的阈值，尚未比较不同数值哦！请至少修改 1 次不同阈值并重新运行！"; sfx.oops(); return;
+        }
         const finalHp = parseInt(document.getElementById("param-lab-final-hp").value, 10);
         const reason = (document.getElementById("param-lab-reason").value || "").trim();
         if (isNaN(finalHp) || finalHp < 5 || finalHp > 95) {
@@ -5606,7 +5639,7 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
     state.headless = prevHeadless;
     const isTie = Math.abs(s50 - s20) < 0.2;
     const winnerId = isTie ? "tie" : (s50 > s20 ? "50" : "20");
-    const right = !isTie && state.levelDraftGuess === winnerId;
+    const right = state.levelDraftGuess === winnerId;
     markLevelCompleted(lvl.id);
     sfx.win();
 
@@ -5631,7 +5664,9 @@ function renderExperimentABLevel(card, lvl, headerHtml) {
 // --- Type 8: Battle Boss / Tactical Trial ---
 function renderBattleBossLevel(card, lvl, headerHtml) {
   const sp = getAnimal(lvl.forceSpecies || state.selectedAnimalId);
-  const startStrat = state.playerStrategyText || lvl.defaultStrategy || PRESETS.reaper;
+  const startStrat = lvl.forceSpecies
+    ? (lvl.defaultStrategy || PRESETS.kiter)
+    : (state.playerStrategyText || lvl.defaultStrategy || PRESETS.reaper);
   let skillHtml = "";
   if (lvl.showSkillPicker) {
     skillHtml = `
@@ -5647,7 +5682,13 @@ function renderBattleBossLevel(card, lvl, headerHtml) {
     <div class="mission-banner">${lvl.mission}</div>
     ${lvl.biomePreviewDiff ? getBiomeDiffCodeCard(BIOMES[lvl.biomePreviewDiff[0]], BIOMES[lvl.biomePreviewDiff[1]]) : ""}
     <div>
-      <div style="font-size:15px;font-weight:900;margin-bottom:6px;">📝 本关出战中文秘籍（可自由微调）：</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <span style="font-size:15px;font-weight:900;">📝 本关出战中文秘籍（可自由微调）：</span>
+        <div style="display:flex;gap:6px;">
+          ${lvl.defaultStrategy ? `<button class="btn btn-sm btn-sky" id="btn-boss-load-demo">🎯 载入本关示例</button>` : ""}
+          ${state.playerStrategyText ? `<button class="btn btn-sm" id="btn-boss-load-mine">📝 保留我的策略</button>` : ""}
+        </div>
+      </div>
       <textarea id="boss-strat-input">${escapeHtml(startStrat)}</textarea>
     </div>
     ${skillHtml}
@@ -5670,6 +5711,11 @@ function renderBattleBossLevel(card, lvl, headerHtml) {
     };
     paintSk();
   }
+
+  const demoBtn = document.getElementById("btn-boss-load-demo");
+  if (demoBtn) demoBtn.onclick = () => { document.getElementById("boss-strat-input").value = lvl.defaultStrategy || ""; sfx.eat(false); };
+  const mineBtn = document.getElementById("btn-boss-load-mine");
+  if (mineBtn) mineBtn.onclick = () => { document.getElementById("boss-strat-input").value = state.playerStrategyText || ""; sfx.eat(false); };
 
   document.getElementById("btn-boss-code").onclick = () => {
     const comp = compileChineseStrategy(document.getElementById("boss-strat-input").value, { strictFuzzy: true });
@@ -5804,6 +5850,22 @@ function finishMatch(winner, earlyExit = false) {
   if (state.mode === "level_battle") {
     const lvl = getLevel(state.currentLevelId);
     const res = evaluateLevelBattleOutcome(lvl, player, rank);
+    const traceHtml = typeof summarizeRuleExecution === "function" ? summarizeRuleExecution(player) : "";
+    let migrationHtml = "";
+    if (res.passed && lvl.id === 30 && player && typeof runHeadlessRoyaleTrial === "function") {
+      // Automatic cross-biome transfer check: freeze exact same strategy and re-test on Volcano Island!
+      const mig = runHeadlessRoyaleTrial({
+        speciesId: player.speciesId,
+        rules: player.rules,
+        skillTrigger: player.skillTrigger,
+        skillRange: player.skillRange || null,
+        biomeIdx: 1, // Volcano Island!
+        seed: 202631,
+        botProfile: "mixed",
+        totalWarriors: 10
+      });
+      migrationHtml = `<div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:#ecfdf5;border:1.5px solid #86efac;font-size:13px;color:#14532d;text-align:left;">🌍 <b>跨场地迁移复测（冻结同一策略）</b>：阳光草坪第 <b>#${rank}</b> 名 → 换成「🌋 甜甜火山岛」10兽复测得第 <b>#${mig.rank}</b> 名（存活 ${mig.surv.toFixed(1)}s）。思考：这套策略换到火山岛后，哪条结论还成立、哪条需要重新验证？</div>`;
+    }
     if (res.passed) {
       markLevelCompleted(lvl.id);
       sfx.win();
@@ -5812,7 +5874,7 @@ function finishMatch(winner, earlyExit = false) {
         title: lvl.id === 1 ? `呆呆兽只撑了 ${surv} 秒！` : `第 ${lvl.id} 关通关啦！`,
         unlockText: lvl.unlockText || "",
         msgType: "good",
-        msg: res.msg,
+        msg: `${res.msg}${traceHtml}${migrationHtml}`,
         codeFn: () => getLevelCodeCard(lvl),
         buttons: [nextLevelButton(lvl.id)]
       });
@@ -5825,7 +5887,7 @@ function finishMatch(winner, earlyExit = false) {
         emoji: "🔧",
         title: `第 ${lvl.id} 关还差一点！`,
         msgType: "bad",
-        msg: res.msg,
+        msg: `${res.msg}${traceHtml}`,
         codeFn: () => getLevelCodeCard(lvl),
         buttons: [{ label: "🔧 回去修改再来一次", cls: "btn-primary btn-xl", onClick: () => openLevel(lvl.id) }]
       });
@@ -6836,9 +6898,11 @@ async function runStrategyLabExperiment(mode = "sweep") {
       ? state.playerRules
       : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
     let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+    const effTrig = useWorkshop ? (state.playerSkillTrigger || "enemy_close") : "enemy_close";
+    const effRange = useWorkshop ? (state.playerSkillRange || skillRange) : skillRange;
     for (let r = 0; r < runs; r++) {
       if (myToken !== labRunningToken) return;
-      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
+      const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: effTrig, skillRange: effRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 16 });
       sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
       if ((r + 1) % 4 === 0 || r === runs - 1) { paintProgress(r + 1, runs); await yieldFrame(); }
     }
@@ -6887,8 +6951,11 @@ async function runStrategyLabExperiment(mode = "sweep") {
 
   const perGroupCount = mode === "sweep" ? Math.min(runs, 30) : runs;
   out.innerHTML = `
-    <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
+    <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:4px;">
       ✅ 批量仿真完成（${mode === "sweep" ? `6 组 × 每组 ${perGroupCount} 场 = 共 ${rows.length * perGroupCount} 场` : `单组共 ${perGroupCount} 场`} · 耗时 ${(elapsed / 1000).toFixed(1)}s · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
+    </div>
+    <div style="font-size:12px;color:var(--muted);font-weight:700;margin-bottom:8px;">
+      注：批量实验采用 16 兽 30Hz 高速模型用于同条件下相对比较，不替代 60Hz 全班赛精确复现。
     </div>
     ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
     <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">
@@ -7392,35 +7459,35 @@ const STAGE_REVIEWS = {
     animType: "debug_trace",
     questions: [
       {
-        tier: "★ 基础 · 成本收益计算",
-        prompt: "小动物当前体力 50%，吃 1 颗烤鸡直接回复 +44 体力并给 +28 经验；去追满血棕熊可能掉 60 体力还打不赢。哪个动作的期望净收益更高？",
-        code: "方案A（抢烤鸡）：体力 +44，经验 +28，风险低\n方案B（追满血熊）：大概率掉血 -60，击杀概率 < 20%",
+        tier: "★ 基础 · 风险与收益比较",
+        prompt: "小动物当前体力 50%，吃 1 颗烤鸡可直接回复 +44 体力并增加经验；去硬刚满血棕熊则大概率掉大量血甚至淘汰。若目标是「降低短期淘汰风险」，哪个选择更稳妥？",
+        code: "方案A（抢烤鸡）：体力 +44，经验 +28，几乎无掉血风险\n方案B（硬刚满血熊）：大概率掉血 -60，淘汰风险高",
         options: [
-          { text: "方案 A（优先抢烤鸡），高收益且低风险", ok: true },
-          { text: "方案 B（追满血熊），打架永远最赚", ok: false, hint: "算一下期望：掉 60 血可能直接淘汰，收益远不如稳稳吃烤鸡升级！" },
-          { text: "两者收益完全相同", ok: false, hint: "一个稳赚属性和血量，一个大概率亏血淘汰，差距非常大！" }
+          { text: "方案 A（优先抢烤鸡），收益稳定且短期淘汰风险低", ok: true },
+          { text: "方案 B（追满血熊），打架永远最稳", ok: false, hint: "目标是降低短期淘汰风险，掉 60 血很可能直接出局，远不如先吃烤鸡发育！" },
+          { text: "两者风险完全相同", ok: false, hint: "一个稳赚血量和经验，一个面临高额掉血出局风险，差距非常大！" }
         ],
-        explain: "把「抢烤鸡」排在普通打架前面，本质上是把高期望收益/低成本的行为赋予更高优先级。",
+        explain: "把「抢烤鸡」排在普通硬刚前面，是在明确「降风险、稳发育」目标后做出的高优先级排序。",
         steps: [
-          "① 比较确定性收益与风险：方案 A 稳赚回血与升级经验，几乎零损耗。",
-          "② 评估方案 B 期望值：成功率 < 20%，失败代价是高额掉血甚至出局。",
-          "③ 映射到编程：用规则优先级编码决策树的期望收益排序。"
+          "① 明确优化目标：当前目标是「降低短期淘汰风险」，而不是盲目赌击杀。",
+          "② 对比两方案后果：方案 A 稳定回血加经验；方案 B 面临高掉血与被反杀风险。",
+          "③ 映射到编程：把低风险高回报动作排在更高优先级。"
         ]
       },
       {
-        tier: "★★ 进阶 · 执行日志排错",
-        prompt: "查看萌兽的规则执行日志，发现如下记录。为什么血量只剩 23% 了，小动物却没逃跑？",
-        code: "❤️ 生命值：23%   🍓 附近食物：2 颗\n#1 如果 附近有食物 → 寻找食物    ✅ 命中执行\n#2 如果 生命值 < 30% → 撤退      ⚠️ 已成立但被前一条截断！",
+        tier: "★★ 进阶 · 调试规则顺序",
+        prompt: "当前体力 23%，附近有食物。第 #1 条是「有食物就吃」，第 #2 条是「体力 < 30% 撤退」。只允许交换一次顺序，怎样让它在 23% 时撤退，同时在体力 80% 时仍然吃食物？",
+        code: "# 当前规则顺序：\n#1 如果 附近有食物   → 寻找食物\n#2 如果 生命值 < 30% → 撤退开溜",
         options: [
-          { text: "生命值 < 30% 的条件写错了，23% 不满足条件", ok: false, hint: "日志明确写着第 #2 条「已成立」，只是被 #1 截断了！" },
-          { text: "#1 寻找食物条件成立且优先级更高，截断了后面的 #2 撤退规则", ok: true },
-          { text: "游戏卡顿导致 #2 丢失了", ok: false, hint: "这是确定性的优先级截断现象，调换 #1 和 #2 顺序立刻解决！" }
+          { text: "保持顺序不变，只把 30% 改成 50%", ok: false, hint: "只要 #1「附近有食物」还排在前面，看到食物就会截断 #2，改成 99% 也照样不会撤退！" },
+          { text: "把 #2「生命值 < 30% 撤退」交换到 #1，再用「23%有食物」和「80%有食物」两组输入验证", ok: true },
+          { text: "直接删掉「寻找食物」规则", ok: false, hint: "删掉后体力 80% 时也不会去吃食物了，不符合题目要求哦！" }
         ],
-        explain: "规则追踪日志里的「⚠️ 已成立但被前一条截断」是发现逻辑顺序 Bug 最锋利的显微镜！",
+        explain: "调换后：23% 有食物时命中 #1 撤退；80% 有食物时 #1 为 False 落入 #2 吃食物；边界 30% 时 30 < 30 为 False 也会吃食物！",
         steps: [
-          "① 读传感器：HP=23% (<30% 成立)，食物=2 颗 (>0 成立)。",
-          "② 读执行追踪：#1 先被评估且为 True，直接 return 执行，#2 标黄为 blocked。",
-          "③ 总结调试方法：先看数据再看 Trace，不靠猜，直接定位冲突行。"
+          "① 定位故障原因：23% 且有食物时两条件同时为 True，#1 排在前面截断了 #2。",
+          "② 交换顺序：把保命规则 #2 调到 #1。",
+          "③ 回归验证：分别代入「23%+有食物」「80%+有食物」及边界「30%+有食物」验证是否全符合预期。"
         ]
       },
       {
@@ -7542,19 +7609,19 @@ const STAGE_REVIEWS = {
         ]
       },
       {
-        tier: "★★★ 挑战 · 科学证据推理",
-        prompt: "在单次固定种子实验中，逃跑线 20% 比 50% 多活了 5 秒。据此得出的下列结论中，哪一项最符合科学严谨性？",
-        code: "单次实验（Seed #202609）：\n20% 血线存活 38s  vs  50% 血线存活 33s",
+        tier: "★★★ 挑战 · 过程与结果证据推理",
+        prompt: "在第 28 关同一张迷雾地图下，柯基调高逃跑线后，撤退规则被选中的步数从 0 步增加到 171 步，但名次仍为第 4。下列哪项结论有数据支持？",
+        code: "Seed #202628（迷雾林 · 柯基）：\n逃跑线 15% -> 撤退执行   0 步，本局第 4 名\n逃跑线 95% -> 撤退执行 171 步，本局第 4 名",
         options: [
-          { text: "证明了 20% 血线在所有情况下都优于 50%", ok: false, hint: "单次样本极易受偶然刷球/走位影响，不能推广为普遍结论！" },
-          { text: "证明了「没有免费午餐定理」", ok: false, hint: "一次局部对战结果远不足以证明数学定理，不能夸大推理！" },
-          { text: "仅说明在本次特定种子下 20% 表现更久，需在多种子下跑 30~100 次批量统计再下结论", ok: true }
+          { text: "修改确实改变了程序的内部执行过程，只是在这单场比赛里的最终名次未变", ok: true },
+          { text: "修改对程序没有任何影响，因为两次名次都是第 4", ok: false, hint: "执行步数从 0 步变成了 171 步！程序内部行为已经明显改变，不能只看名次！" },
+          { text: "这套参数在所有地图上都能稳定拿到第 4 名", ok: false, hint: "这里只有单张地图单次种子的数据，不能过度推断到所有地图！" }
         ],
-        explain: "尊重数据边界、不做过度推断，并用批量重复实验检验假设——恭喜你已具备真正的科学营研究素养！",
+        explain: "名次没变 ≠ 程序没变！学会区分「内部执行过程」和「外部单次结果」，并在多组新种子上对比两版策略，才是真正的科学实证！",
         steps: [
-          "① 识别证据范围：这里只有 N=1 次样本，且仅代表 #202609 这一张具体地图。",
-          "② 识破两类典型谬误：以偏概全（A）与过度拔高/概念乱用（B）。",
-          "③ 衔接实操：引导学生立刻打开【AI 策略实验室】跑 30/100 次统计亲自验证！"
+          "① 看过程指标：撤退从 0 步 → 171 步，直接证明参数修改改变了执行行为（排除 B）。",
+          "② 看证据边界：仅 1 个种子下的单次排名，绝不能推广到所有地图（排除 C）。",
+          "③ 课堂追问：若想验证哪版平均排名更高，应固定其他设置，在相同一批新种子上跑 10~30 场批量对比！"
         ]
       }
     ]
