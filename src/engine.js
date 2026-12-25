@@ -325,6 +325,47 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
   }
 }
 
+function evaluateRuleCondition(c, ctx) {
+  if (!c || !c.type) return { ok: false, target: null };
+  switch (c.type) {
+    case "in_storm": return { ok: ctx.inStorm, target: null };
+    case "hp_below": return { ok: ctx.hpPct < (c.value ?? 35), target: ctx.nearestEnemy };
+    case "hp_above": return { ok: ctx.hpPct >= (c.value ?? 60), target: ctx.nearestEnemy };
+    case "time_below": return { ok: ctx.time < (c.value ?? 20), target: null };
+    case "time_above": return { ok: ctx.time >= (c.value ?? 30), target: null };
+    case "enemies_near_gte": return { ok: ctx.enemiesNearCount >= (c.value ?? 2), target: ctx.nearestEnemy };
+    case "alive_lte": return { ok: ctx.aliveCount <= (c.value ?? 5), target: ctx.weakestEnemy || ctx.nearestEnemy };
+    case "level_gte": return { ok: ctx.level >= (c.value ?? 3), target: ctx.nearestEnemy };
+    case "enemy_dist_lt": return { ok: Boolean(ctx.nearestEnemy && ctx.nearestDist < (c.value ?? 200)), target: ctx.nearestEnemy };
+    case "orbs_near_gte": return { ok: ctx.orbsNearCount >= (c.value ?? 3), target: null };
+    case "skill_ready": return { ok: ctx.skillReady, target: ctx.nearestEnemy };
+    case "weaker_enemy_near": return { ok: Boolean(ctx.weakerEnemy), target: ctx.weakerEnemy };
+    case "strong_enemy_near": return { ok: Boolean(ctx.strongestEnemy && ctx.strongestPower > ctx.myPower * 1.15), target: ctx.strongestEnemy };
+    case "no_strong_enemy": return { ok: !(ctx.strongestEnemy && ctx.strongestPower > ctx.myPower * 1.15), target: ctx.nearestEnemy };
+    case "super_orb_near": return { ok: Boolean(ctx.nearestSuper), target: null };
+    case "weak_enemy_near": return { ok: Boolean(ctx.weakestEnemy && ctx.weakestHpPct < (c.value ?? 45)), target: ctx.weakestEnemy };
+    case "enemy_near": return { ok: Boolean(ctx.nearestEnemy), target: ctx.nearestEnemy };
+    case "orb_near": return { ok: Boolean(ctx.nearestOrb), target: null };
+    case "always": return { ok: true, target: null };
+    case "not": {
+      const sub = evaluateRuleCondition(c.item, ctx);
+      return { ok: !sub.ok, target: null };
+    }
+    case "and": {
+      const items = Array.isArray(c.items) ? c.items : [];
+      if (!items.length) return { ok: false, target: null };
+      let tgt = null;
+      for (const it of items) {
+        const res = evaluateRuleCondition(it, ctx);
+        if (!res.ok) return { ok: false, target: null };
+        if (res.target) tgt = res.target;
+      }
+      return { ok: true, target: tgt };
+    }
+    default: return { ok: false, target: null };
+  }
+}
+
 function evaluateAndSteer(w, dt, aliveWarriors) {
   const b = currentBiome();
   const vision = (155 + w.stats.vis * 34) * b.visionMul;
@@ -346,46 +387,87 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
     w.hp = Math.min(w.maxHp, w.hp + 4.8 * dt);
   }
 
-  let nearestEnemy = null, nearestDist = Infinity, weakestEnemy = null, weakestHpPct = Infinity, strongestEnemy = null, strongestPower = -1;
+  let nearestEnemy = null, nearestDist = Infinity, weakestEnemy = null, weakestHpPct = Infinity;
+  let strongestEnemy = null, strongestPower = -1, weakerEnemy = null, weakerPower = Infinity;
+  let enemiesNearCount = 0;
   const myPow = warriorPower(w);
   for (const o of aliveWarriors) {
     if (o.id === w.id || o.stealthT > 0) continue;
     const d = dist(w, o);
     if (d <= vision) {
+      enemiesNearCount++;
       if (d < nearestDist) { nearestDist = d; nearestEnemy = o; }
       const ohp = (o.hp / o.maxHp) * 100;
       if (ohp < weakestHpPct) { weakestHpPct = ohp; weakestEnemy = o; }
       const opow = warriorPower(o);
       if (opow > strongestPower) { strongestPower = opow; strongestEnemy = o; }
+      if (opow < myPow * 0.92 && opow < weakerPower) { weakerPower = opow; weakerEnemy = o; }
     }
   }
 
   if (w.skillCd <= 0) triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWarriors);
 
   let nearestOrb = null, nearestOrbDist = Infinity, nearestSuper = null, nearestSuperDist = Infinity;
+  let orbsNearCount = 0;
   for (const orb of state.orbs) {
     const d = dist(w, orb);
     if (d <= vision * 1.35) {
+      orbsNearCount++;
       if (orb.isSuper && d < nearestSuperDist) { nearestSuperDist = d; nearestSuper = orb; }
       if (d < nearestOrbDist) { nearestOrbDist = d; nearestOrb = orb; }
     }
   }
 
+  const sensorCtx = {
+    inStorm: inStormRisk,
+    hpPct,
+    time: state.time,
+    aliveCount: aliveWarriors.length,
+    level: w.level,
+    myPower: myPow,
+    skillReady: w.skillCd <= 0,
+    enemiesNearCount,
+    nearestEnemy, nearestDist,
+    weakestEnemy, weakestHpPct,
+    strongestEnemy, strongestPower,
+    weakerEnemy,
+    orbsNearCount,
+    nearestOrb, nearestOrbDist,
+    nearestSuper, nearestSuperDist
+  };
+
   let chosen = null, targetEnemy = null;
+  const needTrace = !state.headless && (w.isPlayer || state.inspectedId === w.id);
+  const traceRows = needTrace ? [] : null;
+
   for (const rule of w.rules) {
-    const c = rule.condition;
-    let ok = false;
-    if (c.type === "in_storm" && inStormRisk) ok = true;
-    else if (c.type === "hp_below" && hpPct < (c.value || 35)) { ok = true; targetEnemy = nearestEnemy; }
-    else if (c.type === "strong_enemy_near" && strongestEnemy && strongestPower > myPow * 1.15) { ok = true; targetEnemy = strongestEnemy; }
-    else if (c.type === "super_orb_near" && nearestSuper) ok = true;
-    else if (c.type === "weak_enemy_near" && weakestEnemy && weakestHpPct < (c.value || 45)) { ok = true; targetEnemy = weakestEnemy; }
-    else if (c.type === "enemy_near" && nearestEnemy) { ok = true; targetEnemy = nearestEnemy; }
-    else if (c.type === "orb_near" && nearestOrb) ok = true;
-    else if (c.type === "always") ok = true;
-    if (ok) { chosen = rule; break; }
+    const res = evaluateRuleCondition(rule.condition, sensorCtx);
+    if (!chosen && res.ok) {
+      chosen = rule;
+      targetEnemy = res.target;
+      if (traceRows) traceRows.push({ priority: rule.priority, label: rule.label, status: "exec" });
+      if (!traceRows) break;
+    } else if (traceRows) {
+      traceRows.push({ priority: rule.priority, label: rule.label, status: res.ok ? "blocked" : "false" });
+    }
   }
   if (!chosen) chosen = w.rules[w.rules.length - 1];
+
+  if (traceRows) {
+    w.debugSnapshot = {
+      time: Number(state.time.toFixed(1)),
+      hpPct: Math.round(hpPct),
+      level: w.level,
+      aliveCount: aliveWarriors.length,
+      enemiesNearCount,
+      nearestDist: nearestEnemy ? Math.round(nearestDist) : null,
+      orbsNearCount,
+      inStorm: inStormRisk,
+      skillReady: w.skillCd <= 0,
+      skillCd: Number(w.skillCd.toFixed(1)),
+      rules: traceRows
+    };
+  }
 
   w.activeRuleId = chosen.id;
   w.activeRuleLabel = chosen.label;
@@ -506,20 +588,32 @@ function eliminateWarrior(victim, killer) {
   victim.alive = false; victim.deathTime = state.time;
   victim.killedBy = killer ? killer.name : "🌊 涨潮水圈";
   victim.killedByLevel = killer ? killer.level : 0;
+  if (victim.debugSnapshot) victim.deathSnapshot = victim.debugSnapshot;
   state.eliminationsOrder.push(victim);
-  spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
-  state.shake = Math.max(state.shake, victim.isPlayer || (killer && killer.isPlayer) ? 8 : 3);
-  sfx.bonk(victim.isPlayer || (killer && killer.isPlayer));
+  if (!state.headless) {
+    spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
+    state.shake = Math.max(state.shake, victim.isPlayer || (killer && killer.isPlayer) ? 8 : 3);
+    sfx.bonk(victim.isPlayer || (killer && killer.isPlayer));
+  }
 
   const cores = (victim.level >= 3 ? 2 : 1) + b.extraCoreDrop;
   for (let i = 0; i < cores; i++) spawnOrb(true, victim.x + rand(-20, 20), victim.y + rand(-20, 20), 30 + victim.level * 6);
 
   if (killer) {
     killer.kills++; grantXp(killer, 24 + victim.level * 10, 22);
-    addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
-    if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
-  } else {
+    if (!state.headless) {
+      addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
+      if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
+    }
+  } else if (!state.headless) {
     if (typeof addFeed === "function") addFeed(`🌊 <b>${victim.name}</b> 被水圈冲晕了`, victim.isPlayer ? "player" : "storm");
+  }
+
+  if (state.headless) {
+    if (victim.isPlayer && state.mode !== "royale") {
+      state.running = false; state.matchOver = true;
+    }
+    return;
   }
 
   if (victim.isPlayer && state.mode !== "royale") {
@@ -553,7 +647,8 @@ function stepSimulation(dt) {
       if (state.orbs.length < 20 && state.rng() < dt * 7) spawnOrb(state.rng() < 0.2);
     }
     if (state.time >= state.maxMatchTime) {
-      finishMatch(state.warriors.find(w => w.isPlayer && w.alive) || null, false);
+      if (state.headless) { state.running = false; state.matchOver = true; }
+      else finishMatch(state.warriors.find(w => w.isPlayer && w.alive) || null, false);
       return;
     }
   } else {
@@ -638,6 +733,12 @@ function stepSimulation(dt) {
   for (let i = state.floatTexts.length - 1; i >= 0; i--) { const f = state.floatTexts[i]; f.y += f.vy * dt; f.life -= dt; if (f.life <= 0) state.floatTexts.splice(i, 1); }
 
   const rem = state.warriors.filter(w => w.alive);
+  if (state.headless) {
+    if (rem.length <= 1 || state.time >= state.maxMatchTime) {
+      state.running = false; state.matchOver = true;
+    }
+    return;
+  }
   if (bKind === "drowning_cat") {
     if (!state.warriors[0].alive) finishMatch(null, true);
   } else if (bKind === "finish_weak_trial") {

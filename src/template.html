@@ -20,10 +20,12 @@
 
     <div class="header-right">
       <button class="btn btn-sm btn-sky" id="btn-chapter-lesson" title="随时温习本章 3 个核心词">📖 本章小课堂</button>
+      <button class="btn btn-sm" id="btn-open-lab" title="批量蒙特卡洛仿真实验">🧪 策略实验室</button>
+      <button class="btn btn-sm" id="btn-open-evo" title="达尔文遗传演化沙盘">🧬 种群演化</button>
       <button class="btn btn-sm btn-warn" id="btn-platform-login" style="display:none;">👤 学生登录</button>
       <button class="btn btn-sm btn-green" id="btn-teacher-board" style="display:none;">👨‍🏫 全班看板</button>
       <button class="btn btn-sm btn-purple" id="btn-goto-workshop" style="display:none;">🧪 自由工坊</button>
-      <button class="btn btn-sm btn-primary" id="btn-goto-royale" style="display:none;">🏆 30兽乱斗</button>
+      <button class="btn btn-sm btn-primary" id="btn-goto-royale" style="display:none;">🏆 大乱斗</button>
       <button class="icon-btn" id="btn-sound" title="开关音效">🔊</button>
     </div>
   </header>
@@ -75,10 +77,20 @@
           <div class="hud-bottom">
             <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
             <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
+            <button class="btn btn-sm btn-purple" id="btn-debug-toggle" title="暂停并逐行查看萌兽在想什么">🐛 单步调试</button>
+            <button class="btn btn-sm btn-sky" id="btn-debug-step" title="向前精确步进 0.2 秒">⏭ 单步 +0.2s</button>
             <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
             <button class="btn btn-sm btn-warn" id="btn-arena-switch-pet" style="display:none;">🐾 换宠物</button>
             <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
             <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
+          </div>
+
+          <div id="debug-drawer" style="display:none;flex-direction:column;position:absolute;top:76px;right:14px;width:330px;max-height:calc(100% - 145px);background:rgba(255,253,248,0.97);border:2.5px solid #c4b5fd;border-radius:18px;box-shadow:0 12px 32px rgba(76,29,149,0.2);z-index:40;overflow:hidden;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:linear-gradient(90deg,#ede9fe,#fef3c7);border-bottom:1.5px solid #ddd6fe;">
+              <span style="font-weight:900;font-size:14.5px;color:#5b21b6;">🐛 单步调试 · 思维透视</span>
+              <button class="btn btn-sm" id="btn-debug-close" style="padding:2px 8px;">✕</button>
+            </div>
+            <div id="debug-drawer-body" style="padding:11px 12px;overflow-y:auto;"></div>
           </div>
         </div>
 
@@ -112,10 +124,23 @@
             <h2 id="ws-title">自由组合你的已解锁积木，冲击 30 兽冠军！🏆</h2>
           </div>
 
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn btn-sm btn-green" id="tab-ws-text">✍️ 中文策略输入（支持10类高阶条件）</button>
+            <button class="btn btn-sm" id="tab-ws-blocks">🧩 积木式编程（Scratch 拖序调参 · 零AI依赖）</button>
+            <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室 (100场统计)</button>
+            <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
+          </div>
+
           <div class="lab-grid">
             <div>
-              <div class="chip-row" id="ws-chips"></div>
-              <textarea id="strategy-input" placeholder="点上面蓝色气泡拼出秘籍，或自己写中文大白话..."></textarea>
+              <div id="ws-text-pane">
+                <div class="chip-row" id="ws-chips"></div>
+                <textarea id="strategy-input" placeholder="支持高阶语法！例如：开局前20秒吃草莓，附近有2个以上敌人撤退，剩余不到5人追残血，达到3级且附近没有强敌就冲上去拍..."></textarea>
+              </div>
+              <div id="ws-block-pane" style="display:none;flex-direction:column;gap:8px;">
+                <div id="ws-block-list" style="display:flex;flex-direction:column;gap:8px;max-height:310px;overflow-y:auto;padding-right:4px;"></div>
+                <button class="btn btn-sm btn-sky" id="btn-ws-add-block">➕ 新增一条规则积木（支持「且 AND」复合条件）</button>
+              </div>
 
               <div class="skill-bar-box">
                 <div style="font-size:15.5px;font-weight:900;color:var(--purple-dark);" id="ws-skill-title">🐱 专属绝招什么时候放？</div>
@@ -243,16 +268,104 @@
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:10px 12px;">
-        <span style="font-size:14px;font-weight:900;">🌍 选择同步开赛场地：</span>
+        <span style="font-size:14px;font-weight:900;">🌍 选择场地：</span>
         <div id="teacher-biome-picks" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <button class="btn btn-sm btn-sky" id="btn-teacher-sync-biome">🌍 统一切换全班场地</button>
       </div>
-      <div id="teacher-board-body" style="text-align:left;max-height:46vh;overflow-y:auto;"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:14px;padding:9px 12px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13.5px;font-weight:900;color:#5b21b6;">🎯 课堂总控：全班跳至</span>
+          <select id="teacher-jump-level" style="padding:4px 8px;border-radius:8px;border:1.5px solid #c4b5fd;font-weight:900;">
+            <option value="1">第1关 · 领养呆呆兽</option>
+            <option value="8">第8关 · 3次阈值实验</option>
+            <option value="9">第9关 · 控制变量A/B</option>
+            <option value="14">第14关 · 布尔与射程</option>
+            <option value="16">第16关 · 僵尸代码Debug</option>
+            <option value="24">第24关 · 双参数调优</option>
+            <option value="28">第28关 · 迷雾安全余量</option>
+            <option value="30">第30关 · 毕业总考</option>
+          </select>
+          <button class="btn btn-sm btn-purple" id="btn-teacher-jump-class">📍 全班跳转</button>
+        </div>
+        <button class="btn btn-sm btn-warn" id="btn-teacher-pause-class">⏸ 全班暂停讲题</button>
+      </div>
+      <div id="teacher-board-body" style="text-align:left;max-height:42vh;overflow-y:auto;"></div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
         <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
       </div>
+    </div>
+  </div>
+
+  <!-- AI STRATEGY MONTE CARLO LAB MODAL -->
+  <div class="modal-backdrop" id="lab-modal">
+    <div class="modal" style="max-width:780px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🧪 AI 策略实验室 · 批量蒙特卡洛仿真</h3>
+        <button class="btn btn-sm" id="btn-lab-close">✕ 关闭</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:11px;font-size:13.5px;font-weight:800;">
+        <label>动物种类<select id="lab-species" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;"></select></label>
+        <label>实验环境<select id="lab-biome" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;"></select></label>
+        <label>对手生态<select id="lab-bots" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
+          <option value="mixed">均衡混合对手</option>
+          <option value="aggressive">全员激进强攻</option>
+          <option value="defensive">全员保守苟活</option>
+        </select></label>
+        <label>每组实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
+          <option value="10">10 次（快速）</option>
+          <option value="30" selected>30 次（推荐统计）</option>
+          <option value="100">100 次（大数定律）</option>
+        </select></label>
+        <label>逃跑血线 (%)<input type="number" id="lab-flee" min="5" max="95" value="35" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+        <label>追击血线 (%)<input type="number" id="lab-chase" min="5" max="95" value="45" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+        <label>技能距离 (px)<input type="number" id="lab-srange" min="80" max="450" value="240" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+        <label>起始随机种子<input type="number" id="lab-seed" value="202600" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label style="font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="lab-use-ws" /> 单组测试直接使用我当前工坊的积木/策略规则
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-sky" id="btn-lab-run-single">▶ 运行当前配置 N 场</button>
+          <button class="btn btn-primary" id="btn-lab-run-sweep">📊 一键扫频对比（10%~60% 逃跑血线）</button>
+        </div>
+      </div>
+      <div id="lab-result-area" style="max-height:46vh;overflow-y:auto;">
+        <div style="padding:16px;text-align:center;color:var(--muted);font-weight:800;">设定好参数与实验次数，点击「一键扫频对比」或「运行当前配置」，毫秒级跑完无动画批量仿真！</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DARWINIAN GENETIC EVOLUTION LAB MODAL -->
+  <div class="modal-backdrop" id="evo-modal">
+    <div class="modal" style="max-width:780px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🧬 AI 种群演化实验室 · 遗传算法与自然选择</h3>
+        <button class="btn btn-sm" id="btn-evo-close">✕ 关闭</button>
+      </div>
+      <div style="font-size:13px;font-weight:800;color:#5b4b45;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:11px;padding:8px 12px;">
+        流程：随机生成 30 套策略基因 → 自动多轮竞速测适应度 → 保留前 30% 精英 → 基因交叉 + 随机变异 + 少量新移民 → 生成下一代种群！
+      </div>
+      <div id="evo-lab-body" style="max-height:54vh;overflow-y:auto;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" id="btn-evo-reset">↺ 重置为随机第 0 代</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sky" id="btn-evo-step1">▶ 演化 +1 代</button>
+          <button class="btn btn-primary" id="btn-evo-step5">⏩ 连续演化 +5 代！</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEACHER CLASSROOM PAUSE OVERLAY -->
+  <div class="modal-backdrop" id="teacher-pause-overlay" style="z-index:9998;">
+    <div class="modal" style="max-width:480px;text-align:center;">
+      <div style="font-size:54px;">👨‍🏫</div>
+      <h3>老师已暂停全班操作</h3>
+      <div class="modal-msg info">请先抬头看大屏听老师讲解或分析实验数据，老师恢复后页面将自动继续！</div>
     </div>
   </div>
 

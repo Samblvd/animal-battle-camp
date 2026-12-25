@@ -215,6 +215,7 @@ const server = http.createServer(async (req, res) => {
           playerSkillTrigger: String(body.playerSkillTrigger || "hp_65").slice(0, 20),
           bestRank: body.bestRank ? Number(body.bestRank) : null,
           bestSurv: Number(body.bestSurv) || 0,
+          levelFails: (body.levelFails && typeof body.levelFails === "object" && !Array.isArray(body.levelFails)) ? body.levelFails : {},
           studentNote: String(body.studentNote || "").slice(0, 400)
         };
         await withFileLock(session.userKey, () => atomicWriteJson(file, record));
@@ -277,9 +278,26 @@ const server = http.createServer(async (req, res) => {
         }
       } catch {}
       students.sort((a, b) => (b.completedLevels?.length || 0) - (a.completedLevels?.length || 0));
+      const failDistribution = {};
+      for (const s of students) {
+        if (s.levelFails && typeof s.levelFails === "object") {
+          for (const [lid, cnt] of Object.entries(s.levelFails)) {
+            const n = Number(cnt) || 0;
+            if (n > 0) failDistribution[lid] = (failDistribution[lid] || 0) + n;
+          }
+        }
+      }
       const roster = await readJsonSafe(ROSTER_FILE, []);
-      const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, currentMatch: null });
-      return sendJson(res, 200, { students, roster, unlockAll: Boolean(room.unlockAll), teacherBossUnlocked: Boolean(room.teacherBossUnlocked), currentMatch: room.currentMatch });
+      const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, currentMatch: null });
+      return sendJson(res, 200, {
+        students, roster, failDistribution,
+        unlockAll: Boolean(room.unlockAll),
+        teacherBossUnlocked: Boolean(room.teacherBossUnlocked),
+        classroomPaused: Boolean(room.classroomPaused),
+        forceLevelId: room.forceLevelId || null,
+        forceBiomeIdx: typeof room.forceBiomeIdx === "number" ? room.forceBiomeIdx : null,
+        currentMatch: room.currentMatch
+      });
     }
 
     // 5b. Teacher Broadcast: Start synchronized up-to-40-student lockstep match!
@@ -330,13 +348,42 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, teacherBossUnlocked });
     }
 
+    // 5c3. Teacher Classroom Control: Pause/Resume class, Jump all students to a level, or Sync Biome
+    if (pathname === "/api/teacher/control" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可执行课堂总控" });
+      const body = await readJsonBody(req);
+      const updated = await withFileLock("room", async () => {
+        const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, round: 0, currentMatch: null });
+        const next = { ...room };
+        if (typeof body.classroomPaused === "boolean") next.classroomPaused = body.classroomPaused;
+        if (body.forceLevelId !== undefined && body.forceLevelId !== null) {
+          const lid = Math.max(1, Math.min(30, Number(body.forceLevelId) || 1));
+          next.forceLevelId = lid;
+          next.forceLevelSeq = Date.now();
+          next.unlockAll = true; // ensure all students can access the target level!
+        }
+        if (body.forceBiomeIdx !== undefined && body.forceBiomeIdx !== null) {
+          next.forceBiomeIdx = Math.max(0, Math.min(4, Number(body.forceBiomeIdx) || 0));
+          next.forceBiomeSeq = Date.now();
+        }
+        await atomicWriteJson(ROOM_FILE, next);
+        return next;
+      });
+      return sendJson(res, 200, { ok: true, room: updated });
+    }
+
     // 5d. Lightweight Classroom Sync Poll (polled every 2s by all classroom clients, including pre-login students)
     if (pathname === "/api/match/current" && req.method === "GET") {
-      const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, currentMatch: null });
+      const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, classroomPaused: false, currentMatch: null });
       const roster = await readJsonSafe(ROSTER_FILE, []);
       return sendJson(res, 200, {
         unlockAll: Boolean(room.unlockAll),
         teacherBossUnlocked: Boolean(room.teacherBossUnlocked),
+        classroomPaused: Boolean(room.classroomPaused),
+        forceLevelId: room.forceLevelId || null,
+        forceLevelSeq: room.forceLevelSeq || 0,
+        forceBiomeIdx: typeof room.forceBiomeIdx === "number" ? room.forceBiomeIdx : null,
+        forceBiomeSeq: room.forceBiomeSeq || 0,
         currentMatch: room.currentMatch || null,
         rosterCount: roster.length
       });

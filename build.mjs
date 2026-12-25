@@ -6,7 +6,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.join(dir, "src");
 const tpl = fs.readFileSync(path.join(srcDir, "template.html"), "utf8");
 const css = fs.readFileSync(path.join(srcDir, "styles.css"), "utf8");
-const jsFiles = ["data.js", "compiler.js", "levels.js", "engine.js", "codeview.js", "renderer.js", "app.js", "platform-session.js"];
+const jsFiles = ["data.js", "compiler.js", "levels.js", "engine.js", "codeview.js", "renderer.js", "app.js", "labs.js", "platform-session.js"];
 const js = jsFiles
   .map(f => `// ==== ${f} ====\n` + fs.readFileSync(path.join(srcDir, f), "utf8"))
   .join("\n\n")

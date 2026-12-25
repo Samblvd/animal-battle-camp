@@ -92,25 +92,58 @@ function generatePlayerPythonLines(rules, skillTrigger, speciesId, lang = "en") 
   lines.push(`    if ${skCond}:`);
   lines.push(isZh ? `        释放_${sp.skill.name}()` : `        use_skill()  # ${sp.skill.icon} ${sp.skill.name}`);
 
-  const condMapEn = {
-    in_storm: () => "in_storm",
-    hp_below: (v) => `pet.hp_pct < ${v || 35}`,
-    strong_enemy_near: () => "strong_enemy_near",
-    super_orb_near: () => "roast_chicken_near",
-    weak_enemy_near: (v) => `enemy.hp_pct < ${v || 45}`,
-    enemy_near: () => "enemy_near",
-    orb_near: () => "near_berry",
-    always: () => null
-  };
-  const condMapZh = {
-    in_storm: () => "在涨潮圈外",
-    hp_below: (v) => `体力百分比 < ${v || 35}`,
-    strong_enemy_near: () => "附近有大佬",
-    super_orb_near: () => "附近有烤鸡",
-    weak_enemy_near: (v) => `对手体力 < ${v || 45}`,
-    enemy_near: () => "附近有对手",
-    orb_near: () => "附近有草莓",
-    always: () => null
+  const condToExpr = (c, zh) => {
+    if (!c || !c.type || c.type === "always") return null;
+    if (c.type === "and") {
+      const parts = (c.items || []).map(it => condToExpr(it, zh)).filter(Boolean);
+      return parts.length ? parts.join(" and ") : null;
+    }
+    if (c.type === "not") {
+      const sub = condToExpr(c.item, zh);
+      return sub ? `not (${sub})` : null;
+    }
+    const enMap = {
+      in_storm: () => "in_storm",
+      hp_below: (v) => `pet.hp_pct < ${v ?? 35}`,
+      hp_above: (v) => `pet.hp_pct >= ${v ?? 70}`,
+      time_below: (v) => `match.time < ${v ?? 20}`,
+      time_above: (v) => `match.time >= ${v ?? 40}`,
+      enemies_near_gte: (v) => `enemies_near >= ${v ?? 2}`,
+      alive_lte: (v) => `alive_count <= ${v ?? 5}`,
+      level_gte: (v) => `pet.level >= ${v ?? 3}`,
+      enemy_dist_lt: (v) => `enemy.dist < ${v ?? 200}`,
+      orbs_near_gte: (v) => `food_near >= ${v ?? 3}`,
+      skill_ready: () => "skill_ready",
+      weaker_enemy_near: () => "weaker_enemy_near",
+      strong_enemy_near: () => "strong_enemy_near",
+      no_strong_enemy: () => "not strong_enemy_near",
+      super_orb_near: () => "roast_chicken_near",
+      weak_enemy_near: (v) => `enemy.hp_pct < ${v ?? 45}`,
+      enemy_near: () => "enemy_near",
+      orb_near: () => "near_berry"
+    };
+    const zhMap = {
+      in_storm: () => "在涨潮圈外",
+      hp_below: (v) => `生命值 < ${v ?? 35}`,
+      hp_above: (v) => `生命值 >= ${v ?? 70}`,
+      time_below: (v) => `开局时间 < ${v ?? 20}秒`,
+      time_above: (v) => `比赛时间 >= ${v ?? 40}秒`,
+      enemies_near_gte: (v) => `附近敌人数 >= ${v ?? 2}`,
+      alive_lte: (v) => `剩余动物数 <= ${v ?? 5}`,
+      level_gte: (v) => `自身等级 >= ${v ?? 3}`,
+      enemy_dist_lt: (v) => `最近敌人距离 < ${v ?? 200}`,
+      orbs_near_gte: (v) => `附近食物数 >= ${v ?? 3}`,
+      skill_ready: () => "绝招已就绪",
+      weaker_enemy_near: () => "发现比自己弱的敌人",
+      strong_enemy_near: () => "附近有强敌",
+      no_strong_enemy: () => "附近没有强敌",
+      super_orb_near: () => "附近有烤鸡",
+      weak_enemy_near: (v) => `对手生命值 < ${v ?? 45}`,
+      enemy_near: () => "附近有敌人",
+      orb_near: () => "附近有食物"
+    };
+    const fn = (zh ? zhMap : enMap)[c.type];
+    return fn ? fn(c.value) : null;
   };
   const actMapEn = {
     move_center: "run_to_center()     # 往中间跑",
@@ -118,24 +151,23 @@ function generatePlayerPythonLines(rules, skillTrigger, speciesId, lang = "en") 
     flee_enemy: "flee_from_enemy()   # 撒腿快跑",
     collect_super: "grab_chicken()      # 飞奔抢烤鸡",
     collect_orb: "eat_berry()         # 吃草莓长大",
-    chase_weak: "chase_weak_enemy()  # 追拍残血",
+    chase_weak: "chase_weak_enemy()  # 追拍残血/弱敌",
     kite_enemy: "kite_and_shoot()    # 边退边丢球",
     attack_nearest: "charge_attack()     # 冲上去拍晕",
     patrol_edge: "hide_in_bush()      # 贴边躲草丛",
-    roam_center: "roam_around()       # 四处逛逛",
+    roam_center: "roam_around()       # 随机探索",
     idle_daze: "spin_in_place()     # 原地发呆"
   };
   const actMapZh = {
     move_center: "往中间跑()", flee_edge: "绕边开溜()", flee_enemy: "撒腿快跑()",
-    collect_super: "飞奔抢烤鸡()", collect_orb: "吃草莓长大()", chase_weak: "追拍残血()",
-    kite_enemy: "边退边丢球()", attack_nearest: "冲上去拍晕()", patrol_edge: "贴边躲草丛()",
-    roam_center: "四处逛逛()", idle_daze: "原地发呆()"
+    collect_super: "飞奔抢烤鸡()", collect_orb: "寻找食物()", chase_weak: "追击残血弱敌()",
+    kite_enemy: "边退边放风筝()", attack_nearest: "主动强攻()", patrol_edge: "贴边巡逻()",
+    roam_center: "随机探索()", idle_daze: "原地发呆()"
   };
 
   let firstIf = true;
   for (const r of rules) {
-    const cFn = (isZh ? condMapZh : condMapEn)[r.condition?.type];
-    const condExpr = cFn ? cFn(r.condition?.value) : null;
+    const condExpr = condToExpr(r.condition, isZh);
     const actCall = (isZh ? actMapZh : actMapEn)[r.action?.type] || "roam_around()";
     if (condExpr) {
       lines.push(`    ${firstIf ? "if" : "elif"} ${condExpr}:`);

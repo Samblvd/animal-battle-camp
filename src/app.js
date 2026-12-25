@@ -12,6 +12,9 @@ let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey
 let cachedClassRoster = [];
 let classroomUnlockAll = false;
 let classroomTeacherBossUnlocked = false;
+let classroomPausedByTeacher = false;
+let lastForceLevelSeq = 0;
+let lastForceBiomeSeq = 0;
 let lastHandledMatchId = null;
 let classroomPollTimer = null;
 let teacherSelectedBiomeIdx = 0;
@@ -120,6 +123,36 @@ async function pollClassroomState() {
         activePetPickerRepaint();
       }
     }
+    // Teacher Classroom Pause / Resume (only blocks non-teacher students!)
+    const pausedNow = Boolean(data.classroomPaused);
+    if (pausedNow !== classroomPausedByTeacher) {
+      classroomPausedByTeacher = pausedNow;
+      const ov = document.getElementById("teacher-pause-overlay");
+      if (ov && !platformSession.isTeacher) {
+        ov.classList.toggle("open", pausedNow);
+        if (state.view === "arena" && !state.matchOver) state.paused = pausedNow;
+      }
+    }
+    // Teacher Jump Whole Class to Specific Level
+    if (data.forceLevelSeq && data.forceLevelSeq !== lastForceLevelSeq && data.forceLevelId) {
+      const isFresh = lastForceLevelSeq !== 0 || (Date.now() - Number(data.forceLevelSeq) < 25000);
+      lastForceLevelSeq = data.forceLevelSeq;
+      if (isFresh && !platformSession.isTeacher) {
+        classroomUnlockAll = true;
+        openLevel(Number(data.forceLevelId), true);
+        showGlobalToast(`📍 老师已带领全班统一跳转到 第 ${data.forceLevelId} 关！`);
+      }
+    }
+    // Teacher Sync Experimental Biome
+    if (data.forceBiomeSeq && data.forceBiomeSeq !== lastForceBiomeSeq && typeof data.forceBiomeIdx === "number") {
+      const isFresh = lastForceBiomeSeq !== 0 || (Date.now() - Number(data.forceBiomeSeq) < 25000);
+      lastForceBiomeSeq = data.forceBiomeSeq;
+      if (isFresh) {
+        state.biomeIdx = clamp(data.forceBiomeIdx, 0, BIOMES.length - 1);
+        const bm = BIOMES[state.biomeIdx];
+        showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
+      }
+    }
     const m = data.currentMatch;
     if (m && m.matchId && m.matchId !== lastHandledMatchId) {
       const ageMs = Date.now() - (Number(m.startedAt) || 0);
@@ -205,6 +238,7 @@ function scheduleServerSync() {
           playerSkillTrigger: state.playerSkillTrigger,
           bestRank: state.bestRank,
           bestSurv: state.bestSurv,
+          levelFails: state.levelFails || {},
           studentNote: state.studentNote
         })
       });
@@ -326,21 +360,34 @@ async function openTeacherDashboard() {
       body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
       return;
     }
-    const { students, roster, unlockAll, teacherBossUnlocked } = await res.json();
+    const { students, roster, failDistribution, unlockAll, teacherBossUnlocked, classroomPaused } = await res.json();
     cachedClassRoster = roster || [];
     classroomTeacherBossUnlocked = Boolean(teacherBossUnlocked);
+    classroomPausedByTeacher = Boolean(classroomPaused);
     const relBtn = document.getElementById("btn-teacher-release-class");
     if (relBtn) relBtn.textContent = unlockAll ? "✅ 全班已放行进工坊" : "🔓 全班放行进自由工坊";
     const bossBtn = document.getElementById("btn-teacher-toggle-boss");
     if (bossBtn) bossBtn.textContent = classroomTeacherBossUnlocked ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
+    const pauseBtn = document.getElementById("btn-teacher-pause-class");
+    if (pauseBtn) pauseBtn.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
     if (!students.length) {
       body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
     }
+    const failPairs = Object.entries(failDistribution || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const failBarHtml = failPairs.length ? `
+      <div style="margin-bottom:10px;padding:8px 11px;background:#fff1f2;border:1.5px solid #fecdd3;border-radius:12px;">
+        <div style="font-size:13px;font-weight:900;color:#be123c;margin-bottom:4px;">📊 全班卡关失败次数 Top 分布（帮老师快速定位讲解重点）：</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px;font-weight:800;">
+          ${failPairs.map(([lid, cnt]) => `<span style="background:#fff;border:1px solid #fda4af;padding:2px 8px;border-radius:999px;color:#9f1239;">第 ${lid} 关：${cnt} 次失败</span>`).join("")}
+        </div>
+      </div>
+    ` : "";
     body.innerHTML = `
       <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（不足 30 只自动由 AI 萌兽补齐）
+        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（支持最多 40 人同场）
       </div>
+      ${failBarHtml}
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
@@ -467,6 +514,47 @@ async function teacherToggleBossUnlock() {
     } else {
       const errData = await res.json().catch(() => ({}));
       if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 解锁失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请先切换为教师身份")}</div>` + body.innerHTML;
+      sfx.oops();
+    }
+  } catch (_) { sfx.oops(); }
+}
+
+async function teacherSendControl(payload, okToast) {
+  const body = document.getElementById("teacher-board-body");
+  if (!IS_HTTP_SERVER) {
+    if (typeof payload.classroomPaused === "boolean") {
+      classroomPausedByTeacher = payload.classroomPaused;
+      const pb = document.getElementById("btn-teacher-pause-class");
+      if (pb) pb.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
+    }
+    if (payload.forceLevelId) {
+      document.getElementById("teacher-modal").classList.remove("open");
+      openLevel(Number(payload.forceLevelId), true);
+    }
+    if (typeof payload.forceBiomeIdx === "number") state.biomeIdx = payload.forceBiomeIdx;
+    showGlobalToast(okToast);
+    sfx.win();
+    return;
+  }
+  try {
+    const res = await fetch("./api/teacher/control", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      if (typeof payload.classroomPaused === "boolean") {
+        classroomPausedByTeacher = payload.classroomPaused;
+        const pb = document.getElementById("btn-teacher-pause-class");
+        if (pb) pb.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
+      }
+      if (typeof payload.forceBiomeIdx === "number") state.biomeIdx = payload.forceBiomeIdx;
+      showGlobalToast(okToast);
+      sfx.win();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 总控失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请确认当前为教师身份")}</div>` + body.innerHTML;
       sfx.oops();
     }
   } catch (_) { sfx.oops(); }
@@ -1422,6 +1510,9 @@ function finishMatch(winner, earlyExit = false) {
         buttons: [nextLevelButton(lvl.id)]
       });
     } else {
+      state.levelFails = state.levelFails || {};
+      state.levelFails[lvl.id] = (state.levelFails[lvl.id] || 0) + 1;
+      saveProgress();
       sfx.oops();
       openBigModal({
         emoji: "🔧",
@@ -1840,10 +1931,10 @@ function init() {
   };
 
   // Workshop wiring
-  document.getElementById("strategy-input").addEventListener("input", compileWorkshopStrategy);
-  document.getElementById("btn-ws-clear").onclick = () => { document.getElementById("strategy-input").value = ""; compileWorkshopStrategy(); };
+  document.getElementById("strategy-input").addEventListener("input", () => compileWorkshopStrategy(true));
+  document.getElementById("btn-ws-clear").onclick = () => { document.getElementById("strategy-input").value = ""; compileWorkshopStrategy(true); };
   document.getElementById("btn-ws-back-map").onclick = openMapModal;
-  document.getElementById("btn-ws-peek-code").onclick = () => { compileWorkshopStrategy(); openCodePeekModal(() => getPlayerLiveCodeCard()); };
+  document.getElementById("btn-ws-peek-code").onclick = () => { compileWorkshopStrategy(false); openCodePeekModal(() => getPlayerLiveCodeCard()); };
   document.getElementById("btn-ws-warmup").onclick = () => launchFreeArena("warmup", false);
   document.getElementById("btn-ws-royale").onclick = () => launchFreeArena("royale", false);
   document.getElementById("btn-ws-switch-pet").onclick = () => openPetPickerModal("workshop");
@@ -1869,6 +1960,18 @@ function init() {
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
   document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
+  document.getElementById("btn-teacher-jump-class").onclick = () => {
+    const lid = parseInt(document.getElementById("teacher-jump-level").value, 10) || 1;
+    teacherSendControl({ forceLevelId: lid }, `📍 已下发全班跳转指令：全班同步进入 第 ${lid} 关！`);
+  };
+  document.getElementById("btn-teacher-pause-class").onclick = () => {
+    const nextPause = !classroomPausedByTeacher;
+    teacherSendControl({ classroomPaused: nextPause }, nextPause ? "⏸ 已暂停全班学生画面，请开始讲解！" : "▶ 已恢复全班操作！");
+  };
+  document.getElementById("btn-teacher-sync-biome").onclick = () => {
+    const bm = BIOMES[teacherSelectedBiomeIdx];
+    teacherSendControl({ forceBiomeIdx: teacherSelectedBiomeIdx }, `🌍 已将全班实验场地统一切换为 ${bm.icon} ${bm.name}！`);
+  };
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {
@@ -1928,7 +2031,10 @@ function loop(ts) {
     while (state.accum >= FIXED_DT && g < 10) { stepSimulation(FIXED_DT); state.accum -= FIXED_DT; g++; }
     renderArenaCanvas(arenaCanvas, arenaCtx);
     uiTick += dt;
-    if (uiTick >= 0.14) { uiTick = 0; updateArenaHUD(); renderLeaderboard(); }
+    if (uiTick >= 0.14) {
+      uiTick = 0; updateArenaHUD(); renderLeaderboard();
+      if (typeof renderDebugDrawer === "function") renderDebugDrawer();
+    }
   }
   requestAnimationFrame(loop);
 }

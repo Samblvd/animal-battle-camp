@@ -576,10 +576,12 @@ body.bigscreen-mode header { display: none; }
 
     <div class="header-right">
       <button class="btn btn-sm btn-sky" id="btn-chapter-lesson" title="随时温习本章 3 个核心词">📖 本章小课堂</button>
+      <button class="btn btn-sm" id="btn-open-lab" title="批量蒙特卡洛仿真实验">🧪 策略实验室</button>
+      <button class="btn btn-sm" id="btn-open-evo" title="达尔文遗传演化沙盘">🧬 种群演化</button>
       <button class="btn btn-sm btn-warn" id="btn-platform-login" style="display:none;">👤 学生登录</button>
       <button class="btn btn-sm btn-green" id="btn-teacher-board" style="display:none;">👨‍🏫 全班看板</button>
       <button class="btn btn-sm btn-purple" id="btn-goto-workshop" style="display:none;">🧪 自由工坊</button>
-      <button class="btn btn-sm btn-primary" id="btn-goto-royale" style="display:none;">🏆 30兽乱斗</button>
+      <button class="btn btn-sm btn-primary" id="btn-goto-royale" style="display:none;">🏆 大乱斗</button>
       <button class="icon-btn" id="btn-sound" title="开关音效">🔊</button>
     </div>
   </header>
@@ -631,10 +633,20 @@ body.bigscreen-mode header { display: none; }
           <div class="hud-bottom">
             <button class="btn btn-sm" id="btn-arena-back">← 返回</button>
             <button class="btn btn-sm" id="btn-pause">⏸ 暂停</button>
+            <button class="btn btn-sm btn-purple" id="btn-debug-toggle" title="暂停并逐行查看萌兽在想什么">🐛 单步调试</button>
+            <button class="btn btn-sm btn-sky" id="btn-debug-step" title="向前精确步进 0.2 秒">⏭ 单步 +0.2s</button>
             <button class="btn btn-sm" id="btn-speed">⚡ 1x</button>
             <button class="btn btn-sm btn-warn" id="btn-arena-switch-pet" style="display:none;">🐾 换宠物</button>
             <button class="btn btn-sm btn-primary" id="btn-arena-next-biome" style="display:none;">🌍 换新场地</button>
             <button class="btn btn-sm btn-purple" id="btn-arena-award" style="display:none;">🏅 领进化奖状</button>
+          </div>
+
+          <div id="debug-drawer" style="display:none;flex-direction:column;position:absolute;top:76px;right:14px;width:330px;max-height:calc(100% - 145px);background:rgba(255,253,248,0.97);border:2.5px solid #c4b5fd;border-radius:18px;box-shadow:0 12px 32px rgba(76,29,149,0.2);z-index:40;overflow:hidden;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 13px;background:linear-gradient(90deg,#ede9fe,#fef3c7);border-bottom:1.5px solid #ddd6fe;">
+              <span style="font-weight:900;font-size:14.5px;color:#5b21b6;">🐛 单步调试 · 思维透视</span>
+              <button class="btn btn-sm" id="btn-debug-close" style="padding:2px 8px;">✕</button>
+            </div>
+            <div id="debug-drawer-body" style="padding:11px 12px;overflow-y:auto;"></div>
           </div>
         </div>
 
@@ -668,10 +680,23 @@ body.bigscreen-mode header { display: none; }
             <h2 id="ws-title">自由组合你的已解锁积木，冲击 30 兽冠军！🏆</h2>
           </div>
 
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+            <button class="btn btn-sm btn-green" id="tab-ws-text">✍️ 中文策略输入（支持10类高阶条件）</button>
+            <button class="btn btn-sm" id="tab-ws-blocks">🧩 积木式编程（Scratch 拖序调参 · 零AI依赖）</button>
+            <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室 (100场统计)</button>
+            <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
+          </div>
+
           <div class="lab-grid">
             <div>
-              <div class="chip-row" id="ws-chips"></div>
-              <textarea id="strategy-input" placeholder="点上面蓝色气泡拼出秘籍，或自己写中文大白话..."></textarea>
+              <div id="ws-text-pane">
+                <div class="chip-row" id="ws-chips"></div>
+                <textarea id="strategy-input" placeholder="支持高阶语法！例如：开局前20秒吃草莓，附近有2个以上敌人撤退，剩余不到5人追残血，达到3级且附近没有强敌就冲上去拍..."></textarea>
+              </div>
+              <div id="ws-block-pane" style="display:none;flex-direction:column;gap:8px;">
+                <div id="ws-block-list" style="display:flex;flex-direction:column;gap:8px;max-height:310px;overflow-y:auto;padding-right:4px;"></div>
+                <button class="btn btn-sm btn-sky" id="btn-ws-add-block">➕ 新增一条规则积木（支持「且 AND」复合条件）</button>
+              </div>
 
               <div class="skill-bar-box">
                 <div style="font-size:15.5px;font-weight:900;color:var(--purple-dark);" id="ws-skill-title">🐱 专属绝招什么时候放？</div>
@@ -799,16 +824,104 @@ body.bigscreen-mode header { display: none; }
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:10px 12px;">
-        <span style="font-size:14px;font-weight:900;">🌍 选择同步开赛场地：</span>
+        <span style="font-size:14px;font-weight:900;">🌍 选择场地：</span>
         <div id="teacher-biome-picks" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        <button class="btn btn-sm btn-sky" id="btn-teacher-sync-biome">🌍 统一切换全班场地</button>
       </div>
-      <div id="teacher-board-body" style="text-align:left;max-height:46vh;overflow-y:auto;"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#f5f3ff;border:2px solid #ddd6fe;border-radius:14px;padding:9px 12px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13.5px;font-weight:900;color:#5b21b6;">🎯 课堂总控：全班跳至</span>
+          <select id="teacher-jump-level" style="padding:4px 8px;border-radius:8px;border:1.5px solid #c4b5fd;font-weight:900;">
+            <option value="1">第1关 · 领养呆呆兽</option>
+            <option value="8">第8关 · 3次阈值实验</option>
+            <option value="9">第9关 · 控制变量A/B</option>
+            <option value="14">第14关 · 布尔与射程</option>
+            <option value="16">第16关 · 僵尸代码Debug</option>
+            <option value="24">第24关 · 双参数调优</option>
+            <option value="28">第28关 · 迷雾安全余量</option>
+            <option value="30">第30关 · 毕业总考</option>
+          </select>
+          <button class="btn btn-sm btn-purple" id="btn-teacher-jump-class">📍 全班跳转</button>
+        </div>
+        <button class="btn btn-sm btn-warn" id="btn-teacher-pause-class">⏸ 全班暂停讲题</button>
+      </div>
+      <div id="teacher-board-body" style="text-align:left;max-height:42vh;overflow-y:auto;"></div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
         <button class="btn btn-sm btn-purple" id="btn-teacher-toggle-boss">👑 解锁李老师 & 孙老师彩蛋</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
       </div>
+    </div>
+  </div>
+
+  <!-- AI STRATEGY MONTE CARLO LAB MODAL -->
+  <div class="modal-backdrop" id="lab-modal">
+    <div class="modal" style="max-width:780px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🧪 AI 策略实验室 · 批量蒙特卡洛仿真</h3>
+        <button class="btn btn-sm" id="btn-lab-close">✕ 关闭</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:11px;font-size:13.5px;font-weight:800;">
+        <label>动物种类<select id="lab-species" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;"></select></label>
+        <label>实验环境<select id="lab-biome" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;"></select></label>
+        <label>对手生态<select id="lab-bots" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
+          <option value="mixed">均衡混合对手</option>
+          <option value="aggressive">全员激进强攻</option>
+          <option value="defensive">全员保守苟活</option>
+        </select></label>
+        <label>每组实验次数<select id="lab-runs" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;">
+          <option value="10">10 次（快速）</option>
+          <option value="30" selected>30 次（推荐统计）</option>
+          <option value="100">100 次（大数定律）</option>
+        </select></label>
+        <label>逃跑血线 (%)<input type="number" id="lab-flee" min="5" max="95" value="35" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+        <label>追击血线 (%)<input type="number" id="lab-chase" min="5" max="95" value="45" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+        <label>技能距离 (px)<input type="number" id="lab-srange" min="80" max="450" value="240" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+        <label>起始随机种子<input type="number" id="lab-seed" value="202600" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;" /></label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <label style="font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="lab-use-ws" /> 单组测试直接使用我当前工坊的积木/策略规则
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-sky" id="btn-lab-run-single">▶ 运行当前配置 N 场</button>
+          <button class="btn btn-primary" id="btn-lab-run-sweep">📊 一键扫频对比（10%~60% 逃跑血线）</button>
+        </div>
+      </div>
+      <div id="lab-result-area" style="max-height:46vh;overflow-y:auto;">
+        <div style="padding:16px;text-align:center;color:var(--muted);font-weight:800;">设定好参数与实验次数，点击「一键扫频对比」或「运行当前配置」，毫秒级跑完无动画批量仿真！</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DARWINIAN GENETIC EVOLUTION LAB MODAL -->
+  <div class="modal-backdrop" id="evo-modal">
+    <div class="modal" style="max-width:780px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🧬 AI 种群演化实验室 · 遗传算法与自然选择</h3>
+        <button class="btn btn-sm" id="btn-evo-close">✕ 关闭</button>
+      </div>
+      <div style="font-size:13px;font-weight:800;color:#5b4b45;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:11px;padding:8px 12px;">
+        流程：随机生成 30 套策略基因 → 自动多轮竞速测适应度 → 保留前 30% 精英 → 基因交叉 + 随机变异 + 少量新移民 → 生成下一代种群！
+      </div>
+      <div id="evo-lab-body" style="max-height:54vh;overflow-y:auto;"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm" id="btn-evo-reset">↺ 重置为随机第 0 代</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sky" id="btn-evo-step1">▶ 演化 +1 代</button>
+          <button class="btn btn-primary" id="btn-evo-step5">⏩ 连续演化 +5 代！</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEACHER CLASSROOM PAUSE OVERLAY -->
+  <div class="modal-backdrop" id="teacher-pause-overlay" style="z-index:9998;">
+    <div class="modal" style="max-width:480px;text-align:center;">
+      <div style="font-size:54px;">👨‍🏫</div>
+      <h3>老师已暂停全班操作</h3>
+      <div class="modal-msg info">请先抬头看大屏听老师讲解或分析实验数据，老师恢复后页面将自动继续！</div>
     </div>
   </div>
 
@@ -1083,16 +1196,142 @@ const sfx = new SoundFX();
 
 // ==== compiler.js ====
 // =========================================================================
-// 2. SIMPLE & CLEAR CHINESE STRATEGY COMPILER (WITH FUZZY-TRAP REVEAL)
+// 2. VISUAL BLOCK SCHEMA & CHINESE STRATEGY COMPILER (10+ ADVANCED CONDITIONS)
 // =========================================================================
 function getAnimal(id) {
   return ANIMALS.find(a => a.id === id) || ANIMALS[0];
+}
+
+const BLOCK_CONDITIONS = [
+  { type: "in_storm",          label: "🌊 在涨潮圈外",               hasVal: false },
+  { type: "hp_below",          label: "❤️ 生命值低于 (%)",          hasVal: true, def: 35, min: 5, max: 95, unit: "%" },
+  { type: "hp_above",          label: "💚 生命值高于 (%)",          hasVal: true, def: 70, min: 10, max: 95, unit: "%" },
+  { type: "time_below",        label: "⏱️ 开局前 N 秒内",           hasVal: true, def: 20, min: 5, max: 120, unit: "秒" },
+  { type: "time_above",        label: "⏳ 比赛超过 N 秒",           hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
+  { type: "enemies_near_gte",  label: "👾 附近敌人数 ≥",            hasVal: true, def: 2, min: 1, max: 10, unit: "个" },
+  { type: "alive_lte",         label: "🏆 场上剩余动物 ≤",          hasVal: true, def: 5, min: 2, max: 30, unit: "只" },
+  { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 5, unit: "级" },
+  { type: "enemy_dist_lt",     label: "📏 最近敌人距离 <",          hasVal: true, def: 200, min: 60, max: 450, unit: "px" },
+  { type: "orbs_near_gte",     label: "🍓 附近食物数 ≥",            hasVal: true, def: 3, min: 1, max: 10, unit: "颗" },
+  { type: "skill_ready",       label: "⚡ 专属绝招冷却完毕",         hasVal: false },
+  { type: "weaker_enemy_near", label: "👀 发现比自己弱的敌人",       hasVal: false },
+  { type: "strong_enemy_near", label: "😱 附近有更强的强敌",         hasVal: false },
+  { type: "no_strong_enemy",   label: "🛡️ 附近没有强敌（否定）",     hasVal: false },
+  { type: "weak_enemy_near",   label: "🎯 发现残血对手 (< %)",      hasVal: true, def: 45, min: 5, max: 95, unit: "%" },
+  { type: "super_orb_near",    label: "🍗 附近有超级烤鸡",           hasVal: false },
+  { type: "enemy_near",        label: "⚔️ 附近有任意敌人",           hasVal: false },
+  { type: "orb_near",          label: "🍓 附近有普通食物",           hasVal: false },
+  { type: "always",            label: "🐾 其他情况（兜底）",         hasVal: false }
+];
+
+const BLOCK_ACTIONS = [
+  { type: "move_center",    label: "往中心安全区跑" },
+  { type: "flee_edge",      label: "绕边撤退开溜" },
+  { type: "flee_enemy",     label: "远离威胁撤退" },
+  { type: "collect_super",  label: "飞奔抢烤鸡" },
+  { type: "collect_orb",    label: "寻找食物发育" },
+  { type: "chase_weak",     label: "追击残血/弱敌" },
+  { type: "kite_enemy",     label: "边退边打放风筝" },
+  { type: "attack_nearest", label: "主动贴脸强攻" },
+  { type: "patrol_edge",    label: "贴边隐蔽巡逻" },
+  { type: "roam_center",    label: "随机探索" }
+];
+
+function formatSingleConditionLabel(c) {
+  if (!c) return "其他情况";
+  const def = BLOCK_CONDITIONS.find(x => x.type === c.type);
+  if (c.type === "hp_below") return `生命值 < ${c.value ?? 35}%`;
+  if (c.type === "hp_above") return `生命值 ≥ ${c.value ?? 70}%`;
+  if (c.type === "time_below") return `开局前 ${c.value ?? 20} 秒`;
+  if (c.type === "time_above") return `比赛超过 ${c.value ?? 40} 秒`;
+  if (c.type === "enemies_near_gte") return `附近敌人 ≥ ${c.value ?? 2} 个`;
+  if (c.type === "alive_lte") return `剩余动物 ≤ ${c.value ?? 5} 只`;
+  if (c.type === "level_gte") return `等级 ≥ Lv.${c.value ?? 3}`;
+  if (c.type === "enemy_dist_lt") return `敌人距离 < ${c.value ?? 200}`;
+  if (c.type === "orbs_near_gte") return `附近食物 ≥ ${c.value ?? 3} 颗`;
+  if (c.type === "weak_enemy_near") return `发现残血 (<${c.value ?? 45}%)`;
+  if (c.type === "not") return `非(${formatSingleConditionLabel(c.item)})`;
+  if (c.type === "and") return (c.items || []).map(formatSingleConditionLabel).join(" 且 ");
+  return def ? def.label.replace(/^[^\s]+\s/, "") : c.type;
+}
+
+function formatBlockRuleLabel(condition, action) {
+  const actDef = BLOCK_ACTIONS.find(a => a.type === action?.type);
+  const actTxt = actDef ? actDef.label : (action?.type || "行动");
+  return `如果 ${formatSingleConditionLabel(condition)} → ${actTxt}`;
 }
 
 function extractExplicitPercent(clause) {
   const m = clause.match(/(\d{1,2})\s*[%％]/);
   if (m) return Math.min(95, Math.max(5, parseInt(m[1], 10)));
   if (/一半|半血/.test(clause)) return 50;
+  return null;
+}
+
+function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
+  // Check 10 advanced conditions first
+  const mTimeB = clause.match(/(?:开局|前)\s*(\d{1,3})\s*秒/);
+  if (mTimeB) return { type: "time_below", value: Math.min(180, Math.max(3, parseInt(mTimeB[1], 10))) };
+
+  const mTimeA = clause.match(/(?:超过|大于|过了)\s*(\d{1,3})\s*秒/);
+  if (mTimeA) return { type: "time_above", value: Math.min(180, Math.max(5, parseInt(mTimeA[1], 10))) };
+
+  const mEnCnt = clause.match(/(?:附近|周围).*(?:有|出现|超过|大于|至少)\s*(\d{1,2})\s*(?:个|只|名)?.*(?:敌人|对手|动物)/);
+  if (mEnCnt) return { type: "enemies_near_gte", value: Math.min(10, Math.max(1, parseInt(mEnCnt[1], 10))) };
+
+  const mAlive = clause.match(/(?:剩余|剩下|最后|进入前|决赛圈)\s*(?:不到|不足|少于|小于|低于|≤|<=)?\s*(\d{1,2})\s*(?:名|只|个|人)?/);
+  if (mAlive) return { type: "alive_lte", value: Math.min(30, Math.max(2, parseInt(mAlive[1], 10))) };
+
+  const mLv = clause.match(/(?:达到|升到|等级[≥>=]*|满)\s*(\d)\s*级/);
+  if (mLv) return { type: "level_gte", value: Math.min(5, Math.max(2, parseInt(mLv[1], 10))) };
+
+  const mDist = clause.match(/(?:距离|靠近).*(?:小于|不到|低于|<)\s*(\d{2,3})/);
+  if (mDist) return { type: "enemy_dist_lt", value: Math.min(450, Math.max(60, parseInt(mDist[1], 10))) };
+
+  const mOrbs = clause.match(/(?:附近|周围).*(?:有|超过|至少)\s*(\d{1,2})\s*(?:个|颗|份)?.*(?:食物|草莓|零食)/);
+  if (mOrbs) return { type: "orbs_near_gte", value: Math.min(10, Math.max(1, parseInt(mOrbs[1], 10))) };
+
+  if (/没有强敌|无强敌|没有大佬/.test(clause)) return { type: "no_strong_enemy" };
+  if (/技能.*(?:好了|就绪|冷却完)|绝招.*(?:好了|就绪)/.test(clause)) return { type: "skill_ready" };
+  if (/比我弱|比自己弱|更弱|战力低于我/.test(clause)) return { type: "weaker_enemy_near" };
+  if (/涨潮|大圈|毒圈|缩圈|安全区|水圈|圈外/.test(clause)) return { type: "in_storm" };
+  if (/(比我胖|比我强|大佬|强敌|打不过)/.test(clause)) return { type: "strong_enemy_near" };
+  if (/(烤鸡|大餐|金色|大球|超级|掉落|补给)/.test(clause)) return { type: "super_orb_near" };
+  if (/(体力|生命|血).*(?:高于|大于|超过|以上)/.test(clause)) {
+    const pct = extractExplicitPercent(clause) ?? 70;
+    return { type: "hp_above", value: pct };
+  }
+  if (/(残血|没力气|体力低|体力少|血少|低于|小于|不到|不足|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
+    const explicitPct = extractExplicitPercent(clause);
+    if (strictFuzzy && explicitPct === null) {
+      guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+      return { type: "weak_enemy_near", value: 10, _guessed: true };
+    }
+    return { type: "weak_enemy_near", value: explicitPct ?? 45 };
+  }
+  if (/(危险|受伤|挨打|被打|快晕|没力气|半血|(?:体力|生命|血).*(?:少|低|不到|不足|小于|低于|残))/.test(clause)) {
+    const explicitPct = extractExplicitPercent(clause);
+    if (strictFuzzy && explicitPct === null) {
+      guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
+      return { type: "hp_below", value: 96, _guessed: true };
+    }
+    return { type: "hp_below", value: explicitPct ?? 35 };
+  }
+  if (/(敌人|对手)/.test(clause)) return { type: "enemy_near" };
+  if (/(草莓|零食|食物|干饭|吃球|发育|长大|升级)/.test(clause)) return { type: "orb_near" };
+  return null;
+}
+
+function parseChineseAction(clause) {
+  if (/中心|中间|安全区|进圈/.test(clause)) return { type: "move_center" };
+  if (/绕边|边缘|贴边/.test(clause) && /逃|跑|撤|避|躲|溜/.test(clause)) return { type: "flee_edge" };
+  if (/风筝|拉扯|边退边|保持距离|远距离|丢球/.test(clause)) return { type: "kite_enemy" };
+  if (/逃|撤退|避开|躲开|远离|开溜|不打|跑路|先溜/.test(clause)) return { type: "flee_enemy" };
+  if (/烤鸡|大餐|补给/.test(clause)) return { type: "collect_super" };
+  if (/追|收割|补刀|偷袭/.test(clause)) return { type: "chase_weak" };
+  if (/贴贴|贴脸|硬刚|莽|直接打|冲上去|拍晕|拍人|打架|揍|攻击|强攻/.test(clause)) return { type: "attack_nearest" };
+  if (/潜伏|老六|苟|草丛|贴边/.test(clause)) return { type: "patrol_edge" };
+  if (/草莓|零食|食物|干饭|吃球|发育|长大|升级|觅食/.test(clause)) return { type: "collect_orb" };
   return null;
 }
 
@@ -1113,7 +1352,7 @@ function compileChineseStrategy(rawText, opts = {}) {
   }
 
   const clauses = trimmed
-    .split(/[，,。；;、\n]+|(?:\s+并且\s+)|(?:\s+然后\s+)/)
+    .split(/[，,。；;、\n]+|(?:\s+然后\s+)/)
     .map(s => s.trim())
     .filter(Boolean);
 
@@ -1124,62 +1363,93 @@ function compileChineseStrategy(rawText, opts = {}) {
   clauses.forEach((clause, idx) => {
     let rule = null;
 
-    if (/涨潮|大圈|毒圈|缩圈|安全区|水圈|圈外/.test(clause) && /中心|中间|安全|躲|撤|进圈|跑|回/.test(clause)) {
-      rule = { condition: { type: "in_storm" }, action: { type: "move_center" }, label: "🌊 涨潮来了 → 往中间跑" };
-    } else if (/(危险|受伤|挨打|被打|快晕|没力气|半血|(?:体力|血).*(?:少|低|不到|不足|小于|低于|残))/.test(clause) && /逃|跑|撤|避|躲|绕边|溜|远离/.test(clause)) {
-      const explicitPct = extractExplicitPercent(clause);
-      const edge = /绕边|边缘|贴边/.test(clause);
-      if (strictFuzzy && explicitPct === null) {
-        rule = {
-          condition: { type: "hp_below", value: 96 },
-          action: { type: edge ? "flee_edge" : "flee_enemy" },
-          label: "⚠️ 掉 1 滴血就满场乱跑！（AI 瞎猜）",
-          guessed: true
-        };
-        guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
-      } else {
-        const pct = explicitPct !== null ? explicitPct : 35;
-        rule = {
-          condition: { type: "hp_below", value: pct },
-          action: { type: edge ? "flee_edge" : "flee_enemy" },
-          label: `💨 体力低于 ${pct}% → ${edge ? "绕边开溜" : "撒腿快跑"}`
-        };
+    // Support compound "A 且/并且/同时 B 就 动作"
+    if (/且|并且|同时/.test(clause)) {
+      const parts = clause.split(/并且|同时|且/).map(s => s.trim()).filter(Boolean);
+      const act = parseChineseAction(clause);
+      if (parts.length >= 2 && act) {
+        const subConds = parts.map(p => parseSingleChineseCondition(p, strictFuzzy, guesses)).filter(Boolean);
+        if (subConds.length >= 2) {
+          const cond = { type: "and", items: subConds.slice(0, 2) };
+          rule = { condition: cond, action: act, label: formatBlockRuleLabel(cond, act) };
+        }
       }
-    } else if (/(比我胖|比我强|大佬|强敌|打不过)/.test(clause) && /(远离|逃|跑|躲|避|不打|溜)/.test(clause)) {
-      rule = { condition: { type: "strong_enemy_near" }, action: { type: "flee_enemy" }, label: "😱 遇到大佬 → 先躲远点" };
-    } else if (/(烤鸡|大餐|金色|大球|超级|掉落|补给)/.test(clause)) {
-      rule = { condition: { type: "super_orb_near" }, action: { type: "collect_super" }, label: "🍗 看到烤鸡 → 飞奔去抢" };
-    } else if (/(残血|没力气|体力低|体力少|血少|低于|小于|不到|不足|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
-      const explicitPct = extractExplicitPercent(clause);
-      if (strictFuzzy && explicitPct === null) {
-        rule = {
-          condition: { type: "weak_enemy_near", value: 10 },
-          action: { type: "chase_weak" },
-          label: "⚠️ 只追快晕(<10%)的对手！（AI 瞎猜）",
-          guessed: true
-        };
-        guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+    }
+
+    if (!rule) {
+      // Prioritize explicit advanced conditions (time, count, alive, level, distance, skill, weaker, negation)
+      const advCondFirst = parseSingleChineseCondition(clause, strictFuzzy, guesses);
+      const isAdvSpecific = advCondFirst && ["time_below", "time_above", "enemies_near_gte", "alive_lte", "level_gte", "enemy_dist_lt", "orbs_near_gte", "skill_ready", "no_strong_enemy", "weaker_enemy_near", "hp_above"].includes(advCondFirst.type);
+      const advActFirst = isAdvSpecific ? parseChineseAction(clause) : null;
+      if (isAdvSpecific && advActFirst) {
+        rule = { condition: advCondFirst, action: advActFirst, label: formatBlockRuleLabel(advCondFirst, advActFirst) };
+      } else if (/涨潮|大圈|毒圈|缩圈|安全区|水圈|圈外/.test(clause) && /中心|中间|安全|躲|撤|进圈|跑|回/.test(clause)) {
+        rule = { condition: { type: "in_storm" }, action: { type: "move_center" }, label: "🌊 涨潮来了 → 往中间跑" };
+      } else if (/(危险|受伤|挨打|被打|快晕|没力气|半血|(?:体力|血).*(?:少|低|不到|不足|小于|低于|残))/.test(clause) && /逃|跑|撤|避|躲|绕边|溜|远离/.test(clause)) {
+        const explicitPct = extractExplicitPercent(clause);
+        const edge = /绕边|边缘|贴边/.test(clause);
+        if (strictFuzzy && explicitPct === null) {
+          rule = {
+            condition: { type: "hp_below", value: 96 },
+            action: { type: edge ? "flee_edge" : "flee_enemy" },
+            label: "⚠️ 掉 1 滴血就满场乱跑！（AI 瞎猜）",
+            guessed: true
+          };
+          guesses.push({ sourceText: clause, guessText: "只要掉 1 滴血（<96%）就吓得满场狂奔！" });
+        } else {
+          const pct = explicitPct !== null ? explicitPct : 35;
+          rule = {
+            condition: { type: "hp_below", value: pct },
+            action: { type: edge ? "flee_edge" : "flee_enemy" },
+            label: `💨 体力低于 ${pct}% → ${edge ? "绕边开溜" : "撒腿快跑"}`
+          };
+        }
+      } else if (/(比我胖|比我强|大佬|强敌|打不过)/.test(clause) && /(远离|逃|跑|躲|避|不打|溜)/.test(clause)) {
+        rule = { condition: { type: "strong_enemy_near" }, action: { type: "flee_enemy" }, label: "😱 遇到大佬 → 先躲远点" };
+      } else if (/(烤鸡|大餐|金色|大球|超级|掉落|补给)/.test(clause)) {
+        rule = { condition: { type: "super_orb_near" }, action: { type: "collect_super" }, label: "🍗 看到烤鸡 → 飞奔去抢" };
+      } else if (/(残血|没力气|体力低|体力少|血少|低于|小于|不到|不足|弱)/.test(clause) && /(追|拍|杀|收割|补刀|偷袭|打|揍|冲)/.test(clause)) {
+        const explicitPct = extractExplicitPercent(clause);
+        if (strictFuzzy && explicitPct === null) {
+          rule = {
+            condition: { type: "weak_enemy_near", value: 10 },
+            action: { type: "chase_weak" },
+            label: "⚠️ 只追快晕(<10%)的对手！（AI 瞎猜）",
+            guessed: true
+          };
+          guesses.push({ sourceText: clause, guessText: "只追体力不到 10% 的，平时干瞪眼！" });
+        } else {
+          const pct = explicitPct !== null ? explicitPct : 45;
+          rule = { condition: { type: "weak_enemy_near", value: pct }, action: { type: "chase_weak" }, label: `🦊 发现残血(<${pct}%) → 追着拍` };
+        }
       } else {
-        const pct = explicitPct !== null ? explicitPct : 45;
-        rule = { condition: { type: "weak_enemy_near", value: pct }, action: { type: "chase_weak" }, label: `🦊 发现残血(<${pct}%) → 追着拍` };
+        // Fallback to general 10-condition parser!
+        const advCond = parseSingleChineseCondition(clause, strictFuzzy, guesses);
+        const advAct = parseChineseAction(clause);
+        if (advCond && advAct) {
+          const isG = Boolean(advCond._guessed);
+          if (isG) delete advCond._guessed;
+          rule = { condition: advCond, action: advAct, label: formatBlockRuleLabel(advCond, advAct), guessed: isG };
+        } else if (/(风筝|拉扯|边退边|保持距离|远距离|丢球)/.test(clause)) {
+          rule = { condition: { type: "enemy_near" }, action: { type: "kite_enemy" }, label: "🎯 遇到对手 → 边退边丢球" };
+        } else if (/(贴贴|贴脸|硬刚|莽|直接打|冲上去|拍晕|拍人|打架|揍|冲)/.test(clause)) {
+          rule = { condition: { type: "enemy_near" }, action: { type: "attack_nearest" }, label: "🐻 遇到对手 → 冲上去拍晕" };
+        } else if (/(边缘|绕边|潜伏|老六|苟|草丛)/.test(clause)) {
+          hasAlways = true;
+          rule = { condition: { type: "always" }, action: { type: "patrol_edge" }, label: "🌿 平时 → 贴边躲草丛" };
+        } else if (/(草莓|零食|干饭|吃球|发育|长大|升级)/.test(clause)) {
+          rule = { condition: { type: "orb_near" }, action: { type: "collect_orb" }, label: "🍓 看到草莓 → 干饭长大" };
+        } else if (/逃跑|开溜|远离|不打架/.test(clause)) {
+          rule = { condition: { type: "enemy_near" }, action: { type: "flee_enemy" }, label: "🐾 遇到对手 → 先溜为敬" };
+        }
       }
-    } else if (/(风筝|拉扯|边退边|保持距离|远距离|丢球)/.test(clause)) {
-      rule = { condition: { type: "enemy_near" }, action: { type: "kite_enemy" }, label: "🎯 遇到对手 → 边退边丢球" };
-    } else if (/(贴贴|贴脸|硬刚|莽|直接打|冲上去|拍晕|拍人|打架|揍|冲)/.test(clause)) {
-      rule = { condition: { type: "enemy_near" }, action: { type: "attack_nearest" }, label: "🐻 遇到对手 → 冲上去拍晕" };
-    } else if (/(边缘|绕边|潜伏|老六|苟|草丛)/.test(clause)) {
-      hasAlways = true;
-      rule = { condition: { type: "always" }, action: { type: "patrol_edge" }, label: "🌿 平时 → 贴边躲草丛" };
-    } else if (/(草莓|零食|干饭|吃球|发育|长大|升级)/.test(clause)) {
-      rule = { condition: { type: "orb_near" }, action: { type: "collect_orb" }, label: "🍓 看到草莓 → 干饭长大" };
-    } else if (/逃跑|开溜|远离|不打架/.test(clause)) {
-      rule = { condition: { type: "enemy_near" }, action: { type: "flee_enemy" }, label: "🐾 遇到对手 → 先溜为敬" };
     }
 
     if (rule) {
       rule.id = `r_${idx}_${rules.length}`;
       rule.priority = rules.length + 1;
       rule.sourceText = clause;
+      if (rule.condition.type === "always") hasAlways = true;
       rules.push(rule);
     }
   });
@@ -1188,7 +1458,7 @@ function compileChineseStrategy(rawText, opts = {}) {
     rules.push({
       id: "r_fallback", priority: rules.length + 1,
       condition: { type: "always" }, action: { type: "roam_center" },
-      label: "🐾 没事做时 → 四处逛逛", sourceText: "", isFallback: true
+      label: "🐾 其他情况 → 随机探索", sourceText: "", isFallback: true
     });
   }
 
@@ -2348,6 +2618,47 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
   }
 }
 
+function evaluateRuleCondition(c, ctx) {
+  if (!c || !c.type) return { ok: false, target: null };
+  switch (c.type) {
+    case "in_storm": return { ok: ctx.inStorm, target: null };
+    case "hp_below": return { ok: ctx.hpPct < (c.value ?? 35), target: ctx.nearestEnemy };
+    case "hp_above": return { ok: ctx.hpPct >= (c.value ?? 60), target: ctx.nearestEnemy };
+    case "time_below": return { ok: ctx.time < (c.value ?? 20), target: null };
+    case "time_above": return { ok: ctx.time >= (c.value ?? 30), target: null };
+    case "enemies_near_gte": return { ok: ctx.enemiesNearCount >= (c.value ?? 2), target: ctx.nearestEnemy };
+    case "alive_lte": return { ok: ctx.aliveCount <= (c.value ?? 5), target: ctx.weakestEnemy || ctx.nearestEnemy };
+    case "level_gte": return { ok: ctx.level >= (c.value ?? 3), target: ctx.nearestEnemy };
+    case "enemy_dist_lt": return { ok: Boolean(ctx.nearestEnemy && ctx.nearestDist < (c.value ?? 200)), target: ctx.nearestEnemy };
+    case "orbs_near_gte": return { ok: ctx.orbsNearCount >= (c.value ?? 3), target: null };
+    case "skill_ready": return { ok: ctx.skillReady, target: ctx.nearestEnemy };
+    case "weaker_enemy_near": return { ok: Boolean(ctx.weakerEnemy), target: ctx.weakerEnemy };
+    case "strong_enemy_near": return { ok: Boolean(ctx.strongestEnemy && ctx.strongestPower > ctx.myPower * 1.15), target: ctx.strongestEnemy };
+    case "no_strong_enemy": return { ok: !(ctx.strongestEnemy && ctx.strongestPower > ctx.myPower * 1.15), target: ctx.nearestEnemy };
+    case "super_orb_near": return { ok: Boolean(ctx.nearestSuper), target: null };
+    case "weak_enemy_near": return { ok: Boolean(ctx.weakestEnemy && ctx.weakestHpPct < (c.value ?? 45)), target: ctx.weakestEnemy };
+    case "enemy_near": return { ok: Boolean(ctx.nearestEnemy), target: ctx.nearestEnemy };
+    case "orb_near": return { ok: Boolean(ctx.nearestOrb), target: null };
+    case "always": return { ok: true, target: null };
+    case "not": {
+      const sub = evaluateRuleCondition(c.item, ctx);
+      return { ok: !sub.ok, target: null };
+    }
+    case "and": {
+      const items = Array.isArray(c.items) ? c.items : [];
+      if (!items.length) return { ok: false, target: null };
+      let tgt = null;
+      for (const it of items) {
+        const res = evaluateRuleCondition(it, ctx);
+        if (!res.ok) return { ok: false, target: null };
+        if (res.target) tgt = res.target;
+      }
+      return { ok: true, target: tgt };
+    }
+    default: return { ok: false, target: null };
+  }
+}
+
 function evaluateAndSteer(w, dt, aliveWarriors) {
   const b = currentBiome();
   const vision = (155 + w.stats.vis * 34) * b.visionMul;
@@ -2369,46 +2680,87 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
     w.hp = Math.min(w.maxHp, w.hp + 4.8 * dt);
   }
 
-  let nearestEnemy = null, nearestDist = Infinity, weakestEnemy = null, weakestHpPct = Infinity, strongestEnemy = null, strongestPower = -1;
+  let nearestEnemy = null, nearestDist = Infinity, weakestEnemy = null, weakestHpPct = Infinity;
+  let strongestEnemy = null, strongestPower = -1, weakerEnemy = null, weakerPower = Infinity;
+  let enemiesNearCount = 0;
   const myPow = warriorPower(w);
   for (const o of aliveWarriors) {
     if (o.id === w.id || o.stealthT > 0) continue;
     const d = dist(w, o);
     if (d <= vision) {
+      enemiesNearCount++;
       if (d < nearestDist) { nearestDist = d; nearestEnemy = o; }
       const ohp = (o.hp / o.maxHp) * 100;
       if (ohp < weakestHpPct) { weakestHpPct = ohp; weakestEnemy = o; }
       const opow = warriorPower(o);
       if (opow > strongestPower) { strongestPower = opow; strongestEnemy = o; }
+      if (opow < myPow * 0.92 && opow < weakerPower) { weakerPower = opow; weakerEnemy = o; }
     }
   }
 
   if (w.skillCd <= 0) triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWarriors);
 
   let nearestOrb = null, nearestOrbDist = Infinity, nearestSuper = null, nearestSuperDist = Infinity;
+  let orbsNearCount = 0;
   for (const orb of state.orbs) {
     const d = dist(w, orb);
     if (d <= vision * 1.35) {
+      orbsNearCount++;
       if (orb.isSuper && d < nearestSuperDist) { nearestSuperDist = d; nearestSuper = orb; }
       if (d < nearestOrbDist) { nearestOrbDist = d; nearestOrb = orb; }
     }
   }
 
+  const sensorCtx = {
+    inStorm: inStormRisk,
+    hpPct,
+    time: state.time,
+    aliveCount: aliveWarriors.length,
+    level: w.level,
+    myPower: myPow,
+    skillReady: w.skillCd <= 0,
+    enemiesNearCount,
+    nearestEnemy, nearestDist,
+    weakestEnemy, weakestHpPct,
+    strongestEnemy, strongestPower,
+    weakerEnemy,
+    orbsNearCount,
+    nearestOrb, nearestOrbDist,
+    nearestSuper, nearestSuperDist
+  };
+
   let chosen = null, targetEnemy = null;
+  const needTrace = !state.headless && (w.isPlayer || state.inspectedId === w.id);
+  const traceRows = needTrace ? [] : null;
+
   for (const rule of w.rules) {
-    const c = rule.condition;
-    let ok = false;
-    if (c.type === "in_storm" && inStormRisk) ok = true;
-    else if (c.type === "hp_below" && hpPct < (c.value || 35)) { ok = true; targetEnemy = nearestEnemy; }
-    else if (c.type === "strong_enemy_near" && strongestEnemy && strongestPower > myPow * 1.15) { ok = true; targetEnemy = strongestEnemy; }
-    else if (c.type === "super_orb_near" && nearestSuper) ok = true;
-    else if (c.type === "weak_enemy_near" && weakestEnemy && weakestHpPct < (c.value || 45)) { ok = true; targetEnemy = weakestEnemy; }
-    else if (c.type === "enemy_near" && nearestEnemy) { ok = true; targetEnemy = nearestEnemy; }
-    else if (c.type === "orb_near" && nearestOrb) ok = true;
-    else if (c.type === "always") ok = true;
-    if (ok) { chosen = rule; break; }
+    const res = evaluateRuleCondition(rule.condition, sensorCtx);
+    if (!chosen && res.ok) {
+      chosen = rule;
+      targetEnemy = res.target;
+      if (traceRows) traceRows.push({ priority: rule.priority, label: rule.label, status: "exec" });
+      if (!traceRows) break;
+    } else if (traceRows) {
+      traceRows.push({ priority: rule.priority, label: rule.label, status: res.ok ? "blocked" : "false" });
+    }
   }
   if (!chosen) chosen = w.rules[w.rules.length - 1];
+
+  if (traceRows) {
+    w.debugSnapshot = {
+      time: Number(state.time.toFixed(1)),
+      hpPct: Math.round(hpPct),
+      level: w.level,
+      aliveCount: aliveWarriors.length,
+      enemiesNearCount,
+      nearestDist: nearestEnemy ? Math.round(nearestDist) : null,
+      orbsNearCount,
+      inStorm: inStormRisk,
+      skillReady: w.skillCd <= 0,
+      skillCd: Number(w.skillCd.toFixed(1)),
+      rules: traceRows
+    };
+  }
 
   w.activeRuleId = chosen.id;
   w.activeRuleLabel = chosen.label;
@@ -2529,20 +2881,32 @@ function eliminateWarrior(victim, killer) {
   victim.alive = false; victim.deathTime = state.time;
   victim.killedBy = killer ? killer.name : "🌊 涨潮水圈";
   victim.killedByLevel = killer ? killer.level : 0;
+  if (victim.debugSnapshot) victim.deathSnapshot = victim.debugSnapshot;
   state.eliminationsOrder.push(victim);
-  spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
-  state.shake = Math.max(state.shake, victim.isPlayer || (killer && killer.isPlayer) ? 8 : 3);
-  sfx.bonk(victim.isPlayer || (killer && killer.isPlayer));
+  if (!state.headless) {
+    spawnParticles(victim.x, victim.y, ["#ffd166", "#ff5c8a", "#38aef8", "#ffffff"], 22, 210);
+    state.shake = Math.max(state.shake, victim.isPlayer || (killer && killer.isPlayer) ? 8 : 3);
+    sfx.bonk(victim.isPlayer || (killer && killer.isPlayer));
+  }
 
   const cores = (victim.level >= 3 ? 2 : 1) + b.extraCoreDrop;
   for (let i = 0; i < cores; i++) spawnOrb(true, victim.x + rand(-20, 20), victim.y + rand(-20, 20), 30 + victim.level * 6);
 
   if (killer) {
     killer.kills++; grantXp(killer, 24 + victim.level * 10, 22);
-    addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
-    if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
-  } else {
+    if (!state.headless) {
+      addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
+      if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
+    }
+  } else if (!state.headless) {
     if (typeof addFeed === "function") addFeed(`🌊 <b>${victim.name}</b> 被水圈冲晕了`, victim.isPlayer ? "player" : "storm");
+  }
+
+  if (state.headless) {
+    if (victim.isPlayer && state.mode !== "royale") {
+      state.running = false; state.matchOver = true;
+    }
+    return;
   }
 
   if (victim.isPlayer && state.mode !== "royale") {
@@ -2576,7 +2940,8 @@ function stepSimulation(dt) {
       if (state.orbs.length < 20 && state.rng() < dt * 7) spawnOrb(state.rng() < 0.2);
     }
     if (state.time >= state.maxMatchTime) {
-      finishMatch(state.warriors.find(w => w.isPlayer && w.alive) || null, false);
+      if (state.headless) { state.running = false; state.matchOver = true; }
+      else finishMatch(state.warriors.find(w => w.isPlayer && w.alive) || null, false);
       return;
     }
   } else {
@@ -2661,6 +3026,12 @@ function stepSimulation(dt) {
   for (let i = state.floatTexts.length - 1; i >= 0; i--) { const f = state.floatTexts[i]; f.y += f.vy * dt; f.life -= dt; if (f.life <= 0) state.floatTexts.splice(i, 1); }
 
   const rem = state.warriors.filter(w => w.alive);
+  if (state.headless) {
+    if (rem.length <= 1 || state.time >= state.maxMatchTime) {
+      state.running = false; state.matchOver = true;
+    }
+    return;
+  }
   if (bKind === "drowning_cat") {
     if (!state.warriors[0].alive) finishMatch(null, true);
   } else if (bKind === "finish_weak_trial") {
@@ -3029,25 +3400,58 @@ function generatePlayerPythonLines(rules, skillTrigger, speciesId, lang = "en") 
   lines.push(`    if ${skCond}:`);
   lines.push(isZh ? `        释放_${sp.skill.name}()` : `        use_skill()  # ${sp.skill.icon} ${sp.skill.name}`);
 
-  const condMapEn = {
-    in_storm: () => "in_storm",
-    hp_below: (v) => `pet.hp_pct < ${v || 35}`,
-    strong_enemy_near: () => "strong_enemy_near",
-    super_orb_near: () => "roast_chicken_near",
-    weak_enemy_near: (v) => `enemy.hp_pct < ${v || 45}`,
-    enemy_near: () => "enemy_near",
-    orb_near: () => "near_berry",
-    always: () => null
-  };
-  const condMapZh = {
-    in_storm: () => "在涨潮圈外",
-    hp_below: (v) => `体力百分比 < ${v || 35}`,
-    strong_enemy_near: () => "附近有大佬",
-    super_orb_near: () => "附近有烤鸡",
-    weak_enemy_near: (v) => `对手体力 < ${v || 45}`,
-    enemy_near: () => "附近有对手",
-    orb_near: () => "附近有草莓",
-    always: () => null
+  const condToExpr = (c, zh) => {
+    if (!c || !c.type || c.type === "always") return null;
+    if (c.type === "and") {
+      const parts = (c.items || []).map(it => condToExpr(it, zh)).filter(Boolean);
+      return parts.length ? parts.join(" and ") : null;
+    }
+    if (c.type === "not") {
+      const sub = condToExpr(c.item, zh);
+      return sub ? `not (${sub})` : null;
+    }
+    const enMap = {
+      in_storm: () => "in_storm",
+      hp_below: (v) => `pet.hp_pct < ${v ?? 35}`,
+      hp_above: (v) => `pet.hp_pct >= ${v ?? 70}`,
+      time_below: (v) => `match.time < ${v ?? 20}`,
+      time_above: (v) => `match.time >= ${v ?? 40}`,
+      enemies_near_gte: (v) => `enemies_near >= ${v ?? 2}`,
+      alive_lte: (v) => `alive_count <= ${v ?? 5}`,
+      level_gte: (v) => `pet.level >= ${v ?? 3}`,
+      enemy_dist_lt: (v) => `enemy.dist < ${v ?? 200}`,
+      orbs_near_gte: (v) => `food_near >= ${v ?? 3}`,
+      skill_ready: () => "skill_ready",
+      weaker_enemy_near: () => "weaker_enemy_near",
+      strong_enemy_near: () => "strong_enemy_near",
+      no_strong_enemy: () => "not strong_enemy_near",
+      super_orb_near: () => "roast_chicken_near",
+      weak_enemy_near: (v) => `enemy.hp_pct < ${v ?? 45}`,
+      enemy_near: () => "enemy_near",
+      orb_near: () => "near_berry"
+    };
+    const zhMap = {
+      in_storm: () => "在涨潮圈外",
+      hp_below: (v) => `生命值 < ${v ?? 35}`,
+      hp_above: (v) => `生命值 >= ${v ?? 70}`,
+      time_below: (v) => `开局时间 < ${v ?? 20}秒`,
+      time_above: (v) => `比赛时间 >= ${v ?? 40}秒`,
+      enemies_near_gte: (v) => `附近敌人数 >= ${v ?? 2}`,
+      alive_lte: (v) => `剩余动物数 <= ${v ?? 5}`,
+      level_gte: (v) => `自身等级 >= ${v ?? 3}`,
+      enemy_dist_lt: (v) => `最近敌人距离 < ${v ?? 200}`,
+      orbs_near_gte: (v) => `附近食物数 >= ${v ?? 3}`,
+      skill_ready: () => "绝招已就绪",
+      weaker_enemy_near: () => "发现比自己弱的敌人",
+      strong_enemy_near: () => "附近有强敌",
+      no_strong_enemy: () => "附近没有强敌",
+      super_orb_near: () => "附近有烤鸡",
+      weak_enemy_near: (v) => `对手生命值 < ${v ?? 45}`,
+      enemy_near: () => "附近有敌人",
+      orb_near: () => "附近有食物"
+    };
+    const fn = (zh ? zhMap : enMap)[c.type];
+    return fn ? fn(c.value) : null;
   };
   const actMapEn = {
     move_center: "run_to_center()     # 往中间跑",
@@ -3055,24 +3459,23 @@ function generatePlayerPythonLines(rules, skillTrigger, speciesId, lang = "en") 
     flee_enemy: "flee_from_enemy()   # 撒腿快跑",
     collect_super: "grab_chicken()      # 飞奔抢烤鸡",
     collect_orb: "eat_berry()         # 吃草莓长大",
-    chase_weak: "chase_weak_enemy()  # 追拍残血",
+    chase_weak: "chase_weak_enemy()  # 追拍残血/弱敌",
     kite_enemy: "kite_and_shoot()    # 边退边丢球",
     attack_nearest: "charge_attack()     # 冲上去拍晕",
     patrol_edge: "hide_in_bush()      # 贴边躲草丛",
-    roam_center: "roam_around()       # 四处逛逛",
+    roam_center: "roam_around()       # 随机探索",
     idle_daze: "spin_in_place()     # 原地发呆"
   };
   const actMapZh = {
     move_center: "往中间跑()", flee_edge: "绕边开溜()", flee_enemy: "撒腿快跑()",
-    collect_super: "飞奔抢烤鸡()", collect_orb: "吃草莓长大()", chase_weak: "追拍残血()",
-    kite_enemy: "边退边丢球()", attack_nearest: "冲上去拍晕()", patrol_edge: "贴边躲草丛()",
-    roam_center: "四处逛逛()", idle_daze: "原地发呆()"
+    collect_super: "飞奔抢烤鸡()", collect_orb: "寻找食物()", chase_weak: "追击残血弱敌()",
+    kite_enemy: "边退边放风筝()", attack_nearest: "主动强攻()", patrol_edge: "贴边巡逻()",
+    roam_center: "随机探索()", idle_daze: "原地发呆()"
   };
 
   let firstIf = true;
   for (const r of rules) {
-    const cFn = (isZh ? condMapZh : condMapEn)[r.condition?.type];
-    const condExpr = cFn ? cFn(r.condition?.value) : null;
+    const condExpr = condToExpr(r.condition, isZh);
     const actCall = (isZh ? actMapZh : actMapEn)[r.action?.type] || "roam_around()";
     if (condExpr) {
       lines.push(`    ${firstIf ? "if" : "elif"} ${condExpr}:`);
@@ -3790,6 +4193,9 @@ let platformSession = { hosted: false, loggedIn: false, role: "offline", userKey
 let cachedClassRoster = [];
 let classroomUnlockAll = false;
 let classroomTeacherBossUnlocked = false;
+let classroomPausedByTeacher = false;
+let lastForceLevelSeq = 0;
+let lastForceBiomeSeq = 0;
 let lastHandledMatchId = null;
 let classroomPollTimer = null;
 let teacherSelectedBiomeIdx = 0;
@@ -3898,6 +4304,36 @@ async function pollClassroomState() {
         activePetPickerRepaint();
       }
     }
+    // Teacher Classroom Pause / Resume (only blocks non-teacher students!)
+    const pausedNow = Boolean(data.classroomPaused);
+    if (pausedNow !== classroomPausedByTeacher) {
+      classroomPausedByTeacher = pausedNow;
+      const ov = document.getElementById("teacher-pause-overlay");
+      if (ov && !platformSession.isTeacher) {
+        ov.classList.toggle("open", pausedNow);
+        if (state.view === "arena" && !state.matchOver) state.paused = pausedNow;
+      }
+    }
+    // Teacher Jump Whole Class to Specific Level
+    if (data.forceLevelSeq && data.forceLevelSeq !== lastForceLevelSeq && data.forceLevelId) {
+      const isFresh = lastForceLevelSeq !== 0 || (Date.now() - Number(data.forceLevelSeq) < 25000);
+      lastForceLevelSeq = data.forceLevelSeq;
+      if (isFresh && !platformSession.isTeacher) {
+        classroomUnlockAll = true;
+        openLevel(Number(data.forceLevelId), true);
+        showGlobalToast(`📍 老师已带领全班统一跳转到 第 ${data.forceLevelId} 关！`);
+      }
+    }
+    // Teacher Sync Experimental Biome
+    if (data.forceBiomeSeq && data.forceBiomeSeq !== lastForceBiomeSeq && typeof data.forceBiomeIdx === "number") {
+      const isFresh = lastForceBiomeSeq !== 0 || (Date.now() - Number(data.forceBiomeSeq) < 25000);
+      lastForceBiomeSeq = data.forceBiomeSeq;
+      if (isFresh) {
+        state.biomeIdx = clamp(data.forceBiomeIdx, 0, BIOMES.length - 1);
+        const bm = BIOMES[state.biomeIdx];
+        showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
+      }
+    }
     const m = data.currentMatch;
     if (m && m.matchId && m.matchId !== lastHandledMatchId) {
       const ageMs = Date.now() - (Number(m.startedAt) || 0);
@@ -3983,6 +4419,7 @@ function scheduleServerSync() {
           playerSkillTrigger: state.playerSkillTrigger,
           bestRank: state.bestRank,
           bestSurv: state.bestSurv,
+          levelFails: state.levelFails || {},
           studentNote: state.studentNote
         })
       });
@@ -4104,21 +4541,34 @@ async function openTeacherDashboard() {
       body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
       return;
     }
-    const { students, roster, unlockAll, teacherBossUnlocked } = await res.json();
+    const { students, roster, failDistribution, unlockAll, teacherBossUnlocked, classroomPaused } = await res.json();
     cachedClassRoster = roster || [];
     classroomTeacherBossUnlocked = Boolean(teacherBossUnlocked);
+    classroomPausedByTeacher = Boolean(classroomPaused);
     const relBtn = document.getElementById("btn-teacher-release-class");
     if (relBtn) relBtn.textContent = unlockAll ? "✅ 全班已放行进工坊" : "🔓 全班放行进自由工坊";
     const bossBtn = document.getElementById("btn-teacher-toggle-boss");
     if (bossBtn) bossBtn.textContent = classroomTeacherBossUnlocked ? "👑 老师彩蛋已解锁（点此收回）" : "👑 解锁李老师 & 孙老师彩蛋";
+    const pauseBtn = document.getElementById("btn-teacher-pause-class");
+    if (pauseBtn) pauseBtn.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
     if (!students.length) {
       body.innerHTML = "<div class='mission-banner info'>目前还没有同学保存进度，等同学们开始闯关后点「刷新名单」即可查看！</div>";
       return;
     }
+    const failPairs = Object.entries(failDistribution || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const failBarHtml = failPairs.length ? `
+      <div style="margin-bottom:10px;padding:8px 11px;background:#fff1f2;border:1.5px solid #fecdd3;border-radius:12px;">
+        <div style="font-size:13px;font-weight:900;color:#be123c;margin-bottom:4px;">📊 全班卡关失败次数 Top 分布（帮老师快速定位讲解重点）：</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px;font-weight:800;">
+          ${failPairs.map(([lid, cnt]) => `<span style="background:#fff;border:1px solid #fda4af;padding:2px 8px;border-radius:999px;color:#9f1239;">第 ${lid} 关：${cnt} 次失败</span>`).join("")}
+        </div>
+      </div>
+    ` : "";
     body.innerHTML = `
       <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（不足 30 只自动由 AI 萌兽补齐）
+        全班已参与：${students.length} 人 · 已提交参战萌兽：${roster.length} 只（支持最多 40 人同场）
       </div>
+      ${failBarHtml}
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);
         const done = s.completedLevels?.length || 0;
@@ -4245,6 +4695,47 @@ async function teacherToggleBossUnlock() {
     } else {
       const errData = await res.json().catch(() => ({}));
       if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 解锁失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请先切换为教师身份")}</div>` + body.innerHTML;
+      sfx.oops();
+    }
+  } catch (_) { sfx.oops(); }
+}
+
+async function teacherSendControl(payload, okToast) {
+  const body = document.getElementById("teacher-board-body");
+  if (!IS_HTTP_SERVER) {
+    if (typeof payload.classroomPaused === "boolean") {
+      classroomPausedByTeacher = payload.classroomPaused;
+      const pb = document.getElementById("btn-teacher-pause-class");
+      if (pb) pb.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
+    }
+    if (payload.forceLevelId) {
+      document.getElementById("teacher-modal").classList.remove("open");
+      openLevel(Number(payload.forceLevelId), true);
+    }
+    if (typeof payload.forceBiomeIdx === "number") state.biomeIdx = payload.forceBiomeIdx;
+    showGlobalToast(okToast);
+    sfx.win();
+    return;
+  }
+  try {
+    const res = await fetch("./api/teacher/control", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      if (typeof payload.classroomPaused === "boolean") {
+        classroomPausedByTeacher = payload.classroomPaused;
+        const pb = document.getElementById("btn-teacher-pause-class");
+        if (pb) pb.textContent = classroomPausedByTeacher ? "▶ 恢复全班操作" : "⏸ 全班暂停讲题";
+      }
+      if (typeof payload.forceBiomeIdx === "number") state.biomeIdx = payload.forceBiomeIdx;
+      showGlobalToast(okToast);
+      sfx.win();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      if (body) body.innerHTML = `<div class='mission-banner feedback-err'>⚠️ 总控失败（HTTP ${res.status}）：${escapeHtml(errData.error || "请确认当前为教师身份")}</div>` + body.innerHTML;
       sfx.oops();
     }
   } catch (_) { sfx.oops(); }
@@ -5200,6 +5691,9 @@ function finishMatch(winner, earlyExit = false) {
         buttons: [nextLevelButton(lvl.id)]
       });
     } else {
+      state.levelFails = state.levelFails || {};
+      state.levelFails[lvl.id] = (state.levelFails[lvl.id] || 0) + 1;
+      saveProgress();
       sfx.oops();
       openBigModal({
         emoji: "🔧",
@@ -5618,10 +6112,10 @@ function init() {
   };
 
   // Workshop wiring
-  document.getElementById("strategy-input").addEventListener("input", compileWorkshopStrategy);
-  document.getElementById("btn-ws-clear").onclick = () => { document.getElementById("strategy-input").value = ""; compileWorkshopStrategy(); };
+  document.getElementById("strategy-input").addEventListener("input", () => compileWorkshopStrategy(true));
+  document.getElementById("btn-ws-clear").onclick = () => { document.getElementById("strategy-input").value = ""; compileWorkshopStrategy(true); };
   document.getElementById("btn-ws-back-map").onclick = openMapModal;
-  document.getElementById("btn-ws-peek-code").onclick = () => { compileWorkshopStrategy(); openCodePeekModal(() => getPlayerLiveCodeCard()); };
+  document.getElementById("btn-ws-peek-code").onclick = () => { compileWorkshopStrategy(false); openCodePeekModal(() => getPlayerLiveCodeCard()); };
   document.getElementById("btn-ws-warmup").onclick = () => launchFreeArena("warmup", false);
   document.getElementById("btn-ws-royale").onclick = () => launchFreeArena("royale", false);
   document.getElementById("btn-ws-switch-pet").onclick = () => openPetPickerModal("workshop");
@@ -5647,6 +6141,18 @@ function init() {
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
   document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;
+  document.getElementById("btn-teacher-jump-class").onclick = () => {
+    const lid = parseInt(document.getElementById("teacher-jump-level").value, 10) || 1;
+    teacherSendControl({ forceLevelId: lid }, `📍 已下发全班跳转指令：全班同步进入 第 ${lid} 关！`);
+  };
+  document.getElementById("btn-teacher-pause-class").onclick = () => {
+    const nextPause = !classroomPausedByTeacher;
+    teacherSendControl({ classroomPaused: nextPause }, nextPause ? "⏸ 已暂停全班学生画面，请开始讲解！" : "▶ 已恢复全班操作！");
+  };
+  document.getElementById("btn-teacher-sync-biome").onclick = () => {
+    const bm = BIOMES[teacherSelectedBiomeIdx];
+    teacherSendControl({ forceBiomeIdx: teacherSelectedBiomeIdx }, `🌍 已将全班实验场地统一切换为 ${bm.icon} ${bm.name}！`);
+  };
 
   // Arena controls
   document.getElementById("btn-arena-back").onclick = () => {
@@ -5706,13 +6212,801 @@ function loop(ts) {
     while (state.accum >= FIXED_DT && g < 10) { stepSimulation(FIXED_DT); state.accum -= FIXED_DT; g++; }
     renderArenaCanvas(arenaCanvas, arenaCtx);
     uiTick += dt;
-    if (uiTick >= 0.14) { uiTick = 0; updateArenaHUD(); renderLeaderboard(); }
+    if (uiTick >= 0.14) {
+      uiTick = 0; updateArenaHUD(); renderLeaderboard();
+      if (typeof renderDebugDrawer === "function") renderDebugDrawer();
+    }
   }
   requestAnimationFrame(loop);
 }
 
 init();
 requestAnimationFrame(loop);
+
+
+// ==== labs.js ====
+// =========================================================================
+// ADVANCED LABS: SCRATCH BLOCK EDITOR, STEP DEBUGGER, MONTE CARLO LAB,
+// AND DARWINIAN GENETIC EVOLUTION SANDBOX (100% LOCAL, ZERO AI TOKEN)
+// =========================================================================
+
+// -------------------------------------------------------------------------
+// 1. SCRATCH / GLADIABOTS VISUAL BLOCK RULE EDITOR (Zero AI Dependency)
+// -------------------------------------------------------------------------
+let workshopEditorMode = "text"; // "text" | "blocks"
+let blockDraftRules = [];
+
+function normalizeRulesToBlocks(rules) {
+  const list = Array.isArray(rules) && rules.length ? rules : compileChineseStrategy(PRESETS.reaper).rules;
+  return list.map((r, i) => {
+    const isAnd = r.condition && r.condition.type === "and" && Array.isArray(r.condition.items);
+    const c1 = isAnd ? r.condition.items[0] : (r.condition || { type: "always" });
+    const c2 = isAnd && r.condition.items[1] ? r.condition.items[1] : null;
+    return {
+      id: r.id || `blk_${Date.now()}_${i}`,
+      c1Type: c1.type || "always",
+      c1Val: c1.value ?? (BLOCK_CONDITIONS.find(x => x.type === c1.type)?.def ?? 35),
+      useAnd: Boolean(c2),
+      c2Type: c2 ? c2.type : "enemy_near",
+      c2Val: c2 ? (c2.value ?? (BLOCK_CONDITIONS.find(x => x.type === c2.type)?.def ?? 200)) : 200,
+      actType: r.action?.type || "roam_center"
+    };
+  });
+}
+
+function blocksToCompiledRules(blocks) {
+  const out = blocks.map((b, i) => {
+    const def1 = BLOCK_CONDITIONS.find(x => x.type === b.c1Type);
+    const c1 = def1 && def1.hasVal ? { type: b.c1Type, value: Number(b.c1Val) || def1.def } : { type: b.c1Type };
+    let cond = c1;
+    if (b.useAnd && b.c1Type !== "always") {
+      const def2 = BLOCK_CONDITIONS.find(x => x.type === b.c2Type);
+      const c2 = def2 && def2.hasVal ? { type: b.c2Type, value: Number(b.c2Val) || def2.def } : { type: b.c2Type };
+      cond = { type: "and", items: [c1, c2] };
+    }
+    const act = { type: b.actType };
+    return {
+      id: b.id || `blk_${i}`,
+      priority: i + 1,
+      condition: cond,
+      action: act,
+      label: formatBlockRuleLabel(cond, act),
+      sourceText: "积木编程",
+      isFallback: b.c1Type === "always"
+    };
+  });
+  if (!out.some(r => r.condition.type === "always")) {
+    out.push({
+      id: "blk_fallback",
+      priority: out.length + 1,
+      condition: { type: "always" },
+      action: { type: "roam_center" },
+      label: "如果 其他情况 → 随机探索",
+      sourceText: "默认兜底",
+      isFallback: true
+    });
+  }
+  return out;
+}
+
+function syncBlocksToPlayerRules() {
+  state.playerRules = blocksToCompiledRules(blockDraftRules);
+  state.playerRulesSource = "blocks";
+  saveProgress();
+  const wrap = document.getElementById("ws-brain-rules");
+  if (wrap) {
+    wrap.innerHTML = state.playerRules.map(r => `
+      <div class="brain-rule">
+        <span class="prio-badge" style="font-size:13px;padding:3px 8px;">第${r.priority}条</span>
+        <span style="flex:1;">${escapeHtml(r.label)}</span>
+      </div>
+    `).join("");
+  }
+  const tip = document.getElementById("ws-guess-tip");
+  if (tip) tip.style.display = "none";
+}
+
+function renderBlockEditor() {
+  const host = document.getElementById("ws-block-list");
+  if (!host) return;
+  if (!blockDraftRules.length) blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+
+  host.innerHTML = blockDraftRules.map((b, i) => {
+    const def1 = BLOCK_CONDITIONS.find(x => x.type === b.c1Type) || BLOCK_CONDITIONS[0];
+    const def2 = BLOCK_CONDITIONS.find(x => x.type === b.c2Type) || BLOCK_CONDITIONS[1];
+    return `
+      <div class="block-row" data-bi="${i}" style="display:flex;flex-direction:column;gap:6px;background:#fffaf1;border:2px solid #e7d5bc;border-radius:14px;padding:10px 12px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="prio-badge" style="font-size:12.5px;padding:3px 8px;">#${i + 1}</span>
+          <span style="font-weight:900;color:#6d28d9;font-size:13.5px;">如果</span>
+          <select class="blk-c1" data-bi="${i}" style="padding:5px 7px;border-radius:9px;border:1.5px solid #d4be9e;font-weight:800;font-size:13px;background:#fff;">
+            ${BLOCK_CONDITIONS.map(c => `<option value="${c.type}" ${c.type === b.c1Type ? "selected" : ""}>${c.label}</option>`).join("")}
+          </select>
+          ${def1.hasVal ? `<input type="number" class="blk-v1" data-bi="${i}" min="${def1.min}" max="${def1.max}" value="${b.c1Val}" style="width:62px;padding:4px 6px;border-radius:8px;border:1.5px solid #c4b5fd;font-weight:900;text-align:center;" /><span style="font-size:12.5px;font-weight:800;color:#7a675f;">${def1.unit}</span>` : ""}
+          ${b.c1Type !== "always" ? `<button class="btn btn-sm blk-toggle-and" data-bi="${i}" style="padding:3px 8px;font-size:12px;">${b.useAnd ? "− 取消「且」" : "+ 且 (AND)"}</button>` : ""}
+        </div>
+        ${b.useAnd && b.c1Type !== "always" ? `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-left:34px;">
+            <span style="font-weight:900;color:#0284c7;font-size:13px;">并且 (and)</span>
+            <select class="blk-c2" data-bi="${i}" style="padding:5px 7px;border-radius:9px;border:1.5px solid #93c5fd;font-weight:800;font-size:13px;background:#fff;">
+              ${BLOCK_CONDITIONS.filter(c => c.type !== "always").map(c => `<option value="${c.type}" ${c.type === b.c2Type ? "selected" : ""}>${c.label}</option>`).join("")}
+            </select>
+            ${def2.hasVal ? `<input type="number" class="blk-v2" data-bi="${i}" min="${def2.min}" max="${def2.max}" value="${b.c2Val}" style="width:62px;padding:4px 6px;border-radius:8px;border:1.5px solid #93c5fd;font-weight:900;text-align:center;" /><span style="font-size:12.5px;font-weight:800;color:#7a675f;">${def2.unit}</span>` : ""}
+          </div>
+        ` : ""}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding-left:34px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-weight:900;color:#059669;font-size:13.5px;">→ 那么</span>
+            <select class="blk-act" data-bi="${i}" style="padding:5px 8px;border-radius:9px;border:1.5px solid #86efac;font-weight:800;font-size:13px;background:#f0fdf4;">
+              ${BLOCK_ACTIONS.map(a => `<option value="${a.type}" ${a.type === b.actType ? "selected" : ""}>${a.label}</option>`).join("")}
+            </select>
+          </div>
+          <div style="display:flex;gap:4px;">
+            ${i > 0 ? `<button class="mini-move blk-mv" data-bi="${i}" data-dir="-1" title="上移优先级">▲</button>` : ""}
+            ${i < blockDraftRules.length - 1 ? `<button class="mini-move blk-mv" data-bi="${i}" data-dir="1" title="下移优先级">▼</button>` : ""}
+            ${blockDraftRules.length > 1 ? `<button class="mini-move blk-del" data-bi="${i}" style="color:#dc2626;" title="删除规则">✕</button>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  host.querySelectorAll(".blk-c1").forEach(el => {
+    el.onchange = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules[i].c1Type = el.value;
+      const d = BLOCK_CONDITIONS.find(x => x.type === el.value);
+      if (d && d.hasVal) blockDraftRules[i].c1Val = d.def;
+      if (el.value === "always") blockDraftRules[i].useAnd = false;
+      syncBlocksToPlayerRules(); renderBlockEditor(); sfx.eat(false);
+    };
+  });
+  host.querySelectorAll(".blk-v1").forEach(el => {
+    el.oninput = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules[i].c1Val = Number(el.value);
+      syncBlocksToPlayerRules();
+    };
+  });
+  host.querySelectorAll(".blk-toggle-and").forEach(el => {
+    el.onclick = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules[i].useAnd = !blockDraftRules[i].useAnd;
+      syncBlocksToPlayerRules(); renderBlockEditor(); sfx.boing();
+    };
+  });
+  host.querySelectorAll(".blk-c2").forEach(el => {
+    el.onchange = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules[i].c2Type = el.value;
+      const d = BLOCK_CONDITIONS.find(x => x.type === el.value);
+      if (d && d.hasVal) blockDraftRules[i].c2Val = d.def;
+      syncBlocksToPlayerRules(); renderBlockEditor(); sfx.eat(false);
+    };
+  });
+  host.querySelectorAll(".blk-v2").forEach(el => {
+    el.oninput = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules[i].c2Val = Number(el.value);
+      syncBlocksToPlayerRules();
+    };
+  });
+  host.querySelectorAll(".blk-act").forEach(el => {
+    el.onchange = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules[i].actType = el.value;
+      syncBlocksToPlayerRules(); sfx.eat(false);
+    };
+  });
+  host.querySelectorAll(".blk-mv").forEach(el => {
+    el.onclick = () => {
+      const i = parseInt(el.dataset.bi, 10), d = parseInt(el.dataset.dir, 10), t = i + d;
+      if (t < 0 || t >= blockDraftRules.length) return;
+      [blockDraftRules[i], blockDraftRules[t]] = [blockDraftRules[t], blockDraftRules[i]];
+      syncBlocksToPlayerRules(); renderBlockEditor(); sfx.boing();
+    };
+  });
+  host.querySelectorAll(".blk-del").forEach(el => {
+    el.onclick = () => {
+      const i = parseInt(el.dataset.bi, 10);
+      blockDraftRules.splice(i, 1);
+      syncBlocksToPlayerRules(); renderBlockEditor(); sfx.oops();
+    };
+  });
+}
+
+function setWorkshopEditorMode(mode) {
+  workshopEditorMode = mode;
+  const textPane = document.getElementById("ws-text-pane");
+  const blockPane = document.getElementById("ws-block-pane");
+  const tabText = document.getElementById("tab-ws-text");
+  const tabBlocks = document.getElementById("tab-ws-blocks");
+  if (!textPane || !blockPane) return;
+
+  if (mode === "blocks") {
+    textPane.style.display = "none";
+    blockPane.style.display = "flex";
+    if (tabBlocks) tabBlocks.className = "btn btn-sm btn-green";
+    if (tabText) tabText.className = "btn btn-sm";
+    blockDraftRules = normalizeRulesToBlocks(state.playerRules);
+    renderBlockEditor();
+    syncBlocksToPlayerRules();
+  } else {
+    textPane.style.display = "block";
+    blockPane.style.display = "none";
+    if (tabText) tabText.className = "btn btn-sm btn-green";
+    if (tabBlocks) tabBlocks.className = "btn btn-sm";
+  }
+}
+
+// -------------------------------------------------------------------------
+// 2. STEP-BY-STEP ARENA DEBUGGER (Pause & Inspect Live Rule Execution!)
+// -------------------------------------------------------------------------
+let debugDrawerOpen = false;
+
+function toggleDebugDrawer(forceOpen = null) {
+  const drawer = document.getElementById("debug-drawer");
+  if (!drawer) return;
+  debugDrawerOpen = forceOpen !== null ? forceOpen : !debugDrawerOpen;
+  drawer.style.display = debugDrawerOpen ? "flex" : "none";
+  if (debugDrawerOpen && state.view === "arena" && !state.matchOver) {
+    state.paused = true;
+    const pBtn = document.getElementById("btn-pause");
+    if (pBtn) pBtn.textContent = "▶ 继续";
+  }
+  renderDebugDrawer();
+}
+
+function stepArenaOnce() {
+  if (state.view !== "arena" || state.matchOver) return;
+  if (!debugDrawerOpen) toggleDebugDrawer(true);
+  state.paused = false;
+  for (let k = 0; k < 12; k++) {
+    if (state.running && !state.matchOver) stepSimulation(FIXED_DT);
+  }
+  state.paused = true;
+  const pBtn = document.getElementById("btn-pause");
+  if (pBtn) pBtn.textContent = "▶ 继续";
+  renderArenaCanvas(arenaCanvas, arenaCtx);
+  updateArenaHUD();
+  renderLeaderboard();
+  renderDebugDrawer();
+  sfx.eat(false);
+}
+
+function renderDebugDrawer() {
+  const drawer = document.getElementById("debug-drawer");
+  const body = document.getElementById("debug-drawer-body");
+  if (!drawer || !body || !debugDrawerOpen) return;
+
+  const target = state.warriors.find(w => w.id === state.inspectedId) || state.warriors.find(w => w.isPlayer) || state.warriors[0];
+  if (!target) {
+    body.innerHTML = "<div style='color:var(--muted);font-size:13px;'>暂无可观测对象</div>";
+    return;
+  }
+  const snap = target.alive ? target.debugSnapshot : (target.deathSnapshot || target.debugSnapshot);
+  if (!snap) {
+    body.innerHTML = "<div style='color:var(--muted);font-size:13px;'>点击「⏭ 单步」或运行 1 帧后即可看到完整思考过程！</div>";
+    return;
+  }
+
+  const deadTag = !target.alive ? `<div style="background:#ffe4e6;color:#be123c;padding:6px 10px;border-radius:10px;font-weight:900;font-size:13px;margin-bottom:8px;">☠️ 死亡前最后一帧快照（被 ${escapeHtml(target.killedBy || "涨潮")} 淘汰）</div>` : "";
+  body.innerHTML = `
+    ${deadTag}
+    <div style="font-size:14px;font-weight:900;color:#6d28d9;margin-bottom:6px;">🧠 正在观测：${escapeHtml(target.name)}（t = ${snap.time}s）</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:13px;font-weight:800;">
+      <div style="background:#fff1f2;padding:6px 8px;border-radius:9px;">❤️ 生命值：<b>${snap.hpPct}%</b></div>
+      <div style="background:#fef3c7;padding:6px 8px;border-radius:9px;">⭐ 等级：<b>Lv.${snap.level}</b></div>
+      <div style="background:#ede9fe;padding:6px 8px;border-radius:9px;">👾 附近敌人：<b>${snap.enemiesNearCount} 个</b>${snap.nearestDist !== null ? ` (${snap.nearestDist}px)` : ""}</div>
+      <div style="background:#ecfdf5;padding:6px 8px;border-radius:9px;">🍓 附近食物：<b>${snap.orbsNearCount} 颗</b></div>
+      <div style="background:#e0f2fe;padding:6px 8px;border-radius:9px;">🌊 涨潮状态：<b>${snap.inStorm ? "⚠️ 圈外危险" : "✅ 安全区"}</b></div>
+      <div style="background:#faf5ff;padding:6px 8px;border-radius:9px;">⚡ 绝招：<b>${snap.skillReady ? "✅ 就绪" : `冷却 ${snap.skillCd}s`}</b></div>
+    </div>
+    <div style="font-size:13.5px;font-weight:900;margin-bottom:6px;color:#4a3d38;">📋 程序逐行求值追踪（从上往下）：</div>
+    <div style="display:flex;flex-direction:column;gap:5px;">
+      ${snap.rules.map(r => {
+        const bg = r.status === "exec" ? "#dcfce7" : (r.status === "blocked" ? "#fef3c7" : "#f8f6f2");
+        const bd = r.status === "exec" ? "#22c55e" : (r.status === "blocked" ? "#f59e0b" : "#e5dfd5");
+        const badge = r.status === "exec"
+          ? `<span style="color:#15803d;font-weight:900;">✅ 命中执行</span>`
+          : (r.status === "blocked"
+            ? `<span style="color:#b45309;font-weight:900;">⚠️ 已成立但被前一条截断！</span>`
+            : `<span style="color:#9ca3af;font-weight:700;">⬜ 未成立</span>`);
+        return `
+          <div style="background:${bg};border:1.5px solid ${bd};border-radius:10px;padding:7px 9px;font-size:12.8px;">
+            <div style="font-weight:900;color:#2b2122;">#${r.priority} ${escapeHtml(r.label)}</div>
+            <div style="margin-top:3px;">${badge}</div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+// -------------------------------------------------------------------------
+// 3. AI STRATEGY LAB: HEADLESS MONTE CARLO BATCH SIMULATOR (10 / 30 / 100 RUNS)
+// -------------------------------------------------------------------------
+function runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger, skillRange, biomeIdx, seed, botProfile = "mixed", totalWarriors = 20 }) {
+  const saved = {
+    headless: state.headless,
+    mode: state.mode,
+    activeLevelBattle: state.activeLevelBattle,
+    biomeIdx: state.biomeIdx,
+    running: state.running,
+    paused: state.paused,
+    matchOver: state.matchOver,
+    warriors: state.warriors,
+    orbs: state.orbs,
+    bullets: state.bullets,
+    eliminationsOrder: state.eliminationsOrder,
+    time: state.time,
+    maxMatchTime: state.maxMatchTime,
+    zone: state.zone,
+    seed: state.seed,
+    rng: state.rng
+  };
+
+  try {
+    state.headless = true;
+    state.mode = "royale";
+    state.activeLevelBattle = null;
+    resetArenaBase(seed, biomeIdx);
+    state.maxMatchTime = 160;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 740, minRadius: 55 };
+
+    const sp = getAnimal(speciesId);
+    const botPool = ANIMALS.filter(a => !a.secret);
+    const playerW = createWarrior(0, totalWarriors, "实验体", sp.id, sp.stats, "", rules, {
+      isPlayer: true, skillTrigger: skillTrigger || sp.skill.bestTrigger, skillRange: skillRange || null
+    });
+    state.warriors = [playerW];
+
+    for (let i = 1; i < totalWarriors; i++) {
+      const bsp = botPool[(i + seed) % botPool.length];
+      let strat = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length].strategy;
+      if (botProfile === "aggressive") strat = PRESETS.berserker;
+      else if (botProfile === "defensive") strat = PRESETS.turtle;
+      state.warriors.push(createWarrior(i, totalWarriors, `AI_${i}`, bsp.id, bsp.stats, strat, compileChineseStrategy(strat).rules, {
+        isPlayer: false, skillTrigger: bsp.skill.bestTrigger
+      }));
+    }
+    for (let i = 0; i < Math.floor((totalWarriors + 12) * currentBiome().orbDensity); i++) spawnOrb(i < 5);
+
+    // Coarse deterministic physics step (30Hz = 2x faster, still super accurate for batch Monte Carlo)
+    const dt = 1 / 30;
+    let steps = 0;
+    while (state.running && steps < 30 * 160) {
+      stepSimulation(dt);
+      steps++;
+    }
+
+    const alive = state.warriors.filter(w => w.alive).sort((a, b) => (b.kills * 100 + b.hp) - (a.kills * 100 + a.hp));
+    const ranking = [...alive, ...[...state.eliminationsOrder].reverse()];
+    const rank = ranking.findIndex(w => w.id === 0) + 1;
+    const surv = playerW.alive ? state.time : playerW.deathTime;
+    return { rank: rank || totalWarriors, surv, won: rank === 1, top3: rank <= 3, kills: playerW.kills, orbs: playerW.orbsEaten };
+  } finally {
+    Object.assign(state, saved);
+  }
+}
+
+function openStrategyLabModal() {
+  const modal = document.getElementById("lab-modal");
+  if (!modal) return;
+  const spSel = document.getElementById("lab-species");
+  if (spSel && !spSel.options.length) {
+    spSel.innerHTML = ANIMALS.filter(a => !a.secret).map(a => `<option value="${a.id}">${a.emoji} ${a.name}</option>`).join("");
+    spSel.value = state.selectedAnimalId;
+  }
+  const bioSel = document.getElementById("lab-biome");
+  if (bioSel && !bioSel.options.length) {
+    bioSel.innerHTML = BIOMES.map((b, i) => `<option value="${i}">${b.icon} ${b.name}</option>`).join("");
+    bioSel.value = String(state.biomeIdx);
+  }
+  modal.classList.add("open");
+}
+
+function buildLabSvgChart(rows) {
+  if (!rows.length) return "";
+  const W = 560, H = 170, padL = 36, padR = 16, padT = 18, padB = 28;
+  const maxSurv = Math.max(40, ...rows.map(r => r.avgSurv));
+  const maxWin = Math.max(10, ...rows.map(r => r.winRate));
+  const bw = (W - padL - padR) / rows.length;
+  const bars = rows.map((r, i) => {
+    const x = padL + i * bw + bw * 0.16;
+    const w = bw * 0.68;
+    const h = (r.avgSurv / maxSurv) * (H - padT - padB);
+    const y = H - padB - h;
+    const wx = padL + i * bw + bw * 0.5;
+    const wy = H - padB - (r.winRate / maxWin) * (H - padT - padB);
+    return { x, y, w, h, wx, wy, label: r.label, surv: r.avgSurv, win: r.winRate };
+  });
+  const linePts = bars.map(b => `${b.wx.toFixed(1)},${b.wy.toFixed(1)}`).join(" ");
+  return `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:185px;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;">
+      ${bars.map(b => `
+        <rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="6" fill="#38bdf8" opacity="0.72" />
+        <text x="${b.wx.toFixed(1)}" y="${(b.y - 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#0369a1">${b.surv}s</text>
+        <text x="${b.wx.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-size="11.5" font-weight="900" fill="#4a3d38">${b.label}</text>
+      `).join("")}
+      <polyline fill="none" stroke="#ea580c" stroke-width="3" points="${linePts}" />
+      ${bars.map(b => `
+        <circle cx="${b.wx.toFixed(1)}" cy="${b.wy.toFixed(1)}" r="4.5" fill="#ea580c" stroke="#fff" stroke-width="1.5" />
+      `).join("")}
+      <text x="${padL}" y="13" font-size="11" font-weight="800" fill="#0369a1">■ 柱状：平均存活(秒)</text>
+      <text x="${padL + 150}" y="13" font-size="11" font-weight="800" fill="#ea580c">● 折线：夺冠率(%)</text>
+    </svg>
+  `;
+}
+
+function runStrategyLabExperiment(mode = "sweep") {
+  const out = document.getElementById("lab-result-area");
+  if (!out) return;
+  const speciesId = document.getElementById("lab-species").value;
+  const biomeIdx = parseInt(document.getElementById("lab-biome").value, 10) || 0;
+  const botProfile = document.getElementById("lab-bots").value || "mixed";
+  const runs = parseInt(document.getElementById("lab-runs").value, 10) || 20;
+  const baseSeed = parseInt(document.getElementById("lab-seed").value, 10) || 202600;
+  const fleeHp = parseInt(document.getElementById("lab-flee").value, 10) || 35;
+  const chaseHp = parseInt(document.getElementById("lab-chase").value, 10) || 45;
+  const skillRange = parseInt(document.getElementById("lab-srange").value, 10) || 240;
+
+  out.innerHTML = `<div style="padding:14px;text-align:center;font-weight:900;color:#6d28d9;">⏳ 正在高速无动画运行批量蒙特卡洛实验，请稍候...</div>`;
+
+  setTimeout(() => {
+    const t0 = performance.now();
+    const rows = [];
+
+    if (mode === "single") {
+      // Test student's CURRENT workshop rules (or custom slider rules)!
+      const useWorkshop = document.getElementById("lab-use-ws")?.checked;
+      const rules = useWorkshop && state.playerRules && state.playerRules.length
+        ? state.playerRules
+        : compileChineseStrategy(`涨潮往中间跑，体力不到 ${fleeHp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
+      let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+      for (let r = 0; r < runs; r++) {
+        const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 20 });
+        sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
+      }
+      rows.push({
+        label: useWorkshop ? "我的工坊策略" : `逃${fleeHp}%/追${chaseHp}%`,
+        avgSurv: Number((sumSurv / runs).toFixed(1)),
+        avgRank: Number((sumRank / runs).toFixed(1)),
+        top3Rate: Number(((top3 / runs) * 100).toFixed(1)),
+        winRate: Number(((wins / runs) * 100).toFixed(1)),
+        avgKills: Number((sumKills / runs).toFixed(2)),
+        avgOrbs: Number((sumOrbs / runs).toFixed(1))
+      });
+    } else {
+      // Sweep fleeHp across 10%, 20%, 30%, 40%, 50%, 60% with identical seeds per threshold (paired control!)
+      const sweepVals = [10, 20, 30, 40, 50, 60];
+      const perPoint = Math.min(runs, 40); // keep UI responsive even at 100-run setting (6 * 40 = 240 matches < 1s!)
+      for (const hp of sweepVals) {
+        const rules = compileChineseStrategy(`涨潮往中间跑，体力不到 ${hp}% 绕边开溜，看到烤鸡优先抢，专挑体力不到 ${chaseHp}% 的追着拍，平时吃草莓长大`).rules;
+        let sumSurv = 0, sumRank = 0, wins = 0, top3 = 0, sumKills = 0, sumOrbs = 0;
+        for (let r = 0; r < perPoint; r++) {
+          const res = runHeadlessRoyaleTrial({ speciesId, rules, skillTrigger: "enemy_close", skillRange, biomeIdx, seed: baseSeed + r * 37, botProfile, totalWarriors: 20 });
+          sumSurv += res.surv; sumRank += res.rank; if (res.won) wins++; if (res.top3) top3++; sumKills += res.kills; sumOrbs += res.orbs;
+        }
+        rows.push({
+          label: `${hp}%`,
+          avgSurv: Number((sumSurv / perPoint).toFixed(1)),
+          avgRank: Number((sumRank / perPoint).toFixed(1)),
+          top3Rate: Number(((top3 / perPoint) * 100).toFixed(1)),
+          winRate: Number(((wins / perPoint) * 100).toFixed(1)),
+          avgKills: Number((sumKills / perPoint).toFixed(2)),
+          avgOrbs: Number((sumOrbs / perPoint).toFixed(1))
+        });
+      }
+    }
+
+    const elapsed = Math.round(performance.now() - t0);
+    const bestSurvRow = [...rows].sort((a, b) => b.avgSurv - a.avgSurv)[0];
+    const bestWinRow = [...rows].sort((a, b) => b.winRate - a.winRate)[0];
+
+    out.innerHTML = `
+      <div style="font-size:13.5px;font-weight:900;color:var(--mint-dark);margin-bottom:8px;">
+        ✅ 批量仿真完成（共 ${mode === "sweep" ? rows.length * Math.min(runs, 40) : runs} 场对局 · 耗时 ${elapsed}ms · 场地：${BIOMES[biomeIdx].icon} ${BIOMES[biomeIdx].name}）
+      </div>
+      ${rows.length > 1 ? buildLabSvgChart(rows) : ""}
+      <table style="width:100%;border-collapse:collapse;font-size:13.5px;text-align:center;margin-top:8px;background:#fff;border-radius:12px;overflow:hidden;">
+        <thead>
+          <tr style="background:#f5ead6;color:#5a4632;">
+            <th style="padding:7px;">实验组</th>
+            <th style="padding:7px;">平均存活</th>
+            <th style="padding:7px;">平均排名</th>
+            <th style="padding:7px;">前三率</th>
+            <th style="padding:7px;">夺冠率</th>
+            <th style="padding:7px;">场均食物</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr style="border-bottom:1px solid #f0e3ce;font-family:var(--mono);font-weight:800;">
+              <td style="padding:7px;font-family:inherit;font-weight:900;">${r.label}</td>
+              <td style="padding:7px;color:#0369a1;">${r.avgSurv}s</td>
+              <td style="padding:7px;">#${r.avgRank}</td>
+              <td style="padding:7px;color:#15803d;">${r.top3Rate}%</td>
+              <td style="padding:7px;color:#ea580c;">${r.winRate}%</td>
+              <td style="padding:7px;color:#7c3aed;">${r.avgOrbs}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div style="margin-top:10px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.65;color:#4c1d95;">
+        <b>🔬 科学思考讨论题：</b><br/>
+        1. 本次实验中，平均存活最长的是 <b>${bestSurvRow.label}</b>（${bestSurvRow.avgSurv}s），夺冠率最高的是 <b>${bestWinRow.label}</b>（${bestWinRow.winRate}%）——为什么两者有时<b>并不是同一个参数</b>？<br/>
+        2. 如果把实验次数从 10 次调到 100 次，结果波动会发生什么变化？（大数定律）<br/>
+        3. 换到「🌋 甜甜火山岛」或「❄️ 冰激凌雪原」再扫频一次，最优参数会漂移吗？
+      </div>
+    `;
+    sfx.win();
+  }, 30);
+}
+
+// -------------------------------------------------------------------------
+// 4. DARWINIAN GENETIC EVOLUTION LAB (True Selection + Crossover + Mutation!)
+// -------------------------------------------------------------------------
+const evoState = {
+  generation: 0,
+  biomeIdx: 0,
+  population: [], // 30 genomes: { id, speciesId, fleeHp, chaseHp, skillRange, aggressive, fitness }
+  history: []     // { gen, biomeIdx, avgFlee, avgChase, avgFit, bestFit, atkRatio, defRatio, balRatio }
+};
+
+function createRandomGenome(rng, idx) {
+  const pool = ANIMALS.filter(a => !a.secret);
+  return {
+    id: idx,
+    speciesId: pool[Math.floor(rng() * pool.length)].id,
+    fleeHp: Math.round(10 + rng() * 65),      // 10..75
+    chaseHp: Math.round(15 + rng() * 70),     // 15..85
+    skillRange: Math.round(140 + rng() * 220),// 140..360
+    kiteBias: rng() < 0.45,
+    fitness: 0
+  };
+}
+
+function genomeToRules(g) {
+  const combat = g.kiteBias ? "遇到对手边退边丢球放风筝" : `专挑体力不到 ${g.chaseHp}% 的追着拍`;
+  return compileChineseStrategy(`涨潮大圈来了往中间跑，体力不到 ${g.fleeHp}% 就绕边开溜，看到烤鸡优先抢，${combat}，平时吃草莓长大`).rules;
+}
+
+function classifyGenomeStyle(g) {
+  if (g.fleeHp <= 28 && g.chaseHp >= 50) return "atk";
+  if (g.fleeHp >= 46) return "def";
+  return "bal";
+}
+
+function initEvolutionPopulation(biomeIdx = 0) {
+  const rng = createRNG(202699 + Date.now() % 9999);
+  evoState.generation = 0;
+  evoState.biomeIdx = biomeIdx;
+  evoState.population = Array.from({ length: 30 }, (_, i) => createRandomGenome(rng, i));
+  evoState.history = [];
+  renderEvolutionLabUI();
+}
+
+function evaluateAndBreedOneGeneration() {
+  if (!evoState.population.length) initEvolutionPopulation(evoState.biomeIdx);
+  const gen = evoState.generation + 1;
+  const rng = createRNG(90000 + gen * 131 + evoState.biomeIdx * 17);
+
+  // Save current arena state cleanly
+  const saved = {
+    headless: state.headless, mode: state.mode, activeLevelBattle: state.activeLevelBattle,
+    biomeIdx: state.biomeIdx, running: state.running, paused: state.paused, matchOver: state.matchOver,
+    warriors: state.warriors, orbs: state.orbs, bullets: state.bullets,
+    eliminationsOrder: state.eliminationsOrder, time: state.time, maxMatchTime: state.maxMatchTime,
+    zone: state.zone, seed: state.seed, rng: state.rng
+  };
+
+  try {
+    state.headless = true;
+    state.mode = "royale";
+    state.activeLevelBattle = null;
+
+    // Evaluate all 30 genomes across 2 shared-arena tournament heats so fitness is statistically meaningful!
+    evoState.population.forEach(g => { g.fitness = 0; });
+    for (let heat = 0; heat < 2; heat++) {
+      resetArenaBase(50000 + gen * 101 + heat * 37, evoState.biomeIdx);
+      state.maxMatchTime = 130;
+      state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 55 };
+      state.warriors = evoState.population.map((g, idx) => {
+        const sp = getAnimal(g.speciesId);
+        return createWarrior(idx, 30, `G${gen}_${idx}`, sp.id, sp.stats, "", genomeToRules(g), {
+          isPlayer: false, skillTrigger: "enemy_close", skillRange: g.skillRange
+        });
+      });
+      for (let i = 0; i < Math.floor(42 * currentBiome().orbDensity); i++) spawnOrb(i < 6);
+      const dt = 1 / 25;
+      let steps = 0;
+      while (state.running && steps < 25 * 130) { stepSimulation(dt); steps++; }
+
+      const alive = state.warriors.filter(w => w.alive).sort((a, b) => (b.kills * 100 + b.hp) - (a.kills * 100 + a.hp));
+      const ranking = [...alive, ...[...state.eliminationsOrder].reverse()];
+      ranking.forEach((w, rIdx) => {
+        const g = evoState.population[w.id];
+        if (!g) return;
+        const surv = w.alive ? state.time : w.deathTime;
+        const rankScore = (30 - rIdx) * 3.5;
+        g.fitness += surv + rankScore + w.kills * 18 + (rIdx === 0 ? 35 : 0);
+      });
+    }
+
+    // Record generation stats BEFORE breeding
+    const pop = [...evoState.population].sort((a, b) => b.fitness - a.fitness);
+    const avgFlee = pop.reduce((s, g) => s + g.fleeHp, 0) / pop.length;
+    const avgChase = pop.reduce((s, g) => s + g.chaseHp, 0) / pop.length;
+    const avgFit = pop.reduce((s, g) => s + g.fitness, 0) / pop.length;
+    let atk = 0, def = 0, bal = 0;
+    pop.forEach(g => { const st = classifyGenomeStyle(g); if (st === "atk") atk++; else if (st === "def") def++; else bal++; });
+
+    evoState.generation = gen;
+    evoState.history.push({
+      gen,
+      biomeIdx: evoState.biomeIdx,
+      avgFlee: Number(avgFlee.toFixed(1)),
+      avgChase: Number(avgChase.toFixed(1)),
+      avgFit: Number(avgFit.toFixed(0)),
+      bestFit: Number(pop[0].fitness.toFixed(0)),
+      bestGenome: { ...pop[0] },
+      atkRatio: Math.round((atk / 30) * 100),
+      defRatio: Math.round((def / 30) * 100),
+      balRatio: Math.round((bal / 30) * 100)
+    });
+
+    // Selection (top 9 elites = 30%) + Crossover + Mutation (preserve diversity with 3 fresh random immigrants!)
+    const elites = pop.slice(0, 9);
+    const nextPop = elites.map((e, i) => ({ ...e, id: i, fitness: 0 }));
+    const pool = ANIMALS.filter(a => !a.secret);
+    while (nextPop.length < 27) {
+      const p1 = elites[Math.floor(rng() * elites.length)];
+      const p2 = elites[Math.floor(rng() * elites.length)];
+      const mutate = (v, step, lo, hi) => clamp(Math.round(v + (rng() < 0.35 ? (rng() * 2 - 1) * step : 0)), lo, hi);
+      nextPop.push({
+        id: nextPop.length,
+        speciesId: rng() < 0.12 ? pool[Math.floor(rng() * pool.length)].id : (rng() < 0.5 ? p1.speciesId : p2.speciesId),
+        fleeHp: mutate(rng() < 0.5 ? p1.fleeHp : p2.fleeHp, 12, 8, 80),
+        chaseHp: mutate(rng() < 0.5 ? p1.chaseHp : p2.chaseHp, 14, 10, 85),
+        skillRange: mutate(rng() < 0.5 ? p1.skillRange : p2.skillRange, 40, 120, 380),
+        kiteBias: rng() < 0.15 ? !p1.kiteBias : (rng() < 0.5 ? p1.kiteBias : p2.kiteBias),
+        fitness: 0
+      });
+    }
+    while (nextPop.length < 30) nextPop.push(createRandomGenome(rng, nextPop.length));
+    evoState.population = nextPop;
+  } finally {
+    Object.assign(state, saved);
+  }
+}
+
+function buildEvolutionChartSvg(history) {
+  if (!history.length) return `<div style="padding:18px;text-align:center;color:var(--muted);font-weight:800;">点击下方「▶ 演化 +1 代」或「⏩ 连跑 5 代」，观察 30 套随机策略如何通过筛选、交叉与变异自动进化！</div>`;
+  const W = 560, H = 175, padL = 36, padR = 16, padT = 22, padB = 26;
+  const n = history.length;
+  const xOf = (i) => n === 1 ? (W / 2) : padL + (i / (n - 1)) * (W - padL - padR);
+  const yOf = (val) => H - padB - (clamp(val, 0, 90) / 90) * (H - padT - padB);
+  const fleePts = history.map((h, i) => `${xOf(i).toFixed(1)},${yOf(h.avgFlee).toFixed(1)}`).join(" ");
+  const chasePts = history.map((h, i) => `${xOf(i).toFixed(1)},${yOf(h.avgChase).toFixed(1)}`).join(" ");
+  return `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-height:185px;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;">
+      ${[20, 40, 60, 80].map(v => `
+        <line x1="${padL}" y1="${yOf(v).toFixed(1)}" x2="${W - padR}" y2="${yOf(v).toFixed(1)}" stroke="#efe2ce" stroke-dasharray="4 3" />
+        <text x="${padL - 5}" y="${(yOf(v) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#8b7e78">${v}%</text>
+      `).join("")}
+      ${history.map((h, i) => (i > 0 && h.biomeIdx !== history[i - 1].biomeIdx) ? `
+        <line x1="${xOf(i).toFixed(1)}" y1="${padT}" x2="${xOf(i).toFixed(1)}" y2="${H - padB}" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 2" />
+        <text x="${xOf(i).toFixed(1)}" y="${padT - 5}" text-anchor="middle" font-size="10" font-weight="900" fill="#dc2626">环境突变!</text>
+      ` : "").join("")}
+      <polyline fill="none" stroke="#0284c7" stroke-width="3" points="${fleePts}" />
+      <polyline fill="none" stroke="#ea580c" stroke-width="3" points="${chasePts}" />
+      ${history.map((h, i) => `
+        <circle cx="${xOf(i).toFixed(1)}" cy="${yOf(h.avgFlee).toFixed(1)}" r="4" fill="#0284c7" />
+        <circle cx="${xOf(i).toFixed(1)}" cy="${yOf(h.avgChase).toFixed(1)}" r="4" fill="#ea580c" />
+        <text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#4a3d38">G${h.gen}</text>
+      `).join("")}
+      <text x="${padL}" y="14" font-size="11" font-weight="900" fill="#0284c7">● 种群平均逃跑血线(%)</text>
+      <text x="${padL + 160}" y="14" font-size="11" font-weight="900" fill="#ea580c">● 种群平均追击血线(%)</text>
+    </svg>
+  `;
+}
+
+function renderEvolutionLabUI() {
+  const area = document.getElementById("evo-lab-body");
+  if (!area) return;
+  const b = BIOMES[evoState.biomeIdx];
+  const latest = evoState.history[evoState.history.length - 1];
+  const first = evoState.history[0];
+  const champSp = latest ? getAnimal(latest.bestGenome.speciesId) : null;
+
+  area.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;padding:9px 12px;margin-bottom:10px;">
+      <span style="font-size:14px;font-weight:900;">🌍 当前演化环境：<b>${b.icon} ${b.name}</b>（已演化 <b>${evoState.generation}</b> 代）</span>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;">
+        ${BIOMES.map((bm, i) => `<button class="btn btn-sm ${i === evoState.biomeIdx ? "btn-green" : ""} evo-biome-btn" data-bi="${i}">${bm.icon} ${bm.name}</button>`).join("")}
+      </div>
+    </div>
+    ${buildEvolutionChartSvg(evoState.history)}
+    ${latest ? `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;">
+        <div class="award-tile"><div class="num" style="color:#0284c7;">${latest.avgFlee}%</div><div class="lbl">平均逃跑线 (G1:${first.avgFlee}%)</div></div>
+        <div class="award-tile"><div class="num" style="color:#ea580c;">${latest.avgChase}%</div><div class="lbl">平均追击线 (G1:${first.avgChase}%)</div></div>
+        <div class="award-tile"><div class="num" style="color:#15803d;">${latest.bestFit}</div><div class="lbl">当代最高适应度</div></div>
+        <div class="award-tile"><div class="num" style="color:#7c3aed;">${latest.atkRatio}/${latest.balRatio}/${latest.defRatio}%</div><div class="lbl">攻 / 均 / 防 占比</div></div>
+      </div>
+      <div style="margin-top:10px;background:#ecfdf5;border:1.5px solid #86efac;border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:800;color:#14532d;">
+        🏆 第 ${latest.gen} 代适应度冠军基因：${champSp.emoji} ${champSp.name} · 逃跑血线 <b>${latest.bestGenome.fleeHp}%</b> · 追击线 <b>${latest.bestGenome.chaseHp}%</b> · 技能距离 <b>${latest.bestGenome.skillRange}px</b> · ${latest.bestGenome.kiteBias ? "远程放风筝" : "残血收割"}
+      </div>
+      <div style="margin-top:8px;font-size:12.8px;color:#5b4b45;line-height:1.55;">
+        💡 <b>实验建议：</b>先在「🌿 阳光草坪」连跑 5~10 代，再突然点上方按钮切换到「🌋 甜甜火山岛」继续跑 5 代，观察曲线如何发生剧烈转向——这就是真正的<b>达尔文自然选择（选择 + 遗传 + 变异 + 环境突变）</b>！
+      </div>
+    ` : ""}
+  `;
+
+  area.querySelectorAll(".evo-biome-btn").forEach(btn => {
+    btn.onclick = () => {
+      evoState.biomeIdx = parseInt(btn.dataset.bi, 10);
+      renderEvolutionLabUI();
+      sfx.boing();
+    };
+  });
+}
+
+function openEvolutionLabModal() {
+  if (!evoState.population.length) initEvolutionPopulation(state.biomeIdx);
+  renderEvolutionLabUI();
+  document.getElementById("evo-modal").classList.add("open");
+}
+
+function runEvoSteps(count = 1) {
+  const btn = document.getElementById("btn-evo-step5");
+  if (btn) btn.disabled = true;
+  setTimeout(() => {
+    for (let i = 0; i < count; i++) evaluateAndBreedOneGeneration();
+    renderEvolutionLabUI();
+    if (btn) btn.disabled = false;
+    sfx.win();
+  }, 20);
+}
+
+// -------------------------------------------------------------------------
+// 5. WIRE ALL NEW LABS & DEBUGGER CONTROLS ON LOAD
+// -------------------------------------------------------------------------
+(function bindAdvancedLabControls() {
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("tab-ws-text", () => setWorkshopEditorMode("text"));
+  on("tab-ws-blocks", () => setWorkshopEditorMode("blocks"));
+  on("btn-ws-add-block", () => {
+    blockDraftRules.splice(Math.max(0, blockDraftRules.length - 1), 0, {
+      id: `blk_${Date.now()}`,
+      c1Type: "enemies_near_gte", c1Val: 2,
+      useAnd: false, c2Type: "hp_below", c2Val: 50,
+      actType: "flee_enemy"
+    });
+    syncBlocksToPlayerRules(); renderBlockEditor(); sfx.boing();
+  });
+
+  // Arena Step Debugger
+  on("btn-debug-toggle", () => toggleDebugDrawer());
+  on("btn-debug-step", () => stepArenaOnce());
+  on("btn-debug-close", () => toggleDebugDrawer(false));
+
+  // Strategy Lab Modal
+  on("btn-open-lab", openStrategyLabModal);
+  on("btn-ws-open-lab", openStrategyLabModal);
+  on("btn-lab-close", () => document.getElementById("lab-modal").classList.remove("open"));
+  on("btn-lab-run-single", () => runStrategyLabExperiment("single"));
+  on("btn-lab-run-sweep", () => runStrategyLabExperiment("sweep"));
+
+  // Genetic Evolution Modal
+  on("btn-open-evo", openEvolutionLabModal);
+  on("btn-ws-open-evo", openEvolutionLabModal);
+  on("btn-evo-close", () => document.getElementById("evo-modal").classList.remove("open"));
+  on("btn-evo-reset", () => { initEvolutionPopulation(evoState.biomeIdx); sfx.boing(); });
+  on("btn-evo-step1", () => runEvoSteps(1));
+  on("btn-evo-step5", () => runEvoSteps(5));
+})();
 
 
 // ==== platform-session.js ====
