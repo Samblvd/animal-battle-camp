@@ -121,14 +121,16 @@
         <div class="focus-card">
           <div class="stage-head">
             <span class="stage-tag">🧪 自由驯兽工坊</span>
-            <h2 id="ws-title">自由组合你的已解锁积木，冲击 30 兽冠军！🏆</h2>
+            <h2 id="ws-title">自由组合你的已解锁积木，冲击全班大乱斗冠军！🏆</h2>
           </div>
+          <div id="ws-guide-box" style="display:none;background:linear-gradient(135deg,#ecfdf5,#fffbeb);border:2px solid #86efac;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.65;margin-bottom:10px;text-align:left;"></div>
 
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
             <button class="btn btn-sm btn-green" id="tab-ws-text">✍️ 中文策略输入（支持10类高阶条件）</button>
             <button class="btn btn-sm" id="tab-ws-blocks">🧩 积木式编程（Scratch 拖序调参 · 零AI依赖）</button>
-            <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室 (100场统计)</button>
+            <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室</button>
             <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
+            <button class="btn btn-sm" id="btn-ws-guide">❓ 工坊教程</button>
           </div>
 
           <div class="lab-grid">
@@ -305,8 +307,12 @@
     <div class="modal" style="max-width:780px;text-align:left;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="font-size:21px;">🧪 AI 策略实验室 · 批量蒙特卡洛仿真</h3>
-        <button class="btn btn-sm" id="btn-lab-close">✕ 关闭</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm btn-sky" id="btn-lab-guide">❓ 玩法教程</button>
+          <button class="btn btn-sm" id="btn-lab-close">✕ 关闭</button>
+        </div>
       </div>
+      <div id="lab-guide-box" style="display:none;background:linear-gradient(135deg,#eef2ff,#fffbeb);border:2px solid #a5b4fc;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.65;"></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;background:#fffaf1;border:2px solid #ecd9be;border-radius:14px;padding:11px;font-size:13.5px;font-weight:800;">
         <label>动物种类<select id="lab-species" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;"></select></label>
         <label>实验环境<select id="lab-biome" style="width:100%;margin-top:4px;padding:5px;border-radius:8px;border:1.5px solid #d6c3a5;"></select></label>
@@ -345,8 +351,12 @@
     <div class="modal" style="max-width:780px;text-align:left;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="font-size:21px;">🧬 AI 种群演化实验室 · 遗传算法与自然选择</h3>
-        <button class="btn btn-sm" id="btn-evo-close">✕ 关闭</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button class="btn btn-sm btn-sky" id="btn-evo-guide">❓ 玩法教程</button>
+          <button class="btn btn-sm" id="btn-evo-close">✕ 关闭</button>
+        </div>
       </div>
+      <div id="evo-guide-box" style="display:none;background:linear-gradient(135deg,#f5f3ff,#ecfdf5);border:2px solid #c4b5fd;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.65;"></div>
       <div style="font-size:13px;font-weight:800;color:#5b4b45;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:11px;padding:8px 12px;">
         流程：随机生成 30 套策略基因 → 自动多轮竞速测适应度 → 保留前 30% 精英 → 基因交叉 + 随机变异 + 少量新移民 → 生成下一代种群！
       </div>

@@ -6,6 +6,7 @@ const state = {
   currentLevelId: 1,
   completedLevels: [], // array of level IDs [1, 2, ...]
   seenChapterLessons: [], // array of chapter IDs [1..6] whose 30s intro was shown
+  seenLabGuides: [],      // array of unlocked lab keys ["workshop", "lab", "evo"] whose 30s tutorial was dismissed
   view: "level",       // "level" | "arena" | "workshop" | "award"
   mode: "level_battle",// "level_battle" | "warmup" | "royale"
   activeLevelBattle: null,

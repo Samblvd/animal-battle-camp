@@ -44,6 +44,7 @@ function resetInMemoryProfile() {
     currentLevelId: 1,
     completedLevels: [],
     seenChapterLessons: [],
+    seenLabGuides: [],
     playerName: "干饭大橘",
     selectedAnimalId: "cat",
     playerStats: { ...getAnimal("cat").stats },

@@ -4,6 +4,78 @@
 // =========================================================================
 
 // -------------------------------------------------------------------------
+// 0. 30-SECOND ONBOARDING TUTORIALS FOR UNLOCKED ADVANCED MODULES
+// -------------------------------------------------------------------------
+const LAB_GUIDES = {
+  workshop: {
+    boxId: "ws-guide-box",
+    title: "🎉 恭喜毕业解锁【自由驯兽工坊】！30 秒上手指南：",
+    steps: [
+      { icon: "1️⃣", head: "双模式编策略", body: "可切换「✍️ 中文策略（支持开局时间/敌人数/决赛圈等 10 类高阶条件）」或「🧩 积木式编程（下拉选条件 + 复合 AND + 调顺序，零 AI 依赖）」。" },
+      { icon: "2️⃣", head: "用单步调试抓 Bug", body: "进 6 兽热身或大乱斗时，随时点底栏「🐛 单步调试 / ⏭ 单步 +0.2s」，能实时透视每条规则是被执行还是被前一条截断！" },
+      { icon: "3️⃣", head: "换隐藏彩蛋 + 全班开赛", body: "点「🐾 换一只宠物」可体验刚解锁的 6 只隐藏角色（皮卡丘/奥特曼等），调好后点「📤 提交进全班大战」准备 40 人同步决战！" }
+    ],
+    cta: "✅ 我懂了，开始打造我的冠军 AI！"
+  },
+  lab: {
+    boxId: "lab-guide-box",
+    title: "🔬 欢迎解锁【AI 策略实验室】！科学家 3 步做批量对照实验：",
+    steps: [
+      { icon: "1️⃣", head: "锁定对照变量", body: "先选定动物、实验场地与每组次数（推荐先选 <b>10 次</b>快速看趋势，再改 <b>30 / 100 次</b>验证大数定律）。" },
+      { icon: "2️⃣", head: "一键扫频对比", body: "点橙色「📊 一键扫频对比」，系统会自动用同一批随机种子同时测试 10%~60% 逃跑血线，直接生成柱线对比图！" },
+      { icon: "3️⃣", head: "检验自己的积木策略", body: "勾选「单组测试直接使用我当前工坊的积木/策略规则」再点「▶ 运行当前配置 N 场」，用统计数据看你的创意打法到底有多强！" }
+    ],
+    cta: "🚀 明白了，开始跑我的第一组科学实验！"
+  },
+  evo: {
+    boxId: "evo-guide-box",
+    title: "🧬 欢迎解锁【AI 种群演化实验室】！3 步亲眼见证达尔文自然选择：",
+    steps: [
+      { icon: "1️⃣", head: "随机第 0 代起源", body: "一开始系统随机生成 30 只基因完全不同的萌兽（逃跑线、追击线、技能距离、流派全随机）。" },
+      { icon: "2️⃣", head: "多代优胜劣汰", body: "点击「⏩ 连续演化 +5 代！」，每代自动打 2 轮淘汰后 70%，只留前 30% 精英繁殖并随机变异——看上方曲线如何自动向最优参数收敛！" },
+      { icon: "3️⃣", head: "制造生态突变！", body: "演化到第 5~10 代时，突然点上方场地按钮切到「🌋 甜甜火山岛」或「❄️ 冰激凌雪原」再跑 5 代，观察红虚线「环境突变」后种群如何重新适应！" }
+    ],
+    cta: "🧬 明白了，启动自然选择演化！"
+  }
+};
+
+function showLabGuide(key, forceShow = false) {
+  const g = LAB_GUIDES[key];
+  if (!g) return;
+  const box = document.getElementById(g.boxId);
+  if (!box) return;
+  state.seenLabGuides = Array.isArray(state.seenLabGuides) ? state.seenLabGuides : [];
+  if (!forceShow && state.seenLabGuides.includes(key)) {
+    box.style.display = "none";
+    return;
+  }
+  box.style.display = "block";
+  box.innerHTML = `
+    <div style="font-weight:900;font-size:15px;color:#4c1d95;margin-bottom:8px;">${g.title}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:10px;">
+      ${g.steps.map(s => `
+        <div style="background:rgba(255,255,255,0.88);border:1.5px solid #e2d8f0;border-radius:11px;padding:8px 10px;">
+          <div style="font-weight:900;color:#2b2122;margin-bottom:3px;">${s.icon} ${s.head}</div>
+          <div style="font-size:12.6px;color:#524642;line-height:1.5;">${s.body}</div>
+        </div>
+      `).join("")}
+    </div>
+    <div style="text-align:right;">
+      <button class="btn btn-sm btn-green" id="btn-dismiss-guide-${key}">${g.cta}</button>
+    </div>
+  `;
+  const dismissBtn = document.getElementById(`btn-dismiss-guide-${key}`);
+  if (dismissBtn) {
+    dismissBtn.onclick = () => {
+      if (!state.seenLabGuides.includes(key)) state.seenLabGuides.push(key);
+      box.style.display = "none";
+      saveProgress();
+      sfx.eat(true);
+    };
+  }
+}
+
+// -------------------------------------------------------------------------
 // 1. SCRATCH / GLADIABOTS VISUAL BLOCK RULE EDITOR (Zero AI Dependency)
 // -------------------------------------------------------------------------
 let workshopEditorMode = "text"; // "text" | "blocks"
@@ -377,6 +449,7 @@ function openStrategyLabModal() {
     bioSel.value = String(state.biomeIdx);
   }
   modal.classList.add("open");
+  showLabGuide("lab", false);
 }
 
 function buildLabSvgChart(rows) {
@@ -750,6 +823,7 @@ function openEvolutionLabModal() {
   if (!evoState.population.length) initEvolutionPopulation(state.biomeIdx);
   renderEvolutionLabUI();
   document.getElementById("evo-modal").classList.add("open");
+  showLabGuide("evo", false);
 }
 
 function runEvoSteps(count = 1) {
@@ -788,6 +862,7 @@ function runEvoSteps(count = 1) {
   // Strategy Lab Modal
   on("btn-open-lab", openStrategyLabModal);
   on("btn-ws-open-lab", openStrategyLabModal);
+  on("btn-lab-guide", () => { showLabGuide("lab", true); sfx.boing(); });
   on("btn-lab-close", () => document.getElementById("lab-modal").classList.remove("open"));
   on("btn-lab-run-single", () => runStrategyLabExperiment("single"));
   on("btn-lab-run-sweep", () => runStrategyLabExperiment("sweep"));
@@ -795,8 +870,12 @@ function runEvoSteps(count = 1) {
   // Genetic Evolution Modal
   on("btn-open-evo", openEvolutionLabModal);
   on("btn-ws-open-evo", openEvolutionLabModal);
+  on("btn-evo-guide", () => { showLabGuide("evo", true); sfx.boing(); });
   on("btn-evo-close", () => document.getElementById("evo-modal").classList.remove("open"));
   on("btn-evo-reset", () => { initEvolutionPopulation(evoState.biomeIdx); sfx.boing(); });
   on("btn-evo-step1", () => runEvoSteps(1));
   on("btn-evo-step5", () => runEvoSteps(5));
+
+  // Workshop guide button
+  on("btn-ws-guide", () => { showLabGuide("workshop", true); sfx.boing(); });
 })();

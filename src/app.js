@@ -574,6 +574,7 @@ function saveProgress() {
         currentLevelId: state.currentLevelId,
         completedLevels: state.completedLevels,
         seenChapterLessons: state.seenChapterLessons,
+        seenLabGuides: state.seenLabGuides || [],
         playerName: state.playerName,
         selectedAnimalId: state.selectedAnimalId,
         playerStrategyText: state.playerStrategyText,
@@ -598,6 +599,7 @@ function loadProgress() {
     if (d.currentLevelId) state.currentLevelId = clamp(d.currentLevelId, 1, 30);
     if (Array.isArray(d.completedLevels)) state.completedLevels = d.completedLevels;
     if (Array.isArray(d.seenChapterLessons)) state.seenChapterLessons = d.seenChapterLessons;
+    if (Array.isArray(d.seenLabGuides)) state.seenLabGuides = d.seenLabGuides;
     if (d.playerName) state.playerName = d.playerName;
     if (d.selectedAnimalId) {
       state.selectedAnimalId = d.selectedAnimalId;
@@ -1652,6 +1654,7 @@ function finishMatch(winner, earlyExit = false) {
 // =========================================================================
 function openWorkshop() {
   switchView("workshop");
+  if (typeof showLabGuide === "function") showLabGuide("workshop", false);
   const sp = getAnimal(state.selectedAnimalId);
   document.getElementById("ws-title").textContent = `自由驯兽工坊 · ${sp.emoji} ${state.playerName}`;
   document.getElementById("ws-skill-title").textContent = `${sp.skill.icon} 绝招「${sp.skill.name}」触发条件：`;
