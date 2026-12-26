@@ -500,9 +500,38 @@ function renderArenaCanvas(canvas, ctx) {
 
   // Sort non-player animals by Y, and ALWAYS draw the player LAST (on top of everyone!)
   const otherAlive = state.warriors.filter(w => w.alive && !w.isPlayer).sort((a, b) => a.y - b.y);
-  for (const w of otherAlive) drawArenaWarrior(ctx, w);
+  for (const w of otherAlive) {
+    if (state.suddenDeathBerserk) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.85)"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(w.x, w.y, w.radius + 9 + Math.sin(state.time * 14) * 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    drawArenaWarrior(ctx, w);
+  }
   const playerAlive = state.warriors.find(w => w.alive && w.isPlayer);
-  if (playerAlive) drawArenaWarrior(ctx, playerAlive);
+  if (playerAlive) {
+    if (state.suddenDeathBerserk) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.9)"; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.arc(playerAlive.x, playerAlive.y, playerAlive.radius + 10 + Math.sin(state.time * 14) * 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    drawArenaWarrior(ctx, playerAlive);
+  }
+
+  if (state.suddenDeathBerserk) {
+    const pulseA = 0.22 + Math.abs(Math.sin(state.time * 6)) * 0.22;
+    ctx.save();
+    ctx.strokeStyle = `rgba(220, 38, 38, ${pulseA.toFixed(2)})`;
+    ctx.lineWidth = 24;
+    ctx.strokeRect(12, 12, WORLD_W - 24, WORLD_H - 24);
+    ctx.fillStyle = "rgba(185, 28, 28, 0.88)";
+    ctx.beginPath(); ctx.roundRect(WORLD_W / 2 - 210, 14, 420, 38, 19); ctx.fill();
+    ctx.fillStyle = "#fef08a"; ctx.font = "900 18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("🔥 终局狂暴模式 · 全员攻击力 ×10 倍！", WORLD_W / 2, 33);
+    ctx.restore();
+  }
 
   if (b.fogOverlay) {
     const pl = state.warriors.find(w => w.isPlayer && w.alive);

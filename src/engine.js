@@ -39,6 +39,7 @@ const state = {
   inspectedId: null,
   bannerTimer: null,
   matchOver: false,
+  suddenDeathBerserk: false,
   eliminationsOrder: [],
   previewBounce: 0,
 
@@ -111,6 +112,7 @@ function withSavedSimulationState(fn) {
     running: state.running,
     paused: state.paused,
     matchOver: state.matchOver,
+    suddenDeathBerserk: state.suddenDeathBerserk,
     warriors: state.warriors,
     orbs: state.orbs,
     bullets: state.bullets,
@@ -221,7 +223,8 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
 
   const sp = getAnimal(w.speciesId), b = currentBiome(), tier = getTier(w.xp);
   const hpPct = (w.hp / w.maxHp) * 100;
-  const baseDmg = (7 + w.stats.atk * 1.75) * tier.dmgMul * b.dmgMul;
+  const berserkMul = state.suddenDeathBerserk ? 10 : 1;
+  const baseDmg = (7 + w.stats.atk * 1.75) * tier.dmgMul * b.dmgMul * berserkMul;
   const isSpam = w.skillTrigger === "spam";
   let effective = false;
 
@@ -599,7 +602,7 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   w.fireCd -= dt;
   if (fireTarget && w.fireCd <= 0 && w.stealthT <= 0) {
     const sp = getAnimal(w.speciesId), tier = getTier(w.xp);
-    const dmg = (7 + w.stats.atk * 1.75) * tier.dmgMul * b.dmgMul * (w.rageT > 0 ? 1.4 : 1);
+    const dmg = (7 + w.stats.atk * 1.75) * tier.dmgMul * b.dmgMul * (w.rageT > 0 ? 1.4 : 1) * (state.suddenDeathBerserk ? 10 : 1);
     const bSpd = 350 + w.stats.vis * 22;
     const leadT = clamp(dist(w, fireTarget) / bSpd, 0, 0.32);
     const ang = Math.atan2(fireTarget.y + fireTarget.vy * leadT * 0.5 - w.y, fireTarget.x + fireTarget.vx * leadT * 0.5 - w.x) + rand(-0.04, 0.04);
@@ -680,6 +683,17 @@ function stepSimulation(dt) {
   state.time += dt;
   state.shake = Math.max(0, state.shake - dt * 24);
   const alive = state.warriors.filter(w => w.alive);
+
+  // Sudden-Death Berserk Mode: when <=3 warriors remain in Royale/Warmup (started with >3), ATK becomes 10x!
+  if ((state.mode === "royale" || state.mode === "warmup") && state.warriors.length > 3 && alive.length <= 3 && alive.length > 1 && !state.suddenDeathBerserk) {
+    state.suddenDeathBerserk = true;
+    if (!state.headless) {
+      state.shake = Math.max(state.shake, 14);
+      if (typeof sfx !== "undefined") sfx.win();
+      if (typeof addFeed === "function") addFeed("🔥 <b>终局狂暴模式开启！</b>仅剩 ≤3 人，全员攻击力暴涨 <b>10 倍</b>！", "kill");
+      if (typeof showBanner === "function") showBanner("🔥 终局狂暴模式！仅剩 ≤3 人 · 全员攻击力 ×10 倍！", "danger");
+    }
+  }
 
   if (state.mode === "level_battle") {
     if (bKind === "drowning_cat") {
@@ -822,7 +836,7 @@ function stepSimulation(dt) {
 function resetArenaBase(seed, biomeIdx) {
   state.seed = seed; state.rng = createRNG(seed); state.biomeIdx = biomeIdx;
   generateDecos();
-  state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.shake = 0; state.speedMul = 1;
+  state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.suddenDeathBerserk = false; state.shake = 0; state.speedMul = 1;
   state.orbs = []; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
   state.feed = []; state.eliminationsOrder = []; state.inspectedId = null;
 }
