@@ -725,8 +725,16 @@ function stepSimulation(dt) {
     evaluateAndSteer(w, dt, alive);
     const applyStorm = !(b.noStorm && state.mode !== "level_battle");
     if (applyStorm && Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
-      const mul = bKind === "drowning_cat" ? 6.2 : (bKind === "beach_survive" ? 4.8 : (bKind === "six_top3" || bKind === "ten_grad_exam" ? 5.2 : 1));
-      const sd = (7 + (state.time > 95 ? 14 : (state.time > 60 ? 5 : 0))) * b.stormDmgMul * mul * dt;
+      let sd;
+      if (state.mode === "level_battle") {
+        const mul = bKind === "drowning_cat" ? 6.2 : (bKind === "beach_survive" ? 4.8 : (bKind === "six_top3" || bKind === "ten_grad_exam" ? 5.2 : 1.8));
+        sd = (7 + (state.time > 95 ? 14 : (state.time > 60 ? 5 : 0))) * b.stormDmgMul * mul * dt;
+      } else {
+        // Royale / Warmup: lethal flat + % maxHp storm drain so even high-level Lv.10+ giants cannot camp outside!
+        const flatDps = state.time > 90 ? 65 : (state.time > 55 ? 38 : 22);
+        const pctDps = state.time > 90 ? 0.16 : (state.time > 55 ? 0.10 : 0.06);
+        sd = (flatDps + w.maxHp * pctDps) * b.stormDmgMul * dt;
+      }
       w.hp -= sd; w.stormDamageTaken += sd; w.lastHitTime = state.time;
       if (w.hp <= 0) eliminateWarrior(w, null);
     }
