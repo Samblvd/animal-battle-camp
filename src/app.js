@@ -511,11 +511,18 @@ async function openTeacherDashboard(silent = false) {
       </div>
     ` : "";
     const nowStr = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    const notSubmitted = students.filter(s => !s.submittedToRoster);
+    const notSubBanner = notSubmitted.length ? `
+      <div style="margin-bottom:8px;padding:7px 11px;background:#fffbeb;border:1.5px solid #fde68a;border-radius:11px;font-size:12.5px;color:#92400e;font-weight:800;">
+        📋 尚未点「提交参战」的同学（${notSubmitted.length} 人，开新一轮仍会自动带上其最新存档）：${notSubmitted.map(s => escapeHtml(s.studentName || s.playerName)).join("、")}
+      </div>
+    ` : `<div style="margin-bottom:8px;padding:6px 11px;background:#ecfdf5;border:1.5px solid #86efac;border-radius:11px;font-size:12.5px;color:#166534;font-weight:800;">✅ 已录入的 ${students.length} 位同学已全部主动提交参战作品！</div>`;
     body.innerHTML = `
-      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:900;color:var(--mint-dark);">
-        <span>全班已参与：${students.length} 人 · 已提交参战萌兽：${rosterCount} 只（支持最多 40 人同场）</span>
+      <div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:900;color:var(--mint-dark);">
+        <span>本班已录入：${students.length} 人（开赛全员自动上场）· 已主动提交：${rosterCount} 只</span>
         <span style="font-size:12px;color:var(--muted);font-family:var(--mono);">● 自动每 6 秒刷新 · ${nowStr}</span>
       </div>
+      ${notSubBanner}
       ${failBarHtml}
       ${students.map(s => {
         const sp = getAnimal(s.selectedAnimalId);

@@ -378,19 +378,28 @@ const server = http.createServer(async (req, res) => {
         for (const f of files) {
           if (!f.endsWith(".json")) continue;
           const s = await readJsonSafe(path.join(STUDENTS_DIR, f), null);
-          if (!s || !s.userKey || mergedByKey.has(s.userKey)) continue;
-          mergedByKey.set(s.userKey, {
-            userKey: s.userKey,
-            studentName: String(s.studentName || "同学").slice(0, 24),
-            petName: String(s.playerName || s.studentName || "萌兽").slice(0, 14),
-            speciesId: String(s.selectedAnimalId || "cat").slice(0, 20),
-            strategyText: String(s.playerStrategyText || "").slice(0, 500),
-            compiledRules: sanitizeCompiledRules(s.playerRules),
-            skillTrigger: String(s.playerSkillTrigger || "hp_65").slice(0, 20),
-            skillRange: Number.isFinite(Number(s.playerSkillRange)) ? Math.round(Number(s.playerSkillRange)) : null,
-            completedCount: Array.isArray(s.completedLevels) ? s.completedLevels.length : 0,
-            autoIncluded: true
-          });
+          if (!s || !s.userKey) continue;
+          const existing = mergedByKey.get(s.userKey);
+          const sRules = sanitizeCompiledRules(s.playerRules);
+          const sStrat = String(s.playerStrategyText || "").slice(0, 500);
+          const sUpdatedMs = Date.parse(s.updatedAt || "") || 0;
+          const rSubMs = existing ? (Date.parse(existing.submittedAt || "") || 0) : 0;
+          const hasNewerProgress = Boolean(existing && sUpdatedMs > rSubMs + 1000 && ((sRules && sRules.length > 0) || sStrat.trim()));
+          if (!existing || hasNewerProgress) {
+            mergedByKey.set(s.userKey, {
+              userKey: s.userKey,
+              studentName: String(s.studentName || existing?.studentName || "同学").slice(0, 24),
+              petName: String(s.playerName || existing?.petName || s.studentName || "萌兽").slice(0, 14),
+              speciesId: String(s.selectedAnimalId || existing?.speciesId || "cat").slice(0, 20),
+              strategyText: sStrat || existing?.strategyText || "",
+              compiledRules: (sRules && sRules.length > 0) ? sRules : (existing?.compiledRules || null),
+              skillTrigger: String(s.playerSkillTrigger || existing?.skillTrigger || "hp_65").slice(0, 20),
+              skillRange: Number.isFinite(Number(s.playerSkillRange)) ? Math.round(Number(s.playerSkillRange)) : (existing?.skillRange ?? null),
+              completedCount: Array.isArray(s.completedLevels) ? s.completedLevels.length : (existing?.completedCount || 0),
+              submittedAt: existing?.submittedAt || null,
+              autoIncluded: !existing
+            });
+          }
         }
       } catch {}
       return [...mergedByKey.values()]
