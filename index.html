@@ -2562,6 +2562,8 @@ const state = {
   zone: { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 },
   warriors: [],
   orbs: [],
+  powerups: [],
+  powerupTimer: 4,
   bullets: [],
   particles: [],
   floatTexts: [],
@@ -2647,6 +2649,8 @@ function withSavedSimulationState(fn) {
     suddenDeathBerserk: state.suddenDeathBerserk,
     warriors: state.warriors,
     orbs: state.orbs,
+    powerups: state.powerups,
+    powerupTimer: state.powerupTimer,
     bullets: state.bullets,
     eliminationsOrder: state.eliminationsOrder,
     time: state.time,
@@ -2659,6 +2663,73 @@ function withSavedSimulationState(fn) {
     return fn();
   } finally {
     Object.assign(state, saved);
+  }
+}
+
+const RANDOM_POWERUPS = [
+  { id: "speed",  icon: "⚡", name: "闪电鞋",   color: "#f59e0b", desc: "极速狂飙 4.5 秒" },
+  { id: "shield", icon: "🛡️", name: "金钟罩",   color: "#0ea5e9", desc: "护盾减伤 + 回血 20%" },
+  { id: "rage",   icon: "🌶️", name: "超级辣椒", color: "#ef4444", desc: "喷火暴走 5 秒" },
+  { id: "magnet", icon: "🧲", name: "吸星大法", color: "#8b5cf6", desc: "吸光周围全部零食" },
+  { id: "bomb",   icon: "💣", name: "烟花炸弹", color: "#ec4899", desc: "炸飞重伤周围敌人" }
+];
+
+function spawnRandomPowerup() {
+  const b = currentBiome();
+  const pick = RANDOM_POWERUPS[Math.floor(state.rng() * RANDOM_POWERUPS.length)];
+  const a = rand(0, Math.PI * 2);
+  const maxR = Math.min(b.noStorm ? 560 : Math.max(80, state.zone.radius * 0.78), 560);
+  const r = Math.sqrt(state.rng()) * maxR;
+  state.powerups.push({
+    ...pick,
+    x: clamp(state.zone.x + Math.cos(a) * r, 70, WORLD_W - 70),
+    y: clamp(state.zone.y + Math.sin(a) * r, 70, WORLD_H - 70),
+    radius: 17,
+    pulse: rand(0, Math.PI * 2),
+    life: 24
+  });
+}
+
+function applyRandomPowerup(w, pu, alive) {
+  const b = currentBiome(), tier = getTier(w.xp);
+  if (pu.id === "speed") {
+    w.speedBoostT = Math.max(w.speedBoostT, 4.5);
+    addSkillWave(w.x, w.y, 90, pu.color);
+  } else if (pu.id === "shield") {
+    w.shieldT = Math.max(w.shieldT, 4.5);
+    w.hp = Math.min(w.maxHp, w.hp + Math.round(w.maxHp * 0.22));
+    addSkillWave(w.x, w.y, 95, pu.color);
+  } else if (pu.id === "rage") {
+    w.rageT = Math.max(w.rageT, 5.0);
+    w.speedBoostT = Math.max(w.speedBoostT, 2.5);
+    addSkillWave(w.x, w.y, 110, pu.color);
+  } else if (pu.id === "magnet") {
+    addSkillWave(w.x, w.y, 260, pu.color);
+    for (const orb of state.orbs) {
+      if (dist(w, orb) < 420) {
+        orb.x = w.x + (orb.x - w.x) * 0.08;
+        orb.y = w.y + (orb.y - w.y) * 0.08;
+      }
+    }
+  } else if (pu.id === "bomb") {
+    const boomDmg = (42 + w.stats.atk * 4) * tier.dmgMul * b.dmgMul * (state.suddenDeathBerserk ? 4 : 1);
+    addSkillWave(w.x, w.y, 240, pu.color);
+    if (!state.headless) state.shake = Math.max(state.shake, 11);
+    for (const o of alive) {
+      if (o.id === w.id || !o.alive) continue;
+      if (dist(w, o) < 240) {
+        const ang = Math.atan2(o.y - w.y, o.x - w.x);
+        o.vx += Math.cos(ang) * 480; o.vy += Math.sin(ang) * 480;
+        o.hp -= boomDmg; o.hitFlash = 1; o.lastHitTime = state.time; w.damageDealt += boomDmg;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+  }
+  if (!state.headless) {
+    spawnParticles(pu.x, pu.y, [pu.color, "#ffd166", "#ffffff"], 18, 180);
+    addFloatText(w.x, w.y - w.radius - 22, `${pu.icon} ${pu.name}!`, pu.color);
+    if (typeof addFeed === "function") addFeed(`🎁 <b>${w.name}</b> 捡到了 ${pu.icon}<b>${pu.name}</b>（${pu.desc}）！`, w.isPlayer ? "player" : "evo");
+    if (w.isPlayer) sfx.boing();
   }
 }
 
@@ -3264,6 +3335,13 @@ function stepSimulation(dt) {
     }
     const targetOrbs = (!isNoStormNow && alive.length <= 3) ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
     if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < (b.superOrbProb || 0.16));
+
+    // Spawn fun deterministic random power-up items in Royale & Warmup!
+    state.powerupTimer -= dt;
+    if (state.powerupTimer <= 0 && state.powerups.length < 3 && alive.length >= 2) {
+      spawnRandomPowerup();
+      state.powerupTimer = rand(5.5, 8.5);
+    }
   }
 
   for (const w of alive) {
@@ -3309,6 +3387,21 @@ function stepSimulation(dt) {
       }
     }
     if (eaten) state.orbs.splice(i, 1);
+  }
+
+  for (let i = state.powerups.length - 1; i >= 0; i--) {
+    const pu = state.powerups[i];
+    pu.pulse += dt * 5.2;
+    pu.life -= dt;
+    let taken = false;
+    for (const w of alive) {
+      if (!w.alive) continue;
+      if (dist(w, pu) < w.radius + pu.radius + 6) {
+        applyRandomPowerup(w, pu, alive);
+        taken = true; break;
+      }
+    }
+    if (taken || pu.life <= 0) state.powerups.splice(i, 1);
   }
 
   const byId = new Map(state.warriors.map(w => [w.id, w]));
@@ -3369,7 +3462,7 @@ function resetArenaBase(seed, biomeIdx) {
   state.seed = seed; state.rng = createRNG(seed); state.biomeIdx = biomeIdx;
   generateDecos();
   state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.suddenDeathBerserk = false; state.shake = 0; state.speedMul = 1;
-  state.orbs = []; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
+  state.orbs = []; state.powerups = []; state.powerupTimer = 3.5; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
   state.feed = []; state.eliminationsOrder = []; state.inspectedId = null;
 }
 
@@ -4437,6 +4530,25 @@ function renderArenaCanvas(canvas, ctx) {
       ctx.fillStyle = "#43d9a3";
       ctx.beginPath(); ctx.ellipse(0, -orb.radius * 0.72 * sbScale, 4.5 * sbScale, 2.5 * sbScale, 0, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
+  }
+
+  // Random Fun Power-up Items (⚡ 🛡️ 🌶️ 🧲 💣)
+  for (const pu of (state.powerups || [])) {
+    const bob = Math.sin(pu.pulse) * 3.5;
+    const glowR = pu.radius + 7 + Math.sin(pu.pulse * 1.4) * 3;
+    ctx.save();
+    ctx.translate(pu.x, pu.y + bob);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+    ctx.strokeStyle = pu.color; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(0, 0, pu.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.28; ctx.fillStyle = pu.color;
+    ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(pu.icon, 0, 1);
+    ctx.font = "900 11px sans-serif"; ctx.fillStyle = "#3d2f2e";
+    ctx.fillText(pu.name, 0, pu.radius + 11);
     ctx.restore();
   }
 

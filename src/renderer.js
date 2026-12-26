@@ -479,6 +479,25 @@ function renderArenaCanvas(canvas, ctx) {
     ctx.restore();
   }
 
+  // Random Fun Power-up Items (⚡ 🛡️ 🌶️ 🧲 💣)
+  for (const pu of (state.powerups || [])) {
+    const bob = Math.sin(pu.pulse) * 3.5;
+    const glowR = pu.radius + 7 + Math.sin(pu.pulse * 1.4) * 3;
+    ctx.save();
+    ctx.translate(pu.x, pu.y + bob);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+    ctx.strokeStyle = pu.color; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.arc(0, 0, pu.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.28; ctx.fillStyle = pu.color;
+    ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(pu.icon, 0, 1);
+    ctx.font = "900 11px sans-serif"; ctx.fillStyle = "#3d2f2e";
+    ctx.fillText(pu.name, 0, pu.radius + 11);
+    ctx.restore();
+  }
+
   // Projectiles
   for (const bl of state.bullets) {
     ctx.save();
