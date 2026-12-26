@@ -135,18 +135,23 @@ function withSavedSimulationState(fn) {
 }
 
 const RANDOM_POWERUPS = [
-  { id: "speed",  icon: "⚡", name: "闪电鞋",   color: "#f59e0b", desc: "极速狂飙 4.5 秒" },
-  { id: "shield", icon: "🛡️", name: "金钟罩",   color: "#0ea5e9", desc: "护盾减伤 + 回血 20%" },
-  { id: "rage",   icon: "🌶️", name: "超级辣椒", color: "#ef4444", desc: "喷火暴走 5 秒" },
-  { id: "magnet", icon: "🧲", name: "吸星大法", color: "#8b5cf6", desc: "吸光周围全部零食" },
-  { id: "bomb",   icon: "💣", name: "烟花炸弹", color: "#ec4899", desc: "炸飞重伤周围敌人" }
+  { id: "speed",   icon: "⚡", name: "闪电鞋",   color: "#f59e0b", desc: "极速狂飙 5 秒" },
+  { id: "shield",  icon: "🛡️", name: "金钟罩",   color: "#0ea5e9", desc: "护盾减伤 + 回血 25%" },
+  { id: "rage",    icon: "🌶️", name: "超级辣椒", color: "#ef4444", desc: "喷火暴走 5.5 秒" },
+  { id: "magnet",  icon: "🧲", name: "吸星大法", color: "#8b5cf6", desc: "吸光周围全部零食" },
+  { id: "bomb",    icon: "💣", name: "烟花炸弹", color: "#ec4899", desc: "炸飞重伤周围敌人" },
+  { id: "stealth", icon: "👻", name: "隐身斗篷", color: "#6366f1", desc: "隐身 4.5 秒偷袭" },
+  { id: "mega_xp", icon: "🍄", name: "超级蘑菇", color: "#f97316", desc: "暴涨 +120 经验直冲巨兽" },
+  { id: "freeze",  icon: "❄️", name: "寒冰风暴", color: "#06b6d4", desc: "冰冻周围 380px 对手 3 秒" },
+  { id: "blink",   icon: "🌀", name: "救命传送", color: "#10b981", desc: "瞬移安全圈中心 + 回血 30%" },
+  { id: "nova",    icon: "🌟", name: "星弹烟花", color: "#eab308", desc: "16 方向彩虹星弹齐发" }
 ];
 
 function spawnRandomPowerup() {
   const b = currentBiome();
   const pick = RANDOM_POWERUPS[Math.floor(state.rng() * RANDOM_POWERUPS.length)];
   const a = rand(0, Math.PI * 2);
-  const maxR = Math.min(b.noStorm ? 560 : Math.max(80, state.zone.radius * 0.78), 560);
+  const maxR = Math.min(b.noStorm ? 560 : Math.max(80, state.zone.radius * 0.8), 560);
   const r = Math.sqrt(state.rng()) * maxR;
   state.powerups.push({
     ...pick,
@@ -161,36 +166,74 @@ function spawnRandomPowerup() {
 function applyRandomPowerup(w, pu, alive) {
   const b = currentBiome(), tier = getTier(w.xp);
   if (pu.id === "speed") {
-    w.speedBoostT = Math.max(w.speedBoostT, 4.5);
-    addSkillWave(w.x, w.y, 90, pu.color);
-  } else if (pu.id === "shield") {
-    w.shieldT = Math.max(w.shieldT, 4.5);
-    w.hp = Math.min(w.maxHp, w.hp + Math.round(w.maxHp * 0.22));
+    w.speedBoostT = Math.max(w.speedBoostT, 5.0);
     addSkillWave(w.x, w.y, 95, pu.color);
+  } else if (pu.id === "shield") {
+    w.shieldT = Math.max(w.shieldT, 5.0);
+    w.hp = Math.min(w.maxHp, w.hp + Math.round(w.maxHp * 0.25));
+    addSkillWave(w.x, w.y, 100, pu.color);
   } else if (pu.id === "rage") {
-    w.rageT = Math.max(w.rageT, 5.0);
-    w.speedBoostT = Math.max(w.speedBoostT, 2.5);
-    addSkillWave(w.x, w.y, 110, pu.color);
+    w.rageT = Math.max(w.rageT, 5.5);
+    w.speedBoostT = Math.max(w.speedBoostT, 3.0);
+    addSkillWave(w.x, w.y, 115, pu.color);
   } else if (pu.id === "magnet") {
-    addSkillWave(w.x, w.y, 260, pu.color);
+    addSkillWave(w.x, w.y, 280, pu.color);
     for (const orb of state.orbs) {
-      if (dist(w, orb) < 420) {
+      if (dist(w, orb) < 460) {
         orb.x = w.x + (orb.x - w.x) * 0.08;
         orb.y = w.y + (orb.y - w.y) * 0.08;
       }
     }
   } else if (pu.id === "bomb") {
-    const boomDmg = (42 + w.stats.atk * 4) * tier.dmgMul * b.dmgMul * (state.suddenDeathBerserk ? 4 : 1);
-    addSkillWave(w.x, w.y, 240, pu.color);
+    const boomDmg = (45 + w.stats.atk * 4.2) * tier.dmgMul * b.dmgMul * (state.suddenDeathBerserk ? 4 : 1);
+    addSkillWave(w.x, w.y, 250, pu.color);
     if (!state.headless) state.shake = Math.max(state.shake, 11);
     for (const o of alive) {
       if (o.id === w.id || !o.alive) continue;
-      if (dist(w, o) < 240) {
+      if (dist(w, o) < 250) {
         const ang = Math.atan2(o.y - w.y, o.x - w.x);
-        o.vx += Math.cos(ang) * 480; o.vy += Math.sin(ang) * 480;
+        o.vx += Math.cos(ang) * 500; o.vy += Math.sin(ang) * 500;
         o.hp -= boomDmg; o.hitFlash = 1; o.lastHitTime = state.time; w.damageDealt += boomDmg;
         if (o.hp <= 0) eliminateWarrior(o, w);
       }
+    }
+  } else if (pu.id === "stealth") {
+    w.stealthT = Math.max(w.stealthT, 4.5);
+    w.speedBoostT = Math.max(w.speedBoostT, 2.5);
+    addSkillWave(w.x, w.y, 105, pu.color);
+  } else if (pu.id === "mega_xp") {
+    grantXp(w, 120, Math.round(w.maxHp * 0.15));
+    addSkillWave(w.x, w.y, 130, pu.color);
+  } else if (pu.id === "freeze") {
+    addSkillWave(w.x, w.y, 380, pu.color);
+    const iceDmg = (14 + w.stats.atk * 1.5) * tier.dmgMul * b.dmgMul * (state.suddenDeathBerserk ? 3 : 1);
+    for (const o of alive) {
+      if (o.id === w.id || !o.alive) continue;
+      if (dist(w, o) < 380) {
+        o.slowT = Math.max(o.slowT, 3.2);
+        o.hp -= iceDmg; o.hitFlash = 1; o.lastHitTime = state.time; w.damageDealt += iceDmg;
+        if (o.hp <= 0) eliminateWarrior(o, w);
+      }
+    }
+  } else if (pu.id === "blink") {
+    const a = rand(0, Math.PI * 2), rr = rand(20, Math.min(130, Math.max(40, state.zone.radius * 0.45)));
+    w.x = clamp(state.zone.x + Math.cos(a) * rr, 50, WORLD_W - 50);
+    w.y = clamp(state.zone.y + Math.sin(a) * rr, 50, WORLD_H - 50);
+    w.hp = Math.min(w.maxHp, w.hp + Math.round(w.maxHp * 0.30));
+    w.shieldT = Math.max(w.shieldT, 2.2);
+    addSkillWave(w.x, w.y, 120, pu.color);
+  } else if (pu.id === "nova") {
+    const starDmg = (20 + w.stats.atk * 2.2) * tier.dmgMul * b.dmgMul * (state.suddenDeathBerserk ? 4 : 1);
+    const colors = ["#f59e0b", "#ec4899", "#38bdf8", "#a855f7", "#22c55e"];
+    addSkillWave(w.x, w.y, 140, pu.color);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2 + w.angle;
+      state.bullets.push({
+        ownerId: w.id, color: colors[k % colors.length], isPlayer: w.isPlayer,
+        x: w.x + Math.cos(a) * (w.radius + 7), y: w.y + Math.sin(a) * (w.radius + 7),
+        vx: Math.cos(a) * 440, vy: Math.sin(a) * 440,
+        dmg: starDmg, life: 0.95, radius: 7.5
+      });
     }
   }
   if (!state.headless) {
@@ -804,11 +847,11 @@ function stepSimulation(dt) {
     const targetOrbs = (!isNoStormNow && alive.length <= 3) ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
     if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < (b.superOrbProb || 0.16));
 
-    // Spawn fun deterministic random power-up items in Royale & Warmup!
+    // Spawn 10 fun deterministic random power-up items frequently in Royale & Warmup!
     state.powerupTimer -= dt;
-    if (state.powerupTimer <= 0 && state.powerups.length < 3 && alive.length >= 2) {
+    if (state.powerupTimer <= 0 && state.powerups.length < 6 && alive.length >= 2) {
       spawnRandomPowerup();
-      state.powerupTimer = rand(5.5, 8.5);
+      state.powerupTimer = rand(2.2, 3.8);
     }
   }
 
@@ -930,7 +973,7 @@ function resetArenaBase(seed, biomeIdx) {
   state.seed = seed; state.rng = createRNG(seed); state.biomeIdx = biomeIdx;
   generateDecos();
   state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.suddenDeathBerserk = false; state.shake = 0; state.speedMul = 1;
-  state.orbs = []; state.powerups = []; state.powerupTimer = 3.5; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
+  state.orbs = []; state.powerups = []; state.powerupTimer = 1.6; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
   state.feed = []; state.eliminationsOrder = []; state.inspectedId = null;
 }
 
