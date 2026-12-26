@@ -70,6 +70,7 @@ function resetInMemoryProfile() {
     completedLevels: [],
     seenChapterLessons: [],
     seenLabGuides: [],
+    completedChallenges: [],
     playerName: "干饭大橘",
     selectedAnimalId: "cat",
     playerStats: { ...getAnimal("cat").stats },
@@ -110,12 +111,16 @@ function buildProfileSnapshot() {
   const seenLabGuides = Array.isArray(state.seenLabGuides)
     ? [...new Set(state.seenLabGuides.map(s => String(s).slice(0, 20)))].slice(0, 10)
     : [];
+  const completedChallenges = Array.isArray(state.completedChallenges)
+    ? [...new Set(state.completedChallenges.map(s => String(s).slice(0, 32)).filter(Boolean))].slice(0, 12)
+    : [];
   const skillRange = Number(state.playerSkillRange);
   return {
     currentLevelId: clamp(Number(state.currentLevelId) || 1, 1, 30),
     completedLevels,
     seenChapterLessons,
     seenLabGuides,
+    completedChallenges,
     playerName: String(state.playerName || "干饭大橘").slice(0, 16),
     selectedAnimalId: ANIMALS.some(a => a.id === state.selectedAnimalId) ? state.selectedAnimalId : "cat",
     playerStrategyText: String(state.playerStrategyText || "").slice(0, 600),
@@ -145,6 +150,9 @@ function applyProfileSnapshot(data, opts = {}) {
   }
   if (Array.isArray(data.seenLabGuides)) {
     state.seenLabGuides = [...new Set(data.seenLabGuides.map(s => String(s).slice(0, 20)))].slice(0, 10);
+  }
+  if (Array.isArray(data.completedChallenges)) {
+    state.completedChallenges = [...new Set(data.completedChallenges.map(s => String(s).slice(0, 32)).filter(Boolean))].slice(0, 12);
   }
   if (opts.includeRev) {
     state.progressRev = Number(data.progressRev) || 0;
@@ -273,16 +281,62 @@ async function flushServerSync() {
         syncHadError = false;
         showPlatformBoundary(`已登录（${platformSession.student?.name || "同学"}）：进度已同步到当前账号；匿名本地草稿单独保存，不自动认领。`);
       }
-    } else if (res.status === 409) {
-      // Do NOT blindly overwrite newer cloud revision; keep user edits in memory and offer reload!
+    } else if (res.status === 401) {
+      // Platform subdomain ticket expires after ~15 minutes: preserve in-memory progress and prompt 1-click renewal!
       syncPendingSnapshot = null;
       syncHadError = true;
       showPlatformBoundary(
-        "⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止旧快照覆盖。",
-        { label: "🔄 重新读取云端进度", onClick: () => retryLoadServerProgress() }
+        "🔑 登录凭据已到期（平台约 15 分钟自动过期），你的闯关进度仍在当前页面中，请点右侧按钮续期同步！",
+        { label: "🔑 一键续期并保存", onClick: () => requestPlatformLogin() }
       );
       if (typeof showGlobalToast === "function") {
-        showGlobalToast("⚠️ 云端存在更新的存档，已阻止覆盖！可点击顶部提示条重新读取。");
+        showGlobalToast("🔑 登录凭据已过期，请点击顶部「一键续期并保存」同步你的最新关卡进度！");
+      }
+    } else if (res.status === 409) {
+      const errData = await res.json().catch(() => ({}));
+      if (myGen !== syncGeneration) return;
+      const cloud = errData?.progress;
+      const cloudRev = Number(cloud?.progressRev);
+      const cloudDone = Array.isArray(cloud?.completedLevels) ? cloud.completedLevels.length : 0;
+      const localDone = Array.isArray(snap.completedLevels) ? snap.completedLevels.length : 0;
+      const cloudLvl = Number(cloud?.currentLevelId) || 1;
+      const localLvl = Number(snap.currentLevelId) || 1;
+      const canForwardReconcile = Boolean(
+        cloud && Number.isFinite(cloudRev) &&
+        localDone >= cloudDone && localLvl >= cloudLvl &&
+        Number(snap._reconciledRev || 0) < cloudRev
+      );
+      if (canForwardReconcile) {
+        // Same-device dropped response recovery: merge monotonic unions, adopt cloudRev, and retry once!
+        state.progressRev = cloudRev;
+        state.completedLevels = [...new Set([...(cloud.completedLevels || []), ...(state.completedLevels || [])])];
+        state.seenChapterLessons = [...new Set([...(cloud.seenChapterLessons || []), ...(state.seenChapterLessons || [])])];
+        state.seenLabGuides = [...new Set([...(cloud.seenLabGuides || []), ...(state.seenLabGuides || [])])].slice(0, 10);
+        state.completedChallenges = [...new Set([...(cloud.completedChallenges || []), ...(state.completedChallenges || [])])].slice(0, 12);
+        if (cloud.stageQuizScores && typeof cloud.stageQuizScores === "object") {
+          for (const [k, v] of Object.entries(cloud.stageQuizScores)) {
+            state.stageQuizScores[k] = Math.max(Number(state.stageQuizScores[k]) || 0, Number(v) || 0);
+          }
+        }
+        if (cloud.levelFails && typeof cloud.levelFails === "object") {
+          for (const [k, v] of Object.entries(cloud.levelFails)) {
+            state.levelFails[k] = Math.max(Number(state.levelFails[k]) || 0, Number(v) || 0);
+          }
+        }
+        const merged = buildProfileSnapshot();
+        merged._reconciledRev = cloudRev;
+        syncPendingSnapshot = merged;
+      } else {
+        // Cloud genuinely has newer progress than this stale tab: block overwrite and offer reload!
+        syncPendingSnapshot = null;
+        syncHadError = true;
+        showPlatformBoundary(
+          "⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止旧快照覆盖。",
+          { label: "🔄 重新读取云端进度", onClick: () => retryLoadServerProgress() }
+        );
+        if (typeof showGlobalToast === "function") {
+          showGlobalToast("⚠️ 云端存在更新的存档，已阻止覆盖！可点击顶部提示条重新读取。");
+        }
       }
     } else {
       syncPendingSnapshot = null;
@@ -396,7 +450,13 @@ async function fetchPlatformSession() {
 
     // Critical anti-flicker & race guard: duplicate snapshots with identical identity
     // NEVER cancel an in-flight loadServerProgress() or reset state!
-    if (!changed) return;
+    // If prior save failed (e.g. after 15-min cookie renewal), immediately flush in-memory progress!
+    if (!changed) {
+      if (nextSession.loggedIn && syncHadError && isPlatformWriteReady()) {
+        retryServerSyncNow();
+      }
+      return;
+    }
     lastIdentityKey = nextKey;
 
     if (nextSession.loggedIn) {

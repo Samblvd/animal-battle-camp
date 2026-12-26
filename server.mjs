@@ -12,6 +12,7 @@ const APP_DATA_DIR = path.join(DATA_DIR, "animal-battle-camp");
 const STUDENTS_DIR = path.join(APP_DATA_DIR, "students");
 const ROSTER_FILE = path.join(APP_DATA_DIR, "class-roster.json");
 const ROOM_FILE = path.join(APP_DATA_DIR, "classroom-state.json");
+const LEAGUE_FILE = path.join(APP_DATA_DIR, "league-standings.json");
 
 // Simple per-key write lock (ONLY wraps short local filesystem I/O, NEVER network/AI calls!)
 const writeLocks = new Map();
@@ -98,6 +99,7 @@ function buildPublicMatchForViewer(match, viewerSession) {
       return {
         slotId: idx,
         isMe,
+        ...(viewerSession?.isTeacher ? { userKey: peer.userKey, studentName: peer.studentName || "" } : {}),
         displayName: isMe ? safePet : (viewerSession?.isTeacher ? `${peer.studentName}·${safePet}` : `${safePet}#${idx + 1}`),
         speciesId: peer.speciesId || "cat",
         compiledRules: peer.compiledRules || null,
@@ -299,6 +301,9 @@ const server = http.createServer(async (req, res) => {
             completedLevels,
             seenChapterLessons: Array.isArray(body.seenChapterLessons) ? body.seenChapterLessons.slice(0, 6) : [],
             seenLabGuides: Array.isArray(body.seenLabGuides) ? body.seenLabGuides.slice(0, 10).map(s => String(s).slice(0, 20)) : [],
+            completedChallenges: Array.isArray(body.completedChallenges)
+              ? [...new Set(body.completedChallenges.map(s => String(s).slice(0, 32)).filter(Boolean))].slice(0, 12)
+              : [],
             playerName: String(body.playerName || session.student.name).slice(0, 16),
             selectedAnimalId: String(body.selectedAnimalId || "cat").slice(0, 20),
             playerStrategyText: String(body.playerStrategyText || "").slice(0, 600),
@@ -414,6 +419,7 @@ const server = http.createServer(async (req, res) => {
           selectedAnimalId: String(s.selectedAnimalId || rEntry?.speciesId || "cat").slice(0, 20),
           strategySummary,
           completedCount: Array.isArray(s.completedLevels) ? s.completedLevels.length : 0,
+          challengeCount: Array.isArray(s.completedChallenges) ? s.completedChallenges.length : 0,
           currentLevelId: Math.min(30, Math.max(1, Number(s.currentLevelId) || 1)),
           stageQuizScores: (s.stageQuizScores && typeof s.stageQuizScores === "object" && !Array.isArray(s.stageQuizScores)) ? s.stageQuizScores : {},
           submittedToRoster: Boolean(rEntry)
@@ -430,6 +436,7 @@ const server = http.createServer(async (req, res) => {
           selectedAnimalId: String(r.speciesId || "cat").slice(0, 20),
           strategySummary: String(r.strategyText || "仅提交了参战作品").slice(0, 60),
           completedCount: 0,
+          challengeCount: 0,
           currentLevelId: 1,
           stageQuizScores: {},
           submittedToRoster: true
@@ -579,6 +586,112 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 404, { error: "未找到对应比赛记录" });
       }
       return sendJson(res, 200, { match: buildPublicMatchForViewer(cm, session) });
+    }
+
+    // 5f. Five-Biome League Standings (Read: any logged-in viewer, PII-stripped for students; Write: teacher only)
+    if (pathname === "/api/league" && req.method === "GET") {
+      if (!session.loggedIn) return sendJson(res, 401, { error: "请先登录查看五境联赛总积分榜" });
+      const league = await readJsonSafe(LEAGUE_FILE, { rounds: [], totals: {} });
+      const rounds = Array.isArray(league.rounds) ? league.rounds : [];
+      const totalsObj = (league.totals && typeof league.totals === "object") ? league.totals : {};
+      const board = Object.values(totalsObj)
+        .sort((a, b) => (b.totalPoints - a.totalPoints) || (b.wins - a.wins) || (b.totalKills - a.totalKills))
+        .slice(0, 40)
+        .map((row, idx) => {
+          const isMe = Boolean(session.userKey && row.userKey === session.userKey);
+          const safePet = String(row.petName || `萌兽${idx + 1}`).slice(0, 14);
+          return {
+            rank: idx + 1,
+            isMe,
+            displayName: isMe ? safePet : (session.isTeacher ? `${row.studentName || "同学"}·${safePet}` : `${safePet}#${idx + 1}`),
+            speciesId: row.speciesId || "cat",
+            totalPoints: Number(row.totalPoints) || 0,
+            wins: Number(row.wins) || 0,
+            roundsPlayed: Number(row.roundsPlayed) || 0,
+            totalKills: Number(row.totalKills) || 0,
+            bestRank: Number(row.bestRank) || 99
+          };
+        });
+      const safeRounds = rounds.map(r => ({
+        matchId: r.matchId,
+        round: r.round,
+        biomeIdx: r.biomeIdx,
+        recordedAt: r.recordedAt,
+        championName: session.isTeacher ? (r.championTeacherLabel || r.championPet || "") : (r.championPet || ""),
+        championSpecies: r.championSpecies || "cat",
+        participantCount: Number(r.participantCount) || 0
+      }));
+      return sendJson(res, 200, { rounds: safeRounds, standings: board });
+    }
+
+    if (pathname === "/api/teacher/record-match-result" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可记录联赛积分" });
+      const body = await readJsonBody(req);
+      const matchId = String(body.matchId || "").trim().slice(0, 64);
+      const results = Array.isArray(body.results) ? body.results.slice(0, 40) : [];
+      if (!matchId || !results.length) return sendJson(res, 400, { error: "缺少有效比赛结果" });
+
+      const POINT_TABLE = [25, 18, 15, 12, 10, 8, 6, 4, 2, 2];
+      const out = await withFileLock("league", async () => {
+        const league = await readJsonSafe(LEAGUE_FILE, { rounds: [], totals: {} });
+        if (!Array.isArray(league.rounds)) league.rounds = [];
+        if (!league.totals || typeof league.totals !== "object") league.totals = {};
+        if (league.rounds.some(r => r.matchId === matchId)) {
+          return { duplicated: true, roundCount: league.rounds.length };
+        }
+        const biomeIdx = Math.max(0, Math.min(4, Number(body.biomeIdx) || 0));
+        const roundNum = Number(body.round) || (league.rounds.length + 1);
+        const sorted = [...results].sort((a, b) => (Number(a.rank) || 99) - (Number(b.rank) || 99));
+        for (const item of sorted) {
+          const uk = String(item.userKey || "").trim();
+          if (!uk || !/^[a-zA-Z0-9_-]{1,64}$/.test(uk)) continue;
+          const rk = Math.max(1, Number(item.rank) || 30);
+          const kills = Math.max(0, Math.min(30, Number(item.kills) || 0));
+          const pts = (rk <= POINT_TABLE.length ? POINT_TABLE[rk - 1] : 1) + Math.min(5, kills);
+          const prev = league.totals[uk] || {
+            userKey: uk,
+            studentName: String(item.studentName || "同学").slice(0, 24),
+            petName: String(item.petName || "萌兽").slice(0, 14),
+            speciesId: String(item.speciesId || "cat").slice(0, 20),
+            totalPoints: 0,
+            wins: 0,
+            roundsPlayed: 0,
+            totalKills: 0,
+            bestRank: 99
+          };
+          prev.studentName = String(item.studentName || prev.studentName).slice(0, 24);
+          prev.petName = String(item.petName || prev.petName).slice(0, 14);
+          prev.speciesId = String(item.speciesId || prev.speciesId).slice(0, 20);
+          prev.totalPoints += pts;
+          if (rk === 1) prev.wins += 1;
+          prev.roundsPlayed += 1;
+          prev.totalKills += kills;
+          if (rk < prev.bestRank) prev.bestRank = rk;
+          league.totals[uk] = prev;
+        }
+        const champ = sorted[0] || {};
+        league.rounds.push({
+          matchId,
+          round: roundNum,
+          biomeIdx,
+          recordedAt: new Date().toISOString(),
+          championPet: String(champ.petName || "冠军").slice(0, 14),
+          championTeacherLabel: String(champ.studentName ? `${champ.studentName}·${champ.petName || ""}` : (champ.petName || "冠军")).slice(0, 32),
+          championSpecies: String(champ.speciesId || "cat").slice(0, 20),
+          participantCount: sorted.length
+        });
+        await atomicWriteJson(LEAGUE_FILE, league);
+        return { duplicated: false, roundCount: league.rounds.length };
+      });
+      return sendJson(res, 200, { ok: true, ...out });
+    }
+
+    if (pathname === "/api/teacher/reset-league" && req.method === "POST") {
+      if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可重置联赛积分榜" });
+      await withFileLock("league", async () => {
+        await atomicWriteJson(LEAGUE_FILE, { rounds: [], totals: {} });
+      });
+      return sendJson(res, 200, { ok: true });
     }
 
     // 6. Narrow-task Backend AI Translator (called outside any file lock; requires login in hosted mode)

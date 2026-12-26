@@ -42,6 +42,8 @@ function updatePlatformUI() {
   if (teacherBtn) teacherBtn.style.display = platformSession.isTeacher ? "inline-flex" : "none";
   if (aiBtn) aiBtn.style.display = (platformSession.aiEnabled && platformSession.loggedIn) ? "inline-flex" : "none";
   if (subBtn) subBtn.style.display = "inline-flex";
+  const leagueBtn = document.getElementById("btn-ws-open-league");
+  if (leagueBtn) leagueBtn.style.display = (IS_HTTP_SERVER && platformSession.loggedIn) ? "inline-flex" : "none";
   updateHeaderBar();
   startClassroomPoller();
 }
@@ -324,10 +326,27 @@ async function translateWithBackendAI() {
   }
 }
 
-async function openTeacherDashboard() {
+let teacherBoardAutoTimer = null;
+function stopTeacherDashboardAutoRefresh() {
+  if (teacherBoardAutoTimer) {
+    clearInterval(teacherBoardAutoTimer);
+    teacherBoardAutoTimer = null;
+  }
+}
+
+async function openTeacherDashboard(silent = false) {
+  const modal = document.getElementById("teacher-modal");
   const body = document.getElementById("teacher-board-body");
-  body.innerHTML = "<div style='padding:16px;text-align:center;font-weight:800;'>⏳ 正在读取全班闯关数据...</div>";
-  document.getElementById("teacher-modal").classList.add("open");
+  if (!silent) {
+    body.innerHTML = "<div style='padding:16px;text-align:center;font-weight:800;'>⏳ 正在读取全班闯关数据...</div>";
+  }
+  modal.classList.add("open");
+  if (IS_HTTP_SERVER && !teacherBoardAutoTimer) {
+    teacherBoardAutoTimer = setInterval(() => {
+      if (modal.classList.contains("open")) openTeacherDashboard(true);
+      else stopTeacherDashboardAutoRefresh();
+    }, 6000);
+  }
 
   const paintBiomes = () => {
     const wrap = document.getElementById("teacher-biome-picks");
@@ -339,12 +358,15 @@ async function openTeacherDashboard() {
       btn.onclick = () => { teacherSelectedBiomeIdx = parseInt(btn.dataset.bi, 10); paintBiomes(); sfx.eat(false); };
     });
   };
-  paintBiomes();
+  if (!silent) paintBiomes();
 
   try {
     const res = await fetch("./api/teacher/summary", { credentials: "same-origin", cache: "no-store" });
     if (!res.ok) {
-      body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
+      stopTeacherDashboardAutoRefresh();
+      body.innerHTML = res.status === 403
+        ? "<div class='mission-banner feedback-err'>⚠️ 当前页面教师会话已过期或未处于教师入口。请按 <b>Cmd+R / F5 刷新外层页面</b>，或从平台「结果」入口重新进入即可恢复实时数据！</div>"
+        : `<div class='mission-banner feedback-err'>⚠️ 读取全班数据失败（HTTP ${res.status}），请点击「刷新名单」重试。</div>`;
       return;
     }
     const { students = [], rosterCount = 0, failDistribution = {}, unlockAll, teacherBossUnlocked, classroomPaused } = await res.json();
@@ -370,9 +392,11 @@ async function openTeacherDashboard() {
         </div>
       </div>
     ` : "";
+    const nowStr = new Date().toLocaleTimeString("zh-CN", { hour12: false });
     body.innerHTML = `
-      <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${rosterCount} 只（支持最多 40 人同场）
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:900;color:var(--mint-dark);">
+        <span>全班已参与：${students.length} 人 · 已提交参战萌兽：${rosterCount} 只（支持最多 40 人同场）</span>
+        <span style="font-size:12px;color:var(--muted);font-family:var(--mono);">● 自动每 6 秒刷新 · ${nowStr}</span>
       </div>
       ${failBarHtml}
       ${students.map(s => {
@@ -385,10 +409,11 @@ async function openTeacherDashboard() {
           : " · 随堂题未作答";
         const clsTag = s.className ? ` · ${escapeHtml(s.className)}` : "";
         const subTag = s.submittedToRoster ? " · ✅已参战" : "";
+        const chTag = Number(s.challengeCount) > 0 ? ` · 🎯${s.challengeCount}/6挑战` : "";
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;margin-bottom:8px;">
             <div>
-              <div style="font-weight:900;font-size:15.5px;">${sp.emoji} ${escapeHtml(s.studentName)}（${escapeHtml(s.playerName)}）<span style="font-size:12px;color:var(--muted);font-weight:700;">${clsTag}${subTag}</span></div>
+              <div style="font-weight:900;font-size:15.5px;">${sp.emoji} ${escapeHtml(s.studentName)}（${escapeHtml(s.playerName)}）<span style="font-size:12px;color:var(--muted);font-weight:700;">${clsTag}${subTag}${chTag}</span></div>
               <div style="font-size:13px;color:var(--muted);margin-top:2px;">策略：${escapeHtml((s.strategySummary || "闯关中…").slice(0, 48))}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
@@ -594,6 +619,134 @@ async function teacherDeleteStudent(userKey, displayName, className = "当前班
     if (body) body.innerHTML = "<div class='mission-banner feedback-err'>⚠️ 删除请求网络失败，该账号未被删除。</div>" + body.innerHTML;
     sfx.oops();
   }
+}
+
+async function recordSyncMatchToLeague(syncMeta, ranking) {
+  if (!IS_HTTP_SERVER || !platformSession.isTeacher || !syncMeta?.matchId) return;
+  const studentRows = [];
+  ranking.forEach((w, idx) => {
+    if (!w || !w.userKey) return;
+    studentRows.push({
+      userKey: w.userKey,
+      studentName: w.studentName || "",
+      petName: w.name,
+      speciesId: w.speciesId,
+      rank: idx + 1,
+      kills: w.kills || 0,
+      surv: Math.round(w.alive ? state.time : (w.deathTime || 0))
+    });
+  });
+  if (!studentRows.length) return;
+  try {
+    const res = await fetch("./api/teacher/record-match-result", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        matchId: syncMeta.matchId,
+        round: syncMeta.round,
+        biomeIdx: syncMeta.biomeIdx,
+        results: studentRows
+      })
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (!data.duplicated) showGlobalToast(`🏆 第 ${syncMeta.round || data.roundCount || 1} 轮积分已计入全班五境联赛总榜！`);
+    }
+  } catch (_) {}
+}
+
+async function openLeagueModal() {
+  const modal = document.getElementById("league-modal");
+  const body = document.getElementById("league-body");
+  const tActions = document.getElementById("league-teacher-actions");
+  if (!modal || !body) return;
+  modal.classList.add("open");
+  if (tActions) tActions.style.display = platformSession.isTeacher ? "flex" : "none";
+  if (!IS_HTTP_SERVER) {
+    body.innerHTML = "<div class='mission-banner info'>离线模式下无全班联赛记录，联网开课后自动按轮次累计全班积分！</div>";
+    return;
+  }
+  body.innerHTML = "<div style='padding:14px;text-align:center;font-weight:800;'>⏳ 正在加载五境联赛总积分榜...</div>";
+  try {
+    const res = await fetch("./api/league", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) {
+      body.innerHTML = "<div class='mission-banner feedback-err'>请先登录学生或教师账号查看五境联赛总积分榜。</div>";
+      return;
+    }
+    const { rounds = [], standings = [] } = await res.json();
+    const playedBiomes = new Set(rounds.map(r => r.biomeIdx));
+    const biomeTrackHtml = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        ${BIOMES.map((bm, i) => {
+          const done = playedBiomes.has(i);
+          return `<span style="padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:900;background:${done ? "#dcfce7" : "#f3f4f6"};color:${done ? "#166534" : "#6b7280"};border:1.5px solid ${done ? "#86efac" : "#e5e7eb"};">${done ? "✅" : "⏳"} ${bm.icon} ${bm.name}</span>`;
+        }).join("")}
+      </div>
+    `;
+    const roundsHtml = rounds.length ? `
+      <div style="margin-bottom:10px;padding:8px 10px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:11px;font-size:12.5px;font-weight:800;color:#4c1d95;">
+        📜 已完成 ${rounds.length} 轮全班赛：${rounds.map(r => {
+          const bm = BIOMES[r.biomeIdx] || BIOMES[0];
+          const sp = getAnimal(r.championSpecies);
+          return `<span style="display:inline-block;margin:2px 6px 2px 0;background:#fff;padding:2px 8px;border-radius:999px;border:1px solid #c4b5fd;">第${r.round}轮 ${bm.icon} 冠军：${sp.emoji}${escapeHtml(r.championName)}</span>`;
+        }).join("")}
+      </div>
+    ` : "";
+
+    if (!standings.length) {
+      body.innerHTML = `${biomeTrackHtml}<div class='mission-banner info'>联赛尚未开赛！老师在全班看板点「🚀 全班同步开赛」打完每轮后，系统会自动按排名累计全班总积分！</div>`;
+      return;
+    }
+    body.innerHTML = `
+      ${biomeTrackHtml}
+      ${roundsHtml}
+      <table style="width:100%;border-collapse:collapse;font-size:13.8px;text-align:center;background:#fff;border-radius:12px;overflow:hidden;border:1.5px solid #ecd9be;">
+        <thead>
+          <tr style="background:#f5ead6;color:#5a4632;">
+            <th style="padding:8px;">总排名</th>
+            <th style="padding:8px;text-align:left;">参赛萌兽</th>
+            <th style="padding:8px;">总积分</th>
+            <th style="padding:8px;">吃鸡</th>
+            <th style="padding:8px;">参赛轮</th>
+            <th style="padding:8px;">总拍晕</th>
+            <th style="padding:8px;">最佳名次</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${standings.map(row => {
+            const sp = getAnimal(row.speciesId);
+            const medal = row.rank === 1 ? "🥇" : (row.rank === 2 ? "🥈" : (row.rank === 3 ? "🥉" : `#${row.rank}`));
+            return `
+              <tr style="border-bottom:1px solid #f3e8d8;background:${row.isMe ? "#fef3c7" : "transparent"};font-weight:${row.isMe || row.rank <= 3 ? "900" : "700"};">
+                <td style="padding:8px;font-family:var(--mono);">${medal}</td>
+                <td style="padding:8px;text-align:left;">${sp.emoji} ${escapeHtml(row.displayName)}${row.isMe ? " <span style='color:#d97706;'>(我)</span>" : ""}</td>
+                <td style="padding:8px;font-family:var(--mono);color:#ea580c;font-size:15px;">${row.totalPoints}</td>
+                <td style="padding:8px;font-family:var(--mono);color:#15803d;">${row.wins}</td>
+                <td style="padding:8px;font-family:var(--mono);">${row.roundsPlayed}</td>
+                <td style="padding:8px;font-family:var(--mono);color:#db2777;">${row.totalKills}</td>
+                <td style="padding:8px;font-family:var(--mono);">#${row.bestRank}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (_) {
+    body.innerHTML = "<div class='mission-banner feedback-err'>加载联赛积分榜失败，请稍后重试。</div>";
+  }
+}
+
+async function teacherResetLeague() {
+  if (typeof confirm === "function" && !confirm("确定开启新赛季？将仅清空【五境联赛总积分榜】，不会删除任何学生的闯关存档或参战名单！")) return;
+  try {
+    const res = await fetch("./api/teacher/reset-league", { method: "POST", credentials: "same-origin" });
+    if (res.ok) {
+      showGlobalToast("🔄 已开启新赛季，总积分榜已清零！");
+      sfx.win();
+      await openLeagueModal();
+    }
+  } catch (_) { sfx.oops(); }
 }
 
 function getLevel(id) {
@@ -2129,12 +2282,18 @@ function finishMatch(winner, earlyExit = false) {
 
   // 30-Animal Royale!
   const b = currentBiome();
+  if (state.activeSyncMatchMeta && platformSession.isTeacher && IS_HTTP_SERVER) {
+    recordSyncMatchToLeague(state.activeSyncMatchMeta, ranking);
+  }
   if (!player) {
     // Teacher Big Screen or Spectator (not in this match's roster)
     const champ = ranking[0] || winner;
     const csp = champ ? getAnimal(champ.speciesId) : null;
     sfx.win();
     const btns = [];
+    if (IS_HTTP_SERVER && state.activeSyncMatchMeta) {
+      btns.push({ label: "🏆 查看五境联赛总积分榜", cls: "btn-warn btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openLeagueModal(); } });
+    }
     if (platformSession.isTeacher || !IS_HTTP_SERVER) {
       btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openTeacherDashboard(); } });
     }
@@ -2165,6 +2324,9 @@ function finishMatch(winner, earlyExit = false) {
     royaleBtns.push({ label: "🎓 继续未完成的阶段小结", cls: "btn-purple btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); resumePausedStageReview(); } });
   }
   if (isAdvancedUnlocked()) {
+    if (IS_HTTP_SERVER && state.activeSyncMatchMeta) {
+      royaleBtns.push({ label: "🏆 看五境联赛总榜", cls: "btn-warn", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openLeagueModal(); } });
+    }
     royaleBtns.push({ label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal() });
     royaleBtns.push({ label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() });
     royaleBtns.push({ label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() });
@@ -2210,6 +2372,7 @@ function openWorkshop() {
   }
   switchView("workshop");
   if (typeof showLabGuide === "function") showLabGuide("workshop", false);
+  if (typeof updateWorkshopChallengeBadge === "function") updateWorkshopChallengeBadge();
   const sp = getAnimal(state.selectedAnimalId);
   document.getElementById("ws-title").textContent = `自由驯兽工坊 · ${sp.emoji} ${state.playerName}`;
   document.getElementById("ws-skill-title").textContent = `${sp.skill.icon} 绝招「${sp.skill.name}」触发条件：`;
@@ -2597,9 +2760,17 @@ function init() {
   document.getElementById("btn-ws-submit-pet").onclick = submitPetToClass;
   document.getElementById("btn-ws-ai-translate").onclick = translateWithBackendAI;
   document.getElementById("btn-platform-login").onclick = requestPlatformLogin;
-  document.getElementById("btn-teacher-board").onclick = openTeacherDashboard;
-  document.getElementById("btn-teacher-close").onclick = () => document.getElementById("teacher-modal").classList.remove("open");
-  document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
+  document.getElementById("btn-teacher-board").onclick = () => openTeacherDashboard(false);
+  document.getElementById("btn-teacher-close").onclick = () => {
+    stopTeacherDashboardAutoRefresh();
+    document.getElementById("teacher-modal").classList.remove("open");
+  };
+  document.getElementById("btn-teacher-refresh").onclick = () => openTeacherDashboard(false);
+  document.getElementById("btn-teacher-league").onclick = openLeagueModal;
+  document.getElementById("btn-ws-open-league").onclick = openLeagueModal;
+  document.getElementById("btn-league-refresh").onclick = openLeagueModal;
+  document.getElementById("btn-league-close").onclick = () => document.getElementById("league-modal").classList.remove("open");
+  document.getElementById("btn-league-reset").onclick = teacherResetLeague;
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
   document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;

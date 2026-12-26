@@ -161,8 +161,10 @@
           </div>
           <div id="ws-sync-status" style="font-size:14px;font-weight:800;color:var(--mint-dark);text-align:center;"></div>
           <div style="margin-top:8px;padding:9px 12px;background:#f8f5ff;border:1.5px solid #e4dbff;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:13px;font-weight:900;color:#5b21b6;">🔬 进阶探索（调好策略后任选体验）：</span>
+            <span style="font-size:13px;font-weight:900;color:#5b21b6;">🔬 进阶探索（调好策略后任选挑战）：</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-green" id="btn-ws-open-challenges">🎯 科研挑战 (0/6)</button>
+              <button class="btn btn-sm btn-warn" id="btn-ws-open-league" style="display:none;">🏆 五境联赛总榜</button>
               <button class="btn btn-sm btn-primary" id="btn-ws-royale">🏆 个人 30 兽大乱斗</button>
               <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室</button>
               <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
@@ -261,7 +263,7 @@
 
   <!-- TEACHER CLASS DASHBOARD MODAL (Teacher / Author only!) -->
   <div class="modal-backdrop" id="teacher-modal">
-    <div class="modal" style="max-width:780px;">
+    <div class="modal" style="max-width:780px;max-height:92vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与同步开赛大屏</h3>
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
@@ -287,9 +289,10 @@
         </div>
         <button class="btn btn-sm btn-warn" id="btn-teacher-pause-class">⏸ 全班暂停讲题</button>
       </div>
-      <div id="teacher-board-body" style="text-align:left;max-height:42vh;overflow-y:auto;"></div>
+      <div id="teacher-board-body" style="text-align:left;max-height:42vh;min-height:160px;overflow-y:auto;"></div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
+        <button class="btn btn-sm btn-warn" id="btn-teacher-league">🏆 五境联赛总榜</button>
         <button class="btn btn-sm btn-green" id="btn-teacher-answer-key">📖 答案与讲题思路手册</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
@@ -422,6 +425,39 @@
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <button class="btn btn-green btn-xl" id="btn-pet-picker-confirm">✅ 就选这只！</button>
         <button class="btn btn-primary btn-xl" id="btn-pet-picker-royale">🏆 换好直接进 30 兽大乱斗！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESEARCH CHALLENGES MODAL (6 Post-L30 Automated Badge Challenges!) -->
+  <div class="modal-backdrop" id="challenges-modal">
+    <div class="modal" style="max-width:820px;max-height:90vh;overflow-y:auto;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🎯 科研挑战局 · 6 枚实测勋章（用你当前工坊策略验收）</h3>
+        <button class="btn btn-sm" id="btn-ch-close">✕ 关闭</button>
+      </div>
+      <div id="ch-status-bar" style="font-size:13.5px;font-weight:800;color:#4c1d95;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:9px 12px;"></div>
+      <div id="ch-progress-area" style="display:none;margin-top:8px;"></div>
+      <div id="ch-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- FIVE-BIOME CLASS LEAGUE STANDINGS MODAL -->
+  <div class="modal-backdrop" id="league-modal">
+    <div class="modal" style="max-width:780px;max-height:90vh;overflow-y:auto;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🏆 科学营五境联赛 · 全班累计总积分榜</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-sm btn-sky" id="btn-league-refresh">🔄 刷新</button>
+          <button class="btn btn-sm" id="btn-league-close">✕ 关闭</button>
+        </div>
+      </div>
+      <div style="font-size:12.8px;font-weight:800;color:#7a5a30;background:#fffaf1;border:1.5px solid #ecd9be;border-radius:11px;padding:8px 12px;">
+        🏅 积分规则：每轮全班同步赛按最终名次计分（第1名 25分、第2名 18分、第3名 15分、第4名 12分、第5名 10分、第6名 8分、第7名 6分、第8名 4分、9~10名 2分、其余完赛 1分）+ 每拍晕 1 人加 1 分（单轮封顶 +5 分）。跨 5 张地图累计总分决出总冠军！
+      </div>
+      <div id="league-body" style="margin-top:8px;"></div>
+      <div id="league-teacher-actions" style="display:none;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1.5px solid #f0e3ce;">
+        <button class="btn btn-sm" id="btn-league-reset" style="color:#b91c1c;border-color:#fca5a5;">↺ 开启新赛季（仅清空总积分榜，不动学生存档）</button>
       </div>
     </div>
   </div>

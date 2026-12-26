@@ -720,8 +720,10 @@ body.bigscreen-mode header { display: none; }
           </div>
           <div id="ws-sync-status" style="font-size:14px;font-weight:800;color:var(--mint-dark);text-align:center;"></div>
           <div style="margin-top:8px;padding:9px 12px;background:#f8f5ff;border:1.5px solid #e4dbff;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span style="font-size:13px;font-weight:900;color:#5b21b6;">🔬 进阶探索（调好策略后任选体验）：</span>
+            <span style="font-size:13px;font-weight:900;color:#5b21b6;">🔬 进阶探索（调好策略后任选挑战）：</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-green" id="btn-ws-open-challenges">🎯 科研挑战 (0/6)</button>
+              <button class="btn btn-sm btn-warn" id="btn-ws-open-league" style="display:none;">🏆 五境联赛总榜</button>
               <button class="btn btn-sm btn-primary" id="btn-ws-royale">🏆 个人 30 兽大乱斗</button>
               <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室</button>
               <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
@@ -820,7 +822,7 @@ body.bigscreen-mode header { display: none; }
 
   <!-- TEACHER CLASS DASHBOARD MODAL (Teacher / Author only!) -->
   <div class="modal-backdrop" id="teacher-modal">
-    <div class="modal" style="max-width:780px;">
+    <div class="modal" style="max-width:780px;max-height:92vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3 style="font-size:22px;">👨‍🏫 全班闯关进度与同步开赛大屏</h3>
         <button class="btn btn-sm" id="btn-teacher-close">✕ 关闭</button>
@@ -846,9 +848,10 @@ body.bigscreen-mode header { display: none; }
         </div>
         <button class="btn btn-sm btn-warn" id="btn-teacher-pause-class">⏸ 全班暂停讲题</button>
       </div>
-      <div id="teacher-board-body" style="text-align:left;max-height:42vh;overflow-y:auto;"></div>
+      <div id="teacher-board-body" style="text-align:left;max-height:42vh;min-height:160px;overflow-y:auto;"></div>
       <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
         <button class="btn btn-sm btn-sky" id="btn-teacher-refresh">🔄 刷新名单</button>
+        <button class="btn btn-sm btn-warn" id="btn-teacher-league">🏆 五境联赛总榜</button>
         <button class="btn btn-sm btn-green" id="btn-teacher-answer-key">📖 答案与讲题思路手册</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
         <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
@@ -981,6 +984,39 @@ body.bigscreen-mode header { display: none; }
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <button class="btn btn-green btn-xl" id="btn-pet-picker-confirm">✅ 就选这只！</button>
         <button class="btn btn-primary btn-xl" id="btn-pet-picker-royale">🏆 换好直接进 30 兽大乱斗！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESEARCH CHALLENGES MODAL (6 Post-L30 Automated Badge Challenges!) -->
+  <div class="modal-backdrop" id="challenges-modal">
+    <div class="modal" style="max-width:820px;max-height:90vh;overflow-y:auto;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🎯 科研挑战局 · 6 枚实测勋章（用你当前工坊策略验收）</h3>
+        <button class="btn btn-sm" id="btn-ch-close">✕ 关闭</button>
+      </div>
+      <div id="ch-status-bar" style="font-size:13.5px;font-weight:800;color:#4c1d95;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:9px 12px;"></div>
+      <div id="ch-progress-area" style="display:none;margin-top:8px;"></div>
+      <div id="ch-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- FIVE-BIOME CLASS LEAGUE STANDINGS MODAL -->
+  <div class="modal-backdrop" id="league-modal">
+    <div class="modal" style="max-width:780px;max-height:90vh;overflow-y:auto;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:21px;">🏆 科学营五境联赛 · 全班累计总积分榜</h3>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-sm btn-sky" id="btn-league-refresh">🔄 刷新</button>
+          <button class="btn btn-sm" id="btn-league-close">✕ 关闭</button>
+        </div>
+      </div>
+      <div style="font-size:12.8px;font-weight:800;color:#7a5a30;background:#fffaf1;border:1.5px solid #ecd9be;border-radius:11px;padding:8px 12px;">
+        🏅 积分规则：每轮全班同步赛按最终名次计分（第1名 25分、第2名 18分、第3名 15分、第4名 12分、第5名 10分、第6名 8分、第7名 6分、第8名 4分、9~10名 2分、其余完赛 1分）+ 每拍晕 1 人加 1 分（单轮封顶 +5 分）。跨 5 张地图累计总分决出总冠军！
+      </div>
+      <div id="league-body" style="margin-top:8px;"></div>
+      <div id="league-teacher-actions" style="display:none;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1.5px solid #f0e3ce;">
+        <button class="btn btn-sm" id="btn-league-reset" style="color:#b91c1c;border-color:#fca5a5;">↺ 开启新赛季（仅清空总积分榜，不动学生存档）</button>
       </div>
     </div>
   </div>
@@ -2455,6 +2491,8 @@ const state = {
   completedLevels: [], // array of level IDs [1, 2, ...]
   seenChapterLessons: [], // array of chapter IDs [1..6] whose 30s intro was shown
   seenLabGuides: [],      // array of unlocked lab keys ["workshop", "lab", "evo"] whose 30s tutorial was dismissed
+  completedChallenges: [], // array of post-L30 research challenge badge IDs
+  activeSyncMatchMeta: null,
   view: "level",       // "level" | "arena" | "workshop" | "award"
   mode: "level_battle",// "level_battle" | "warmup" | "royale"
   activeLevelBattle: null,
@@ -2574,6 +2612,8 @@ function createWarrior(id, total, name, speciesId, stats, strategyText, rules, o
 
   return {
     id, name, speciesId, isPlayer,
+    userKey: opts.userKey || null,
+    studentName: opts.studentName || "",
     stats: { ...stats }, strategyText, rules, skillTrigger,
     skillRange: opts.skillRange ? Number(opts.skillRange) : null,
     skillOp: opts.skillOp || "and",
@@ -3513,6 +3553,11 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (supports up to 40 real students + teacher big screen!)
     state.royaleRound = syncMatch.round || (state.royaleRound + 1);
     resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
+    state.activeSyncMatchMeta = {
+      matchId: syncMatch.matchId,
+      round: state.royaleRound,
+      biomeIdx: state.biomeIdx
+    };
     state.maxMatchTime = 240;
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
     state.warriors = [];
@@ -3530,6 +3575,8 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       const dispName = peer.displayName || (isMe ? peer.petName : `${peer.studentName || "同学"}·${peer.petName || sp.name}`);
       state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, "", rulesToUse, {
         isPlayer: isMe,
+        userKey: peer.userKey || null,
+        studentName: peer.studentName || "",
         skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
         skillRange: peer.skillRange || null
       }));
@@ -3547,6 +3594,7 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   }
 
   // Solo / Practice Royale (pulls latest classmates up to 40, pads to at least 30)
+  state.activeSyncMatchMeta = null;
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
@@ -5307,10 +5355,341 @@ function runEvoSteps(count = 1) {
 }
 
 // -------------------------------------------------------------------------
+// 4b. POST-L30 RESEARCH CHALLENGES (6 AUTOMATED BADGE CHALLENGES, ZERO AI)
+// -------------------------------------------------------------------------
+const UNDERDOG_SPECIES = ["hedge", "duck", "frog", "bunny"];
+const RESEARCH_CHALLENGES = [
+  {
+    id: "minimalist",
+    icon: "⚡",
+    title: "极简主义大师",
+    tag: "≤ 4 条规则 · 草坪 15 场",
+    desc: "规则总数 ≤ 4 条（含末条兜底），在「🌿 阳光草坪」连跑 15 场 16 兽实测，平均排名 ≤ 5.5（或至少吃鸡 1 次）。",
+    tip: "抓最核心的保命 + 发育 + 收割规则，删掉冗余条件！"
+  },
+  {
+    id: "antifragile",
+    icon: "🌍",
+    title: "三境反脆弱大师",
+    tag: "同策略跨 3 图 · 共 30 场",
+    desc: "冻结当前同一套策略，依次在「🌿 草坪 / 🌋 火山 / ❄️ 雪原」各跑 10 场，三张地图平均排名全部 ≤ 6.5（零偏科）！",
+    tip: "落地第 29 关 Maximin 思维：牺牲一点单图极致，换三图全稳！"
+  },
+  {
+    id: "underdog",
+    icon: "🐢",
+    title: "冷门动物逆袭王",
+    tag: "刺猬/鸭/蛙/兔 · 20 场",
+    desc: "先点「🐾 换宠物」改选 刺猬球 / 呆头鸭 / 大眼蛙 / 垂耳兔 之一，连跑 20 场 16 兽实测，夺冠 ≥ 1 次或前三率 ≥ 35%。",
+    tip: "针对物种短板配策略（如刺猬守株待兔、呆头鸭吸草莓、大眼蛙远程放风筝）！"
+  },
+  {
+    id: "volcano_king",
+    icon: "🌋",
+    title: "火山修罗场霸主",
+    tag: "火山岛伤害+20% · 15 场",
+    desc: "在「🌋 甜甜火山岛」连跑 15 场 16 兽实测，前三率 ≥ 35% 且平均存活 ≥ 45 秒！",
+    tip: "火山岛伤害高、烤鸡全聚中心，试试适当提高逃跑血线或加「附近敌人 ≥ 2 撤退」！"
+  },
+  {
+    id: "fog_hunter",
+    icon: "🌙",
+    title: "迷雾猎手",
+    tag: "蘑菇林视野-36% · 15 场",
+    desc: "在「🌙 萤火蘑菇林」大雾中连跑 15 场 16 兽实测，平均排名 ≤ 5.0 且场均拍晕 ≥ 1.0！",
+    tip: "起雾容易贴脸突袭：把安全余量 + 精准残血追击组合起来！"
+  },
+  {
+    id: "beat_darwin",
+    icon: "🧬",
+    title: "人机终极 PK：战胜 5 代进化 AI",
+    tag: "手写策略 vs 遗传算法 · 15 场",
+    desc: "系统自动在当前场地演化 5 代产出「达尔文第 5 代冠军基因」，你的工坊策略与它及 14 只进化精英正面打 15 场，平均排名打败 AI 冠军！",
+    tip: "人类工程师 vs 达尔文自然选择：用组合条件/针对性绝招条件击败纯参数演化！"
+  }
+];
+
+let challengeRunToken = 0;
+
+function runHeadlessEvolutionDuelTrial({ speciesId, rules, skillTrigger, skillRange, biomeIdx, seed, championGenome, cohortGenomes }) {
+  return withSavedSimulationState(() => {
+    state.headless = true;
+    state.mode = "royale";
+    state.activeLevelBattle = null;
+    resetArenaBase(seed, biomeIdx);
+    state.maxMatchTime = 160;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 740, minRadius: 55 };
+
+    const total = 16;
+    const sp = getAnimal(speciesId);
+    const playerW = createWarrior(0, total, "我", sp.id, sp.stats, "", rules, {
+      isPlayer: true, skillTrigger: skillTrigger || sp.skill.bestTrigger, skillRange: skillRange || null
+    });
+    const champSp = getAnimal(championGenome.speciesId);
+    const champW = createWarrior(1, total, "G5冠军AI", champSp.id, champSp.stats, "", genomeToRules(championGenome), {
+      isPlayer: false, skillTrigger: "enemy_close", skillRange: championGenome.skillRange
+    });
+    state.warriors = [playerW, champW];
+    for (let i = 2; i < total; i++) {
+      const g = cohortGenomes[(i - 2) % cohortGenomes.length];
+      const gsp = getAnimal(g.speciesId);
+      state.warriors.push(createWarrior(i, total, `G5精英_${i}`, gsp.id, gsp.stats, "", genomeToRules(g), {
+        isPlayer: false, skillTrigger: "enemy_close", skillRange: g.skillRange
+      }));
+    }
+    for (let i = 0; i < Math.floor((total + 12) * currentBiome().orbDensity); i++) spawnOrb(i < 5);
+
+    const dt = 1 / 30;
+    let steps = 0;
+    while (state.running && steps < 30 * 160) { stepSimulation(dt); steps++; }
+    const ranking = computeMatchRanking();
+    const myRank = ranking.findIndex(w => w.id === 0) + 1;
+    const aiRank = ranking.findIndex(w => w.id === 1) + 1;
+    return { myRank: myRank || total, aiRank: aiRank || total, won: myRank === 1 };
+  });
+}
+
+function updateWorkshopChallengeBadge() {
+  const btn = document.getElementById("btn-ws-open-challenges");
+  if (!btn) return;
+  const done = Array.isArray(state.completedChallenges) ? state.completedChallenges.length : 0;
+  btn.textContent = `🎯 科研挑战 (${done}/${RESEARCH_CHALLENGES.length})`;
+}
+
+function renderChallengesGrid(lastReport = null) {
+  const doneSet = new Set(Array.isArray(state.completedChallenges) ? state.completedChallenges : []);
+  const sp = getAnimal(state.selectedAnimalId);
+  const rulesCnt = (state.playerRules || []).length;
+  const bar = document.getElementById("ch-status-bar");
+  if (bar) {
+    bar.innerHTML = `当前出战：<b>${sp.emoji} ${escapeHtml(state.playerName)}</b>（${sp.name}）· 当前工坊规则：<b>${rulesCnt} 条</b>（含兜底）· 已点亮勋章：<b>${doneSet.size} / ${RESEARCH_CHALLENGES.length}</b>`;
+  }
+  const grid = document.getElementById("ch-cards-grid");
+  if (!grid) return;
+  grid.innerHTML = RESEARCH_CHALLENGES.map(ch => {
+    const ok = doneSet.has(ch.id);
+    const rep = lastReport && lastReport.id === ch.id ? lastReport : null;
+    return `
+      <div style="background:${ok ? "#ecfdf5" : "#fffaf1"};border:2px solid ${ok ? "#34d399" : "#e7d5bc"};border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span style="font-weight:900;font-size:15px;color:#2b2122;">${ch.icon} ${ch.title}</span>
+            <span style="font-size:11.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:${ok ? "#bbf7d0" : "#f3e8ff"};color:${ok ? "#166534" : "#6d28d9"};">${ok ? "✅ 已点亮" : ch.tag}</span>
+          </div>
+          <div style="font-size:12.8px;color:#524642;line-height:1.5;margin-top:5px;">${ch.desc}</div>
+          <div style="font-size:12px;color:#854d0e;margin-top:4px;">💡 ${ch.tip}</div>
+          ${rep ? `<div style="margin-top:6px;padding:6px 8px;border-radius:9px;font-size:12.5px;font-weight:800;background:${rep.passed ? "#dcfce7" : "#fee2e2"};color:${rep.passed ? "#166534" : "#991b1b"};">${rep.summary}</div>` : ""}
+        </div>
+        <button type="button" class="btn btn-sm ${ok ? "btn-green" : "btn-primary"} ch-run-btn" data-cid="${ch.id}" style="width:100%;">
+          ${ok ? "↻ 再次挑战验真" : "▶ 用当前工坊策略实测验收"}
+        </button>
+      </div>
+    `;
+  }).join("");
+  grid.querySelectorAll(".ch-run-btn").forEach(btn => {
+    btn.onclick = () => runResearchChallenge(btn.dataset.cid);
+  });
+}
+
+function openChallengesModal() {
+  if (typeof isAdvancedUnlocked === "function" && !isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入科研挑战局！");
+    sfx.oops();
+    return;
+  }
+  if (state.playerRulesSource === "local" && (!state.playerRules || !state.playerRules.length)) {
+    compileWorkshopStrategy(true, true);
+  }
+  const prog = document.getElementById("ch-progress-area");
+  if (prog) { prog.style.display = "none"; prog.innerHTML = ""; }
+  renderChallengesGrid(null);
+  const modal = document.getElementById("challenges-modal");
+  if (modal) modal.classList.add("open");
+}
+
+async function runResearchChallenge(cid) {
+  const ch = RESEARCH_CHALLENGES.find(x => x.id === cid);
+  if (!ch) return;
+  if (state.workshopRuleLimitExceeded || (state.playerRules || []).length > MAX_STRATEGY_RULES) {
+    showGlobalToast(`⚠️ 当前策略超过 ${MAX_STRATEGY_RULES} 条上限，请先精简后再验真！`);
+    sfx.oops();
+    return;
+  }
+  const rules = (state.playerRules && state.playerRules.length)
+    ? state.playerRules
+    : compileChineseStrategy(state.playerStrategyText || PRESETS.reaper).rules;
+  const spId = state.selectedAnimalId;
+  const sp = getAnimal(spId);
+  const skillTrig = state.playerSkillTrigger || sp.skill.bestTrigger;
+  const skillRange = state.playerSkillRange || null;
+
+  // Quick pre-checks before running simulations
+  if (cid === "minimalist" && rules.length > 4) {
+    sfx.oops();
+    renderChallengesGrid({ id: cid, passed: false, summary: `❌ 当前策略共有 ${rules.length} 条规则（含兜底），超过了 ≤ 4 条的极简上限！请回工坊精简到 4 条以内再试。` });
+    return;
+  }
+  if (cid === "underdog" && !UNDERDOG_SPECIES.includes(spId)) {
+    sfx.oops();
+    renderChallengesGrid({ id: cid, passed: false, summary: `❌ 当前出战是「${sp.name}」，请先点「🐾 换宠物」改选 刺猬球 / 呆头鸭 / 大眼蛙 / 垂耳兔 之一再挑战！` });
+    return;
+  }
+
+  const myToken = ++challengeRunToken;
+  const prog = document.getElementById("ch-progress-area");
+  const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+  const showProg = (label, done, total) => {
+    if (!prog) return;
+    const pct = Math.min(100, Math.round((done / Math.max(1, total)) * 100));
+    prog.style.display = "block";
+    prog.innerHTML = `
+      <div style="background:#fff;border:2px solid #c4b5fd;border-radius:12px;padding:9px 12px;">
+        <div style="font-size:13px;font-weight:900;color:#5b21b6;margin-bottom:5px;">⏳ ${escapeHtml(label)}（${done}/${total} · ${pct}%）</div>
+        <div style="height:10px;background:#efe2ce;border-radius:999px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#10b981,#7c3aed);"></div>
+        </div>
+      </div>
+    `;
+  };
+
+  let passed = false;
+  let summary = "";
+
+  if (cid === "minimalist" || cid === "underdog" || cid === "volcano_king" || cid === "fog_hunter") {
+    const cfg = {
+      minimalist:   { biomeIdx: 0, runs: 15, seed: 310001 },
+      underdog:     { biomeIdx: 0, runs: 20, seed: 320001 },
+      volcano_king: { biomeIdx: 1, runs: 15, seed: 330001 },
+      fog_hunter:   { biomeIdx: 3, runs: 15, seed: 340001 }
+    }[cid];
+    let sumRank = 0, sumSurv = 0, sumKills = 0, wins = 0, top3 = 0;
+    for (let i = 0; i < cfg.runs; i++) {
+      if (myToken !== challengeRunToken) return;
+      const r = runHeadlessRoyaleTrial({ speciesId: spId, rules, skillTrigger: skillTrig, skillRange, biomeIdx: cfg.biomeIdx, seed: cfg.seed + i * 41, botProfile: "mixed", totalWarriors: 16 });
+      sumRank += r.rank; sumSurv += r.surv; sumKills += r.kills;
+      if (r.won) wins++; if (r.top3) top3++;
+      if ((i + 1) % 3 === 0 || i === cfg.runs - 1) { showProg(`正在实测「${ch.title}」`, i + 1, cfg.runs); await yieldFrame(); }
+    }
+    const avgRank = Number((sumRank / cfg.runs).toFixed(1));
+    const avgSurv = Number((sumSurv / cfg.runs).toFixed(1));
+    const avgKills = Number((sumKills / cfg.runs).toFixed(2));
+    const top3Pct = Math.round((top3 / cfg.runs) * 100);
+    if (cid === "minimalist") {
+      passed = avgRank <= 5.5 || wins >= 1;
+      summary = passed
+        ? `🎉 通过！仅用 ${rules.length} 条规则在 15 场实测中均排 #${avgRank}（吃鸡 ${wins} 次）！`
+        : `❌ 未达标：均排 #${avgRank}、吃鸡 ${wins} 次（需均排 ≤ 5.5 或吃鸡 ≥ 1 次）。试试精炼高收益规则！`;
+    } else if (cid === "underdog") {
+      passed = wins >= 1 || top3Pct >= 35;
+      summary = passed
+        ? `🎉 逆袭成功！「${sp.name}」20 场吃鸡 ${wins} 次、前三率 ${top3Pct}%（均排 #${avgRank}）！`
+        : `❌ 未达标：「${sp.name}」20 场吃鸡 ${wins} 次、前三率 ${top3Pct}%（需吃鸡 ≥ 1 次或前三率 ≥ 35%）。`;
+    } else if (cid === "volcano_king") {
+      passed = top3Pct >= 35 && avgSurv >= 45;
+      summary = passed
+        ? `🎉 称霸火山！15 场前三率 ${top3Pct}%、均活 ${avgSurv}s（均排 #${avgRank}）！`
+        : `❌ 未达标：前三率 ${top3Pct}%、均活 ${avgSurv}s（需前三率 ≥ 35% 且均活 ≥ 45s）。试试调高逃跑线或防围殴！`;
+    } else if (cid === "fog_hunter") {
+      passed = avgRank <= 5.0 && avgKills >= 1.0;
+      summary = passed
+        ? `🎉 迷雾狩猎成功！15 场均排 #${avgRank}、场均拍晕 ${avgKills} 只！`
+        : `❌ 未达标：均排 #${avgRank}、场均拍晕 ${avgKills} 只（需均排 ≤ 5.0 且场均拍晕 ≥ 1.0）。`;
+    }
+  } else if (cid === "antifragile") {
+    const testBiomes = [0, 1, 2];
+    const perMap = 10;
+    const total = testBiomes.length * perMap;
+    const mapRanks = [];
+    let done = 0;
+    for (const bi of testBiomes) {
+      let sRank = 0;
+      for (let i = 0; i < perMap; i++) {
+        if (myToken !== challengeRunToken) return;
+        const r = runHeadlessRoyaleTrial({ speciesId: spId, rules, skillTrigger: skillTrig, skillRange, biomeIdx: bi, seed: 350001 + bi * 1000 + i * 37, botProfile: "mixed", totalWarriors: 16 });
+        sRank += r.rank; done++;
+        if (done % 3 === 0 || done === total) { showProg(`正在跨图实测「${BIOMES[bi].name}」`, done, total); await yieldFrame(); }
+      }
+      mapRanks.push({ bi, name: BIOMES[bi].icon + BIOMES[bi].name, avg: Number((sRank / perMap).toFixed(1)) });
+    }
+    const worst = Math.max(...mapRanks.map(m => m.avg));
+    passed = worst <= 6.5;
+    const detail = mapRanks.map(m => `${m.name}#${m.avg}`).join(" · ");
+    summary = passed
+      ? `🎉 三境全稳！${detail}（最差图均排 #${worst} ≤ 6.5）！`
+      : `❌ 有偏科：${detail}（最差图均排 #${worst}，需三张图均 ≤ 6.5）。请补齐短板地图的适应逻辑！`;
+  } else if (cid === "beat_darwin") {
+    // Evolve 5 generations deterministically in current biome, then pit student vs Gen-5 champion!
+    const targetBiome = state.biomeIdx || 0;
+    const savedEvo = {
+      generation: evoState.generation,
+      biomeIdx: evoState.biomeIdx,
+      population: evoState.population.map(g => ({ ...g })),
+      history: evoState.history.map(h => ({ ...h }))
+    };
+    let champ = null, cohort = [];
+    try {
+      const rng = createRNG(360001 + targetBiome * 97);
+      evoState.generation = 0;
+      evoState.biomeIdx = targetBiome;
+      evoState.population = Array.from({ length: 30 }, (_, i) => createRandomGenome(rng, i));
+      evoState.history = [];
+      for (let g = 1; g <= 5; g++) {
+        if (myToken !== challengeRunToken) return;
+        showProg(`正在演化达尔文第 ${g}/5 代 AI 冠军`, g, 20);
+        await yieldFrame();
+        evaluateAndBreedOneGeneration();
+      }
+      champ = evoState.history[evoState.history.length - 1].bestGenome;
+      cohort = evoState.population.slice(0, 14).map(g => ({ ...g }));
+    } finally {
+      Object.assign(evoState, savedEvo);
+    }
+    const runs = 15;
+    let sumMy = 0, sumAi = 0, myWins = 0;
+    for (let i = 0; i < runs; i++) {
+      if (myToken !== challengeRunToken) return;
+      const r = runHeadlessEvolutionDuelTrial({
+        speciesId: spId, rules, skillTrigger: skillTrig, skillRange,
+        biomeIdx: targetBiome, seed: 370001 + i * 43,
+        championGenome: champ, cohortGenomes: cohort
+      });
+      sumMy += r.myRank; sumAi += r.aiRank; if (r.won) myWins++;
+      if ((i + 1) % 3 === 0 || i === runs - 1) { showProg("人机正面 PK：你 vs 第 5 代 AI 冠军", 5 + i + 1, 20); await yieldFrame(); }
+    }
+    const myAvg = Number((sumMy / runs).toFixed(1));
+    const aiAvg = Number((sumAi / runs).toFixed(1));
+    passed = myAvg < aiAvg;
+    summary = passed
+      ? `🎉 人类工程师获胜！你的均排 #${myAvg} 打败了第 5 代 AI 冠军（均排 #${aiAvg}，你吃鸡 ${myWins} 次）！`
+      : `❌ 暂负于进化 AI：你的均排 #${myAvg} vs 第 5 代 AI 冠军 #${aiAvg}（逃跑${champ.fleeHp}%/追击${champ.chaseHp}%）。回去优化积木再来复仇！`;
+  }
+
+  if (myToken !== challengeRunToken) return;
+  if (prog) prog.style.display = "none";
+  if (passed) {
+    state.completedChallenges = Array.isArray(state.completedChallenges) ? state.completedChallenges : [];
+    if (!state.completedChallenges.includes(cid)) {
+      state.completedChallenges.push(cid);
+      saveProgress();
+    }
+    updateWorkshopChallengeBadge();
+    sfx.win();
+  } else {
+    sfx.oops();
+  }
+  renderChallengesGrid({ id: cid, passed, summary });
+}
+
+// -------------------------------------------------------------------------
 // 5. WIRE ALL ADVANCED LAB CONTROLS (invoked once from app.js init())
 // -------------------------------------------------------------------------
 function bindAdvancedLabControls() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("btn-ws-open-challenges", openChallengesModal);
+  on("btn-ch-close", () => {
+    challengeRunToken++;
+    document.getElementById("challenges-modal").classList.remove("open");
+  });
   on("tab-ws-text", () => setWorkshopEditorMode("text"));
   on("tab-ws-blocks", () => setWorkshopEditorMode("blocks"));
   on("btn-ws-add-block", () => {
@@ -6238,6 +6617,7 @@ function resetInMemoryProfile() {
     completedLevels: [],
     seenChapterLessons: [],
     seenLabGuides: [],
+    completedChallenges: [],
     playerName: "干饭大橘",
     selectedAnimalId: "cat",
     playerStats: { ...getAnimal("cat").stats },
@@ -6278,12 +6658,16 @@ function buildProfileSnapshot() {
   const seenLabGuides = Array.isArray(state.seenLabGuides)
     ? [...new Set(state.seenLabGuides.map(s => String(s).slice(0, 20)))].slice(0, 10)
     : [];
+  const completedChallenges = Array.isArray(state.completedChallenges)
+    ? [...new Set(state.completedChallenges.map(s => String(s).slice(0, 32)).filter(Boolean))].slice(0, 12)
+    : [];
   const skillRange = Number(state.playerSkillRange);
   return {
     currentLevelId: clamp(Number(state.currentLevelId) || 1, 1, 30),
     completedLevels,
     seenChapterLessons,
     seenLabGuides,
+    completedChallenges,
     playerName: String(state.playerName || "干饭大橘").slice(0, 16),
     selectedAnimalId: ANIMALS.some(a => a.id === state.selectedAnimalId) ? state.selectedAnimalId : "cat",
     playerStrategyText: String(state.playerStrategyText || "").slice(0, 600),
@@ -6313,6 +6697,9 @@ function applyProfileSnapshot(data, opts = {}) {
   }
   if (Array.isArray(data.seenLabGuides)) {
     state.seenLabGuides = [...new Set(data.seenLabGuides.map(s => String(s).slice(0, 20)))].slice(0, 10);
+  }
+  if (Array.isArray(data.completedChallenges)) {
+    state.completedChallenges = [...new Set(data.completedChallenges.map(s => String(s).slice(0, 32)).filter(Boolean))].slice(0, 12);
   }
   if (opts.includeRev) {
     state.progressRev = Number(data.progressRev) || 0;
@@ -6441,16 +6828,62 @@ async function flushServerSync() {
         syncHadError = false;
         showPlatformBoundary(`已登录（${platformSession.student?.name || "同学"}）：进度已同步到当前账号；匿名本地草稿单独保存，不自动认领。`);
       }
-    } else if (res.status === 409) {
-      // Do NOT blindly overwrite newer cloud revision; keep user edits in memory and offer reload!
+    } else if (res.status === 401) {
+      // Platform subdomain ticket expires after ~15 minutes: preserve in-memory progress and prompt 1-click renewal!
       syncPendingSnapshot = null;
       syncHadError = true;
       showPlatformBoundary(
-        "⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止旧快照覆盖。",
-        { label: "🔄 重新读取云端进度", onClick: () => retryLoadServerProgress() }
+        "🔑 登录凭据已到期（平台约 15 分钟自动过期），你的闯关进度仍在当前页面中，请点右侧按钮续期同步！",
+        { label: "🔑 一键续期并保存", onClick: () => requestPlatformLogin() }
       );
       if (typeof showGlobalToast === "function") {
-        showGlobalToast("⚠️ 云端存在更新的存档，已阻止覆盖！可点击顶部提示条重新读取。");
+        showGlobalToast("🔑 登录凭据已过期，请点击顶部「一键续期并保存」同步你的最新关卡进度！");
+      }
+    } else if (res.status === 409) {
+      const errData = await res.json().catch(() => ({}));
+      if (myGen !== syncGeneration) return;
+      const cloud = errData?.progress;
+      const cloudRev = Number(cloud?.progressRev);
+      const cloudDone = Array.isArray(cloud?.completedLevels) ? cloud.completedLevels.length : 0;
+      const localDone = Array.isArray(snap.completedLevels) ? snap.completedLevels.length : 0;
+      const cloudLvl = Number(cloud?.currentLevelId) || 1;
+      const localLvl = Number(snap.currentLevelId) || 1;
+      const canForwardReconcile = Boolean(
+        cloud && Number.isFinite(cloudRev) &&
+        localDone >= cloudDone && localLvl >= cloudLvl &&
+        Number(snap._reconciledRev || 0) < cloudRev
+      );
+      if (canForwardReconcile) {
+        // Same-device dropped response recovery: merge monotonic unions, adopt cloudRev, and retry once!
+        state.progressRev = cloudRev;
+        state.completedLevels = [...new Set([...(cloud.completedLevels || []), ...(state.completedLevels || [])])];
+        state.seenChapterLessons = [...new Set([...(cloud.seenChapterLessons || []), ...(state.seenChapterLessons || [])])];
+        state.seenLabGuides = [...new Set([...(cloud.seenLabGuides || []), ...(state.seenLabGuides || [])])].slice(0, 10);
+        state.completedChallenges = [...new Set([...(cloud.completedChallenges || []), ...(state.completedChallenges || [])])].slice(0, 12);
+        if (cloud.stageQuizScores && typeof cloud.stageQuizScores === "object") {
+          for (const [k, v] of Object.entries(cloud.stageQuizScores)) {
+            state.stageQuizScores[k] = Math.max(Number(state.stageQuizScores[k]) || 0, Number(v) || 0);
+          }
+        }
+        if (cloud.levelFails && typeof cloud.levelFails === "object") {
+          for (const [k, v] of Object.entries(cloud.levelFails)) {
+            state.levelFails[k] = Math.max(Number(state.levelFails[k]) || 0, Number(v) || 0);
+          }
+        }
+        const merged = buildProfileSnapshot();
+        merged._reconciledRev = cloudRev;
+        syncPendingSnapshot = merged;
+      } else {
+        // Cloud genuinely has newer progress than this stale tab: block overwrite and offer reload!
+        syncPendingSnapshot = null;
+        syncHadError = true;
+        showPlatformBoundary(
+          "⚠️ 云端存在更新的存档（可能在其他标签页修改过），已阻止旧快照覆盖。",
+          { label: "🔄 重新读取云端进度", onClick: () => retryLoadServerProgress() }
+        );
+        if (typeof showGlobalToast === "function") {
+          showGlobalToast("⚠️ 云端存在更新的存档，已阻止覆盖！可点击顶部提示条重新读取。");
+        }
       }
     } else {
       syncPendingSnapshot = null;
@@ -6564,7 +6997,13 @@ async function fetchPlatformSession() {
 
     // Critical anti-flicker & race guard: duplicate snapshots with identical identity
     // NEVER cancel an in-flight loadServerProgress() or reset state!
-    if (!changed) return;
+    // If prior save failed (e.g. after 15-min cookie renewal), immediately flush in-memory progress!
+    if (!changed) {
+      if (nextSession.loggedIn && syncHadError && isPlatformWriteReady()) {
+        retryServerSyncNow();
+      }
+      return;
+    }
     lastIdentityKey = nextKey;
 
     if (nextSession.loggedIn) {
@@ -6648,6 +7087,8 @@ function updatePlatformUI() {
   if (teacherBtn) teacherBtn.style.display = platformSession.isTeacher ? "inline-flex" : "none";
   if (aiBtn) aiBtn.style.display = (platformSession.aiEnabled && platformSession.loggedIn) ? "inline-flex" : "none";
   if (subBtn) subBtn.style.display = "inline-flex";
+  const leagueBtn = document.getElementById("btn-ws-open-league");
+  if (leagueBtn) leagueBtn.style.display = (IS_HTTP_SERVER && platformSession.loggedIn) ? "inline-flex" : "none";
   updateHeaderBar();
   startClassroomPoller();
 }
@@ -6930,10 +7371,27 @@ async function translateWithBackendAI() {
   }
 }
 
-async function openTeacherDashboard() {
+let teacherBoardAutoTimer = null;
+function stopTeacherDashboardAutoRefresh() {
+  if (teacherBoardAutoTimer) {
+    clearInterval(teacherBoardAutoTimer);
+    teacherBoardAutoTimer = null;
+  }
+}
+
+async function openTeacherDashboard(silent = false) {
+  const modal = document.getElementById("teacher-modal");
   const body = document.getElementById("teacher-board-body");
-  body.innerHTML = "<div style='padding:16px;text-align:center;font-weight:800;'>⏳ 正在读取全班闯关数据...</div>";
-  document.getElementById("teacher-modal").classList.add("open");
+  if (!silent) {
+    body.innerHTML = "<div style='padding:16px;text-align:center;font-weight:800;'>⏳ 正在读取全班闯关数据...</div>";
+  }
+  modal.classList.add("open");
+  if (IS_HTTP_SERVER && !teacherBoardAutoTimer) {
+    teacherBoardAutoTimer = setInterval(() => {
+      if (modal.classList.contains("open")) openTeacherDashboard(true);
+      else stopTeacherDashboardAutoRefresh();
+    }, 6000);
+  }
 
   const paintBiomes = () => {
     const wrap = document.getElementById("teacher-biome-picks");
@@ -6945,12 +7403,15 @@ async function openTeacherDashboard() {
       btn.onclick = () => { teacherSelectedBiomeIdx = parseInt(btn.dataset.bi, 10); paintBiomes(); sfx.eat(false); };
     });
   };
-  paintBiomes();
+  if (!silent) paintBiomes();
 
   try {
     const res = await fetch("./api/teacher/summary", { credentials: "same-origin", cache: "no-store" });
     if (!res.ok) {
-      body.innerHTML = "<div class='mission-banner feedback-err'>仅教师入口可查看全班数据。</div>";
+      stopTeacherDashboardAutoRefresh();
+      body.innerHTML = res.status === 403
+        ? "<div class='mission-banner feedback-err'>⚠️ 当前页面教师会话已过期或未处于教师入口。请按 <b>Cmd+R / F5 刷新外层页面</b>，或从平台「结果」入口重新进入即可恢复实时数据！</div>"
+        : `<div class='mission-banner feedback-err'>⚠️ 读取全班数据失败（HTTP ${res.status}），请点击「刷新名单」重试。</div>`;
       return;
     }
     const { students = [], rosterCount = 0, failDistribution = {}, unlockAll, teacherBossUnlocked, classroomPaused } = await res.json();
@@ -6976,9 +7437,11 @@ async function openTeacherDashboard() {
         </div>
       </div>
     ` : "";
+    const nowStr = new Date().toLocaleTimeString("zh-CN", { hour12: false });
     body.innerHTML = `
-      <div style="margin-bottom:10px;font-weight:900;color:var(--mint-dark);">
-        全班已参与：${students.length} 人 · 已提交参战萌兽：${rosterCount} 只（支持最多 40 人同场）
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:900;color:var(--mint-dark);">
+        <span>全班已参与：${students.length} 人 · 已提交参战萌兽：${rosterCount} 只（支持最多 40 人同场）</span>
+        <span style="font-size:12px;color:var(--muted);font-family:var(--mono);">● 自动每 6 秒刷新 · ${nowStr}</span>
       </div>
       ${failBarHtml}
       ${students.map(s => {
@@ -6991,10 +7454,11 @@ async function openTeacherDashboard() {
           : " · 随堂题未作答";
         const clsTag = s.className ? ` · ${escapeHtml(s.className)}` : "";
         const subTag = s.submittedToRoster ? " · ✅已参战" : "";
+        const chTag = Number(s.challengeCount) > 0 ? ` · 🎯${s.challengeCount}/6挑战` : "";
         return `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fffaf1;border:2px solid #ecd9be;border-radius:13px;margin-bottom:8px;">
             <div>
-              <div style="font-weight:900;font-size:15.5px;">${sp.emoji} ${escapeHtml(s.studentName)}（${escapeHtml(s.playerName)}）<span style="font-size:12px;color:var(--muted);font-weight:700;">${clsTag}${subTag}</span></div>
+              <div style="font-weight:900;font-size:15.5px;">${sp.emoji} ${escapeHtml(s.studentName)}（${escapeHtml(s.playerName)}）<span style="font-size:12px;color:var(--muted);font-weight:700;">${clsTag}${subTag}${chTag}</span></div>
               <div style="font-size:13px;color:var(--muted);margin-top:2px;">策略：${escapeHtml((s.strategySummary || "闯关中…").slice(0, 48))}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
@@ -7200,6 +7664,134 @@ async function teacherDeleteStudent(userKey, displayName, className = "当前班
     if (body) body.innerHTML = "<div class='mission-banner feedback-err'>⚠️ 删除请求网络失败，该账号未被删除。</div>" + body.innerHTML;
     sfx.oops();
   }
+}
+
+async function recordSyncMatchToLeague(syncMeta, ranking) {
+  if (!IS_HTTP_SERVER || !platformSession.isTeacher || !syncMeta?.matchId) return;
+  const studentRows = [];
+  ranking.forEach((w, idx) => {
+    if (!w || !w.userKey) return;
+    studentRows.push({
+      userKey: w.userKey,
+      studentName: w.studentName || "",
+      petName: w.name,
+      speciesId: w.speciesId,
+      rank: idx + 1,
+      kills: w.kills || 0,
+      surv: Math.round(w.alive ? state.time : (w.deathTime || 0))
+    });
+  });
+  if (!studentRows.length) return;
+  try {
+    const res = await fetch("./api/teacher/record-match-result", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        matchId: syncMeta.matchId,
+        round: syncMeta.round,
+        biomeIdx: syncMeta.biomeIdx,
+        results: studentRows
+      })
+    });
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (!data.duplicated) showGlobalToast(`🏆 第 ${syncMeta.round || data.roundCount || 1} 轮积分已计入全班五境联赛总榜！`);
+    }
+  } catch (_) {}
+}
+
+async function openLeagueModal() {
+  const modal = document.getElementById("league-modal");
+  const body = document.getElementById("league-body");
+  const tActions = document.getElementById("league-teacher-actions");
+  if (!modal || !body) return;
+  modal.classList.add("open");
+  if (tActions) tActions.style.display = platformSession.isTeacher ? "flex" : "none";
+  if (!IS_HTTP_SERVER) {
+    body.innerHTML = "<div class='mission-banner info'>离线模式下无全班联赛记录，联网开课后自动按轮次累计全班积分！</div>";
+    return;
+  }
+  body.innerHTML = "<div style='padding:14px;text-align:center;font-weight:800;'>⏳ 正在加载五境联赛总积分榜...</div>";
+  try {
+    const res = await fetch("./api/league", { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) {
+      body.innerHTML = "<div class='mission-banner feedback-err'>请先登录学生或教师账号查看五境联赛总积分榜。</div>";
+      return;
+    }
+    const { rounds = [], standings = [] } = await res.json();
+    const playedBiomes = new Set(rounds.map(r => r.biomeIdx));
+    const biomeTrackHtml = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+        ${BIOMES.map((bm, i) => {
+          const done = playedBiomes.has(i);
+          return `<span style="padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:900;background:${done ? "#dcfce7" : "#f3f4f6"};color:${done ? "#166534" : "#6b7280"};border:1.5px solid ${done ? "#86efac" : "#e5e7eb"};">${done ? "✅" : "⏳"} ${bm.icon} ${bm.name}</span>`;
+        }).join("")}
+      </div>
+    `;
+    const roundsHtml = rounds.length ? `
+      <div style="margin-bottom:10px;padding:8px 10px;background:#f5f3ff;border:1.5px solid #ddd6fe;border-radius:11px;font-size:12.5px;font-weight:800;color:#4c1d95;">
+        📜 已完成 ${rounds.length} 轮全班赛：${rounds.map(r => {
+          const bm = BIOMES[r.biomeIdx] || BIOMES[0];
+          const sp = getAnimal(r.championSpecies);
+          return `<span style="display:inline-block;margin:2px 6px 2px 0;background:#fff;padding:2px 8px;border-radius:999px;border:1px solid #c4b5fd;">第${r.round}轮 ${bm.icon} 冠军：${sp.emoji}${escapeHtml(r.championName)}</span>`;
+        }).join("")}
+      </div>
+    ` : "";
+
+    if (!standings.length) {
+      body.innerHTML = `${biomeTrackHtml}<div class='mission-banner info'>联赛尚未开赛！老师在全班看板点「🚀 全班同步开赛」打完每轮后，系统会自动按排名累计全班总积分！</div>`;
+      return;
+    }
+    body.innerHTML = `
+      ${biomeTrackHtml}
+      ${roundsHtml}
+      <table style="width:100%;border-collapse:collapse;font-size:13.8px;text-align:center;background:#fff;border-radius:12px;overflow:hidden;border:1.5px solid #ecd9be;">
+        <thead>
+          <tr style="background:#f5ead6;color:#5a4632;">
+            <th style="padding:8px;">总排名</th>
+            <th style="padding:8px;text-align:left;">参赛萌兽</th>
+            <th style="padding:8px;">总积分</th>
+            <th style="padding:8px;">吃鸡</th>
+            <th style="padding:8px;">参赛轮</th>
+            <th style="padding:8px;">总拍晕</th>
+            <th style="padding:8px;">最佳名次</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${standings.map(row => {
+            const sp = getAnimal(row.speciesId);
+            const medal = row.rank === 1 ? "🥇" : (row.rank === 2 ? "🥈" : (row.rank === 3 ? "🥉" : `#${row.rank}`));
+            return `
+              <tr style="border-bottom:1px solid #f3e8d8;background:${row.isMe ? "#fef3c7" : "transparent"};font-weight:${row.isMe || row.rank <= 3 ? "900" : "700"};">
+                <td style="padding:8px;font-family:var(--mono);">${medal}</td>
+                <td style="padding:8px;text-align:left;">${sp.emoji} ${escapeHtml(row.displayName)}${row.isMe ? " <span style='color:#d97706;'>(我)</span>" : ""}</td>
+                <td style="padding:8px;font-family:var(--mono);color:#ea580c;font-size:15px;">${row.totalPoints}</td>
+                <td style="padding:8px;font-family:var(--mono);color:#15803d;">${row.wins}</td>
+                <td style="padding:8px;font-family:var(--mono);">${row.roundsPlayed}</td>
+                <td style="padding:8px;font-family:var(--mono);color:#db2777;">${row.totalKills}</td>
+                <td style="padding:8px;font-family:var(--mono);">#${row.bestRank}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (_) {
+    body.innerHTML = "<div class='mission-banner feedback-err'>加载联赛积分榜失败，请稍后重试。</div>";
+  }
+}
+
+async function teacherResetLeague() {
+  if (typeof confirm === "function" && !confirm("确定开启新赛季？将仅清空【五境联赛总积分榜】，不会删除任何学生的闯关存档或参战名单！")) return;
+  try {
+    const res = await fetch("./api/teacher/reset-league", { method: "POST", credentials: "same-origin" });
+    if (res.ok) {
+      showGlobalToast("🔄 已开启新赛季，总积分榜已清零！");
+      sfx.win();
+      await openLeagueModal();
+    }
+  } catch (_) { sfx.oops(); }
 }
 
 function getLevel(id) {
@@ -8735,12 +9327,18 @@ function finishMatch(winner, earlyExit = false) {
 
   // 30-Animal Royale!
   const b = currentBiome();
+  if (state.activeSyncMatchMeta && platformSession.isTeacher && IS_HTTP_SERVER) {
+    recordSyncMatchToLeague(state.activeSyncMatchMeta, ranking);
+  }
   if (!player) {
     // Teacher Big Screen or Spectator (not in this match's roster)
     const champ = ranking[0] || winner;
     const csp = champ ? getAnimal(champ.speciesId) : null;
     sfx.win();
     const btns = [];
+    if (IS_HTTP_SERVER && state.activeSyncMatchMeta) {
+      btns.push({ label: "🏆 查看五境联赛总积分榜", cls: "btn-warn btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openLeagueModal(); } });
+    }
     if (platformSession.isTeacher || !IS_HTTP_SERVER) {
       btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openTeacherDashboard(); } });
     }
@@ -8771,6 +9369,9 @@ function finishMatch(winner, earlyExit = false) {
     royaleBtns.push({ label: "🎓 继续未完成的阶段小结", cls: "btn-purple btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); resumePausedStageReview(); } });
   }
   if (isAdvancedUnlocked()) {
+    if (IS_HTTP_SERVER && state.activeSyncMatchMeta) {
+      royaleBtns.push({ label: "🏆 看五境联赛总榜", cls: "btn-warn", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openLeagueModal(); } });
+    }
     royaleBtns.push({ label: "🐾 换一只宠物", cls: "btn-warn", onClick: () => openPetPickerModal() });
     royaleBtns.push({ label: "🧪 回工坊改秘籍", cls: "", onClick: () => openWorkshop() });
     royaleBtns.push({ label: "🌍 换新场地再打！", cls: "btn-primary", onClick: () => openNextBiomeModal() });
@@ -8816,6 +9417,7 @@ function openWorkshop() {
   }
   switchView("workshop");
   if (typeof showLabGuide === "function") showLabGuide("workshop", false);
+  if (typeof updateWorkshopChallengeBadge === "function") updateWorkshopChallengeBadge();
   const sp = getAnimal(state.selectedAnimalId);
   document.getElementById("ws-title").textContent = `自由驯兽工坊 · ${sp.emoji} ${state.playerName}`;
   document.getElementById("ws-skill-title").textContent = `${sp.skill.icon} 绝招「${sp.skill.name}」触发条件：`;
@@ -9203,9 +9805,17 @@ function init() {
   document.getElementById("btn-ws-submit-pet").onclick = submitPetToClass;
   document.getElementById("btn-ws-ai-translate").onclick = translateWithBackendAI;
   document.getElementById("btn-platform-login").onclick = requestPlatformLogin;
-  document.getElementById("btn-teacher-board").onclick = openTeacherDashboard;
-  document.getElementById("btn-teacher-close").onclick = () => document.getElementById("teacher-modal").classList.remove("open");
-  document.getElementById("btn-teacher-refresh").onclick = openTeacherDashboard;
+  document.getElementById("btn-teacher-board").onclick = () => openTeacherDashboard(false);
+  document.getElementById("btn-teacher-close").onclick = () => {
+    stopTeacherDashboardAutoRefresh();
+    document.getElementById("teacher-modal").classList.remove("open");
+  };
+  document.getElementById("btn-teacher-refresh").onclick = () => openTeacherDashboard(false);
+  document.getElementById("btn-teacher-league").onclick = openLeagueModal;
+  document.getElementById("btn-ws-open-league").onclick = openLeagueModal;
+  document.getElementById("btn-league-refresh").onclick = openLeagueModal;
+  document.getElementById("btn-league-close").onclick = () => document.getElementById("league-modal").classList.remove("open");
+  document.getElementById("btn-league-reset").onclick = teacherResetLeague;
   document.getElementById("btn-teacher-release-class").onclick = teacherReleaseWholeClass;
   document.getElementById("btn-teacher-toggle-boss").onclick = teacherToggleBossUnlock;
   document.getElementById("btn-teacher-big-royale").onclick = teacherStartSyncMatch;

@@ -7,6 +7,8 @@ const state = {
   completedLevels: [], // array of level IDs [1, 2, ...]
   seenChapterLessons: [], // array of chapter IDs [1..6] whose 30s intro was shown
   seenLabGuides: [],      // array of unlocked lab keys ["workshop", "lab", "evo"] whose 30s tutorial was dismissed
+  completedChallenges: [], // array of post-L30 research challenge badge IDs
+  activeSyncMatchMeta: null,
   view: "level",       // "level" | "arena" | "workshop" | "award"
   mode: "level_battle",// "level_battle" | "warmup" | "royale"
   activeLevelBattle: null,
@@ -126,6 +128,8 @@ function createWarrior(id, total, name, speciesId, stats, strategyText, rules, o
 
   return {
     id, name, speciesId, isPlayer,
+    userKey: opts.userKey || null,
+    studentName: opts.studentName || "",
     stats: { ...stats }, strategyText, rules, skillTrigger,
     skillRange: opts.skillRange ? Number(opts.skillRange) : null,
     skillOp: opts.skillOp || "and",
@@ -1065,6 +1069,11 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (supports up to 40 real students + teacher big screen!)
     state.royaleRound = syncMatch.round || (state.royaleRound + 1);
     resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
+    state.activeSyncMatchMeta = {
+      matchId: syncMatch.matchId,
+      round: state.royaleRound,
+      biomeIdx: state.biomeIdx
+    };
     state.maxMatchTime = 240;
     state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
     state.warriors = [];
@@ -1082,6 +1091,8 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       const dispName = peer.displayName || (isMe ? peer.petName : `${peer.studentName || "同学"}·${peer.petName || sp.name}`);
       state.warriors.push(createWarrior(idx, totalSlots, dispName, sp.id, sp.stats, "", rulesToUse, {
         isPlayer: isMe,
+        userKey: peer.userKey || null,
+        studentName: peer.studentName || "",
         skillTrigger: peer.skillTrigger || sp.skill.bestTrigger,
         skillRange: peer.skillRange || null
       }));
@@ -1099,6 +1110,7 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   }
 
   // Solo / Practice Royale (pulls latest classmates up to 40, pads to at least 30)
+  state.activeSyncMatchMeta = null;
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);

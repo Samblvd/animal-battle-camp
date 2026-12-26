@@ -848,10 +848,341 @@ function runEvoSteps(count = 1) {
 }
 
 // -------------------------------------------------------------------------
+// 4b. POST-L30 RESEARCH CHALLENGES (6 AUTOMATED BADGE CHALLENGES, ZERO AI)
+// -------------------------------------------------------------------------
+const UNDERDOG_SPECIES = ["hedge", "duck", "frog", "bunny"];
+const RESEARCH_CHALLENGES = [
+  {
+    id: "minimalist",
+    icon: "⚡",
+    title: "极简主义大师",
+    tag: "≤ 4 条规则 · 草坪 15 场",
+    desc: "规则总数 ≤ 4 条（含末条兜底），在「🌿 阳光草坪」连跑 15 场 16 兽实测，平均排名 ≤ 5.5（或至少吃鸡 1 次）。",
+    tip: "抓最核心的保命 + 发育 + 收割规则，删掉冗余条件！"
+  },
+  {
+    id: "antifragile",
+    icon: "🌍",
+    title: "三境反脆弱大师",
+    tag: "同策略跨 3 图 · 共 30 场",
+    desc: "冻结当前同一套策略，依次在「🌿 草坪 / 🌋 火山 / ❄️ 雪原」各跑 10 场，三张地图平均排名全部 ≤ 6.5（零偏科）！",
+    tip: "落地第 29 关 Maximin 思维：牺牲一点单图极致，换三图全稳！"
+  },
+  {
+    id: "underdog",
+    icon: "🐢",
+    title: "冷门动物逆袭王",
+    tag: "刺猬/鸭/蛙/兔 · 20 场",
+    desc: "先点「🐾 换宠物」改选 刺猬球 / 呆头鸭 / 大眼蛙 / 垂耳兔 之一，连跑 20 场 16 兽实测，夺冠 ≥ 1 次或前三率 ≥ 35%。",
+    tip: "针对物种短板配策略（如刺猬守株待兔、呆头鸭吸草莓、大眼蛙远程放风筝）！"
+  },
+  {
+    id: "volcano_king",
+    icon: "🌋",
+    title: "火山修罗场霸主",
+    tag: "火山岛伤害+20% · 15 场",
+    desc: "在「🌋 甜甜火山岛」连跑 15 场 16 兽实测，前三率 ≥ 35% 且平均存活 ≥ 45 秒！",
+    tip: "火山岛伤害高、烤鸡全聚中心，试试适当提高逃跑血线或加「附近敌人 ≥ 2 撤退」！"
+  },
+  {
+    id: "fog_hunter",
+    icon: "🌙",
+    title: "迷雾猎手",
+    tag: "蘑菇林视野-36% · 15 场",
+    desc: "在「🌙 萤火蘑菇林」大雾中连跑 15 场 16 兽实测，平均排名 ≤ 5.0 且场均拍晕 ≥ 1.0！",
+    tip: "起雾容易贴脸突袭：把安全余量 + 精准残血追击组合起来！"
+  },
+  {
+    id: "beat_darwin",
+    icon: "🧬",
+    title: "人机终极 PK：战胜 5 代进化 AI",
+    tag: "手写策略 vs 遗传算法 · 15 场",
+    desc: "系统自动在当前场地演化 5 代产出「达尔文第 5 代冠军基因」，你的工坊策略与它及 14 只进化精英正面打 15 场，平均排名打败 AI 冠军！",
+    tip: "人类工程师 vs 达尔文自然选择：用组合条件/针对性绝招条件击败纯参数演化！"
+  }
+];
+
+let challengeRunToken = 0;
+
+function runHeadlessEvolutionDuelTrial({ speciesId, rules, skillTrigger, skillRange, biomeIdx, seed, championGenome, cohortGenomes }) {
+  return withSavedSimulationState(() => {
+    state.headless = true;
+    state.mode = "royale";
+    state.activeLevelBattle = null;
+    resetArenaBase(seed, biomeIdx);
+    state.maxMatchTime = 160;
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 740, minRadius: 55 };
+
+    const total = 16;
+    const sp = getAnimal(speciesId);
+    const playerW = createWarrior(0, total, "我", sp.id, sp.stats, "", rules, {
+      isPlayer: true, skillTrigger: skillTrigger || sp.skill.bestTrigger, skillRange: skillRange || null
+    });
+    const champSp = getAnimal(championGenome.speciesId);
+    const champW = createWarrior(1, total, "G5冠军AI", champSp.id, champSp.stats, "", genomeToRules(championGenome), {
+      isPlayer: false, skillTrigger: "enemy_close", skillRange: championGenome.skillRange
+    });
+    state.warriors = [playerW, champW];
+    for (let i = 2; i < total; i++) {
+      const g = cohortGenomes[(i - 2) % cohortGenomes.length];
+      const gsp = getAnimal(g.speciesId);
+      state.warriors.push(createWarrior(i, total, `G5精英_${i}`, gsp.id, gsp.stats, "", genomeToRules(g), {
+        isPlayer: false, skillTrigger: "enemy_close", skillRange: g.skillRange
+      }));
+    }
+    for (let i = 0; i < Math.floor((total + 12) * currentBiome().orbDensity); i++) spawnOrb(i < 5);
+
+    const dt = 1 / 30;
+    let steps = 0;
+    while (state.running && steps < 30 * 160) { stepSimulation(dt); steps++; }
+    const ranking = computeMatchRanking();
+    const myRank = ranking.findIndex(w => w.id === 0) + 1;
+    const aiRank = ranking.findIndex(w => w.id === 1) + 1;
+    return { myRank: myRank || total, aiRank: aiRank || total, won: myRank === 1 };
+  });
+}
+
+function updateWorkshopChallengeBadge() {
+  const btn = document.getElementById("btn-ws-open-challenges");
+  if (!btn) return;
+  const done = Array.isArray(state.completedChallenges) ? state.completedChallenges.length : 0;
+  btn.textContent = `🎯 科研挑战 (${done}/${RESEARCH_CHALLENGES.length})`;
+}
+
+function renderChallengesGrid(lastReport = null) {
+  const doneSet = new Set(Array.isArray(state.completedChallenges) ? state.completedChallenges : []);
+  const sp = getAnimal(state.selectedAnimalId);
+  const rulesCnt = (state.playerRules || []).length;
+  const bar = document.getElementById("ch-status-bar");
+  if (bar) {
+    bar.innerHTML = `当前出战：<b>${sp.emoji} ${escapeHtml(state.playerName)}</b>（${sp.name}）· 当前工坊规则：<b>${rulesCnt} 条</b>（含兜底）· 已点亮勋章：<b>${doneSet.size} / ${RESEARCH_CHALLENGES.length}</b>`;
+  }
+  const grid = document.getElementById("ch-cards-grid");
+  if (!grid) return;
+  grid.innerHTML = RESEARCH_CHALLENGES.map(ch => {
+    const ok = doneSet.has(ch.id);
+    const rep = lastReport && lastReport.id === ch.id ? lastReport : null;
+    return `
+      <div style="background:${ok ? "#ecfdf5" : "#fffaf1"};border:2px solid ${ok ? "#34d399" : "#e7d5bc"};border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span style="font-weight:900;font-size:15px;color:#2b2122;">${ch.icon} ${ch.title}</span>
+            <span style="font-size:11.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:${ok ? "#bbf7d0" : "#f3e8ff"};color:${ok ? "#166534" : "#6d28d9"};">${ok ? "✅ 已点亮" : ch.tag}</span>
+          </div>
+          <div style="font-size:12.8px;color:#524642;line-height:1.5;margin-top:5px;">${ch.desc}</div>
+          <div style="font-size:12px;color:#854d0e;margin-top:4px;">💡 ${ch.tip}</div>
+          ${rep ? `<div style="margin-top:6px;padding:6px 8px;border-radius:9px;font-size:12.5px;font-weight:800;background:${rep.passed ? "#dcfce7" : "#fee2e2"};color:${rep.passed ? "#166534" : "#991b1b"};">${rep.summary}</div>` : ""}
+        </div>
+        <button type="button" class="btn btn-sm ${ok ? "btn-green" : "btn-primary"} ch-run-btn" data-cid="${ch.id}" style="width:100%;">
+          ${ok ? "↻ 再次挑战验真" : "▶ 用当前工坊策略实测验收"}
+        </button>
+      </div>
+    `;
+  }).join("");
+  grid.querySelectorAll(".ch-run-btn").forEach(btn => {
+    btn.onclick = () => runResearchChallenge(btn.dataset.cid);
+  });
+}
+
+function openChallengesModal() {
+  if (typeof isAdvancedUnlocked === "function" && !isAdvancedUnlocked()) {
+    showGlobalToast("🔒 请先完成全部 30 关（或等待老师放行）后再进入科研挑战局！");
+    sfx.oops();
+    return;
+  }
+  if (state.playerRulesSource === "local" && (!state.playerRules || !state.playerRules.length)) {
+    compileWorkshopStrategy(true, true);
+  }
+  const prog = document.getElementById("ch-progress-area");
+  if (prog) { prog.style.display = "none"; prog.innerHTML = ""; }
+  renderChallengesGrid(null);
+  const modal = document.getElementById("challenges-modal");
+  if (modal) modal.classList.add("open");
+}
+
+async function runResearchChallenge(cid) {
+  const ch = RESEARCH_CHALLENGES.find(x => x.id === cid);
+  if (!ch) return;
+  if (state.workshopRuleLimitExceeded || (state.playerRules || []).length > MAX_STRATEGY_RULES) {
+    showGlobalToast(`⚠️ 当前策略超过 ${MAX_STRATEGY_RULES} 条上限，请先精简后再验真！`);
+    sfx.oops();
+    return;
+  }
+  const rules = (state.playerRules && state.playerRules.length)
+    ? state.playerRules
+    : compileChineseStrategy(state.playerStrategyText || PRESETS.reaper).rules;
+  const spId = state.selectedAnimalId;
+  const sp = getAnimal(spId);
+  const skillTrig = state.playerSkillTrigger || sp.skill.bestTrigger;
+  const skillRange = state.playerSkillRange || null;
+
+  // Quick pre-checks before running simulations
+  if (cid === "minimalist" && rules.length > 4) {
+    sfx.oops();
+    renderChallengesGrid({ id: cid, passed: false, summary: `❌ 当前策略共有 ${rules.length} 条规则（含兜底），超过了 ≤ 4 条的极简上限！请回工坊精简到 4 条以内再试。` });
+    return;
+  }
+  if (cid === "underdog" && !UNDERDOG_SPECIES.includes(spId)) {
+    sfx.oops();
+    renderChallengesGrid({ id: cid, passed: false, summary: `❌ 当前出战是「${sp.name}」，请先点「🐾 换宠物」改选 刺猬球 / 呆头鸭 / 大眼蛙 / 垂耳兔 之一再挑战！` });
+    return;
+  }
+
+  const myToken = ++challengeRunToken;
+  const prog = document.getElementById("ch-progress-area");
+  const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+  const showProg = (label, done, total) => {
+    if (!prog) return;
+    const pct = Math.min(100, Math.round((done / Math.max(1, total)) * 100));
+    prog.style.display = "block";
+    prog.innerHTML = `
+      <div style="background:#fff;border:2px solid #c4b5fd;border-radius:12px;padding:9px 12px;">
+        <div style="font-size:13px;font-weight:900;color:#5b21b6;margin-bottom:5px;">⏳ ${escapeHtml(label)}（${done}/${total} · ${pct}%）</div>
+        <div style="height:10px;background:#efe2ce;border-radius:999px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#10b981,#7c3aed);"></div>
+        </div>
+      </div>
+    `;
+  };
+
+  let passed = false;
+  let summary = "";
+
+  if (cid === "minimalist" || cid === "underdog" || cid === "volcano_king" || cid === "fog_hunter") {
+    const cfg = {
+      minimalist:   { biomeIdx: 0, runs: 15, seed: 310001 },
+      underdog:     { biomeIdx: 0, runs: 20, seed: 320001 },
+      volcano_king: { biomeIdx: 1, runs: 15, seed: 330001 },
+      fog_hunter:   { biomeIdx: 3, runs: 15, seed: 340001 }
+    }[cid];
+    let sumRank = 0, sumSurv = 0, sumKills = 0, wins = 0, top3 = 0;
+    for (let i = 0; i < cfg.runs; i++) {
+      if (myToken !== challengeRunToken) return;
+      const r = runHeadlessRoyaleTrial({ speciesId: spId, rules, skillTrigger: skillTrig, skillRange, biomeIdx: cfg.biomeIdx, seed: cfg.seed + i * 41, botProfile: "mixed", totalWarriors: 16 });
+      sumRank += r.rank; sumSurv += r.surv; sumKills += r.kills;
+      if (r.won) wins++; if (r.top3) top3++;
+      if ((i + 1) % 3 === 0 || i === cfg.runs - 1) { showProg(`正在实测「${ch.title}」`, i + 1, cfg.runs); await yieldFrame(); }
+    }
+    const avgRank = Number((sumRank / cfg.runs).toFixed(1));
+    const avgSurv = Number((sumSurv / cfg.runs).toFixed(1));
+    const avgKills = Number((sumKills / cfg.runs).toFixed(2));
+    const top3Pct = Math.round((top3 / cfg.runs) * 100);
+    if (cid === "minimalist") {
+      passed = avgRank <= 5.5 || wins >= 1;
+      summary = passed
+        ? `🎉 通过！仅用 ${rules.length} 条规则在 15 场实测中均排 #${avgRank}（吃鸡 ${wins} 次）！`
+        : `❌ 未达标：均排 #${avgRank}、吃鸡 ${wins} 次（需均排 ≤ 5.5 或吃鸡 ≥ 1 次）。试试精炼高收益规则！`;
+    } else if (cid === "underdog") {
+      passed = wins >= 1 || top3Pct >= 35;
+      summary = passed
+        ? `🎉 逆袭成功！「${sp.name}」20 场吃鸡 ${wins} 次、前三率 ${top3Pct}%（均排 #${avgRank}）！`
+        : `❌ 未达标：「${sp.name}」20 场吃鸡 ${wins} 次、前三率 ${top3Pct}%（需吃鸡 ≥ 1 次或前三率 ≥ 35%）。`;
+    } else if (cid === "volcano_king") {
+      passed = top3Pct >= 35 && avgSurv >= 45;
+      summary = passed
+        ? `🎉 称霸火山！15 场前三率 ${top3Pct}%、均活 ${avgSurv}s（均排 #${avgRank}）！`
+        : `❌ 未达标：前三率 ${top3Pct}%、均活 ${avgSurv}s（需前三率 ≥ 35% 且均活 ≥ 45s）。试试调高逃跑线或防围殴！`;
+    } else if (cid === "fog_hunter") {
+      passed = avgRank <= 5.0 && avgKills >= 1.0;
+      summary = passed
+        ? `🎉 迷雾狩猎成功！15 场均排 #${avgRank}、场均拍晕 ${avgKills} 只！`
+        : `❌ 未达标：均排 #${avgRank}、场均拍晕 ${avgKills} 只（需均排 ≤ 5.0 且场均拍晕 ≥ 1.0）。`;
+    }
+  } else if (cid === "antifragile") {
+    const testBiomes = [0, 1, 2];
+    const perMap = 10;
+    const total = testBiomes.length * perMap;
+    const mapRanks = [];
+    let done = 0;
+    for (const bi of testBiomes) {
+      let sRank = 0;
+      for (let i = 0; i < perMap; i++) {
+        if (myToken !== challengeRunToken) return;
+        const r = runHeadlessRoyaleTrial({ speciesId: spId, rules, skillTrigger: skillTrig, skillRange, biomeIdx: bi, seed: 350001 + bi * 1000 + i * 37, botProfile: "mixed", totalWarriors: 16 });
+        sRank += r.rank; done++;
+        if (done % 3 === 0 || done === total) { showProg(`正在跨图实测「${BIOMES[bi].name}」`, done, total); await yieldFrame(); }
+      }
+      mapRanks.push({ bi, name: BIOMES[bi].icon + BIOMES[bi].name, avg: Number((sRank / perMap).toFixed(1)) });
+    }
+    const worst = Math.max(...mapRanks.map(m => m.avg));
+    passed = worst <= 6.5;
+    const detail = mapRanks.map(m => `${m.name}#${m.avg}`).join(" · ");
+    summary = passed
+      ? `🎉 三境全稳！${detail}（最差图均排 #${worst} ≤ 6.5）！`
+      : `❌ 有偏科：${detail}（最差图均排 #${worst}，需三张图均 ≤ 6.5）。请补齐短板地图的适应逻辑！`;
+  } else if (cid === "beat_darwin") {
+    // Evolve 5 generations deterministically in current biome, then pit student vs Gen-5 champion!
+    const targetBiome = state.biomeIdx || 0;
+    const savedEvo = {
+      generation: evoState.generation,
+      biomeIdx: evoState.biomeIdx,
+      population: evoState.population.map(g => ({ ...g })),
+      history: evoState.history.map(h => ({ ...h }))
+    };
+    let champ = null, cohort = [];
+    try {
+      const rng = createRNG(360001 + targetBiome * 97);
+      evoState.generation = 0;
+      evoState.biomeIdx = targetBiome;
+      evoState.population = Array.from({ length: 30 }, (_, i) => createRandomGenome(rng, i));
+      evoState.history = [];
+      for (let g = 1; g <= 5; g++) {
+        if (myToken !== challengeRunToken) return;
+        showProg(`正在演化达尔文第 ${g}/5 代 AI 冠军`, g, 20);
+        await yieldFrame();
+        evaluateAndBreedOneGeneration();
+      }
+      champ = evoState.history[evoState.history.length - 1].bestGenome;
+      cohort = evoState.population.slice(0, 14).map(g => ({ ...g }));
+    } finally {
+      Object.assign(evoState, savedEvo);
+    }
+    const runs = 15;
+    let sumMy = 0, sumAi = 0, myWins = 0;
+    for (let i = 0; i < runs; i++) {
+      if (myToken !== challengeRunToken) return;
+      const r = runHeadlessEvolutionDuelTrial({
+        speciesId: spId, rules, skillTrigger: skillTrig, skillRange,
+        biomeIdx: targetBiome, seed: 370001 + i * 43,
+        championGenome: champ, cohortGenomes: cohort
+      });
+      sumMy += r.myRank; sumAi += r.aiRank; if (r.won) myWins++;
+      if ((i + 1) % 3 === 0 || i === runs - 1) { showProg("人机正面 PK：你 vs 第 5 代 AI 冠军", 5 + i + 1, 20); await yieldFrame(); }
+    }
+    const myAvg = Number((sumMy / runs).toFixed(1));
+    const aiAvg = Number((sumAi / runs).toFixed(1));
+    passed = myAvg < aiAvg;
+    summary = passed
+      ? `🎉 人类工程师获胜！你的均排 #${myAvg} 打败了第 5 代 AI 冠军（均排 #${aiAvg}，你吃鸡 ${myWins} 次）！`
+      : `❌ 暂负于进化 AI：你的均排 #${myAvg} vs 第 5 代 AI 冠军 #${aiAvg}（逃跑${champ.fleeHp}%/追击${champ.chaseHp}%）。回去优化积木再来复仇！`;
+  }
+
+  if (myToken !== challengeRunToken) return;
+  if (prog) prog.style.display = "none";
+  if (passed) {
+    state.completedChallenges = Array.isArray(state.completedChallenges) ? state.completedChallenges : [];
+    if (!state.completedChallenges.includes(cid)) {
+      state.completedChallenges.push(cid);
+      saveProgress();
+    }
+    updateWorkshopChallengeBadge();
+    sfx.win();
+  } else {
+    sfx.oops();
+  }
+  renderChallengesGrid({ id: cid, passed, summary });
+}
+
+// -------------------------------------------------------------------------
 // 5. WIRE ALL ADVANCED LAB CONTROLS (invoked once from app.js init())
 // -------------------------------------------------------------------------
 function bindAdvancedLabControls() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on("btn-ws-open-challenges", openChallengesModal);
+  on("btn-ch-close", () => {
+    challengeRunToken++;
+    document.getElementById("challenges-modal").classList.remove("open");
+  });
   on("tab-ws-text", () => setWorkshopEditorMode("text"));
   on("tab-ws-blocks", () => setWorkshopEditorMode("blocks"));
   on("btn-ws-add-block", () => {
