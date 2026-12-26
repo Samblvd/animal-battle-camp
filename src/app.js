@@ -775,9 +775,8 @@ function markLevelCompleted(id) {
 }
 
 function highestUnlockedLevel() {
-  if (classroomUnlockAll || platformSession.isTeacher) return 30;
-  if (state.completedLevels.length === 0) return 1;
-  return Math.min(30, Math.max(...state.completedLevels) + 1);
+  // Free level selection enabled so any student (including rollback recovery) can jump to L1–L30 directly
+  return 30;
 }
 
 function isAdvancedUnlocked() {
@@ -789,10 +788,10 @@ function updateHeaderBar() {
   const pct = Math.max(4, Math.round((doneCnt / 30) * 100));
   document.getElementById("camp-bar-fill").style.width = `${pct}%`;
   document.getElementById("camp-label").textContent =
-    state.view === "workshop" ? "🧪 自由驯兽工坊"
-      : state.view === "award" ? "🏅 我的进化奖状"
+    state.view === "workshop" ? "🧪 自由驯兽工坊（点此选关）"
+      : state.view === "award" ? "🏅 我的进化奖状（点此选关）"
       : state.mode === "royale" && state.view === "arena" ? `🏆 ${state.warriors.length || 30}兽大乱斗`
-      : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
+      : `🗺️ 选关 · 第 ${state.currentLevelId}/30 关（已通 ${doneCnt}）`;
 
   const unlockedFree = isAdvancedUnlocked();
   const wsBtn = document.getElementById("btn-goto-workshop");
@@ -2514,15 +2513,14 @@ function openAwardView() {
 }
 
 function openMapModal() {
-  const maxU = highestUnlockedLevel();
   document.getElementById("map-chapters").innerHTML = CHAPTERS.map(ch => {
     const bossDone = isLevelCompleted(ch.range[1]);
     let btns = "";
     for (let id = ch.range[0]; id <= ch.range[1]; id++) {
-      const done = isLevelCompleted(id), cur = id === state.currentLevelId, locked = id > maxU;
+      const done = isLevelCompleted(id), cur = id === state.currentLevelId;
       const lvl = getLevel(id);
       const icon = lvl.isBoss ? "🏆" : (lvl.type === "code_edit" ? "💻" : (lvl.type === "quiz_unlock" ? "❓" : ""));
-      btns += `<button class="lvl-btn ${done ? "done" : ""} ${cur ? "current" : ""} ${locked ? "locked" : ""}" data-lid="${id}" ${locked ? "disabled" : ""}>${done ? "✅" : icon} L${id}</button>`;
+      btns += `<button class="lvl-btn ${done ? "done" : ""} ${cur ? "current" : ""}" data-lid="${id}" title="第 ${id} 关：${escapeHtml(lvl.title || "")}">${done ? "✅" : icon} L${id}</button>`;
     }
     return `
       <div class="chapter-card">
@@ -2538,8 +2536,12 @@ function openMapModal() {
     `;
   }).join("");
 
-  document.getElementById("map-chapters").querySelectorAll(".lvl-btn:not(.locked)").forEach(btn => {
-    btn.onclick = () => openLevel(parseInt(btn.dataset.lid, 10));
+  document.getElementById("map-chapters").querySelectorAll(".lvl-btn").forEach(btn => {
+    btn.onclick = () => {
+      const targetId = parseInt(btn.dataset.lid, 10);
+      document.getElementById("map-modal").classList.remove("open");
+      openLevel(targetId, true);
+    };
   });
   document.getElementById("map-chapters").querySelectorAll(".map-stage-rev-btn").forEach(btn => {
     btn.onclick = () => {

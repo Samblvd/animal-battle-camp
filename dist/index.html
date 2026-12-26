@@ -572,9 +572,9 @@ body.bigscreen-mode header { display: none; }
       <div class="brand-title">动物大作战 <span>· 30关科学营</span></div>
     </div>
 
-    <div class="camp-progress" id="btn-open-map" title="点我查看 30 关进度地图">
+    <div class="camp-progress" id="btn-open-map" title="点我自由选择 1~30 关">
       <div class="camp-bar-track"><div class="camp-bar-fill" id="camp-bar-fill"></div></div>
-      <span class="camp-label" id="camp-label">🗺️ 第 1 / 30 关</span>
+      <span class="camp-label" id="camp-label">🗺️ 自由选关 · 第 1 / 30 关</span>
     </div>
 
     <div class="header-right">
@@ -790,12 +790,15 @@ body.bigscreen-mode header { display: none; }
     </div>
   </div>
 
-  <!-- 30-LEVEL CHAPTER MAP MODAL (Includes Teacher Quick-Unlock!) -->
+  <!-- 30-LEVEL CHAPTER MAP MODAL (Free Level Select + Teacher Quick-Unlock!) -->
   <div class="modal-backdrop" id="map-modal">
-    <div class="modal" style="max-width:720px;">
+    <div class="modal" style="max-width:740px;max-height:92vh;overflow-y:auto;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="font-size:22px;">🗺️ 30 关科学营闯关地图</h3>
+        <h3 style="font-size:22px;">🗺️ 自由选关 · 30 关闯关地图</h3>
         <button class="btn btn-sm" id="btn-close-map">✕ 关闭</button>
+      </div>
+      <div class="mission-banner info" style="text-align:left;font-size:13.5px;margin:4px 0;">
+        🧭 <b>已开启自由选关</b>：点击下方任意关卡 <b>L1 ~ L30</b> 即可直接跳转！如果刚才因登录过期进度回退，直接点击你之前玩到的那一关继续即可（通过 <b>L30</b> 或老师放行后解锁自由工坊）。
       </div>
       <div class="chapter-grid" id="map-chapters"></div>
       <div id="map-teacher-bar" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:2px solid #f2e6d5;flex-wrap:wrap;">
@@ -7824,9 +7827,8 @@ function markLevelCompleted(id) {
 }
 
 function highestUnlockedLevel() {
-  if (classroomUnlockAll || platformSession.isTeacher) return 30;
-  if (state.completedLevels.length === 0) return 1;
-  return Math.min(30, Math.max(...state.completedLevels) + 1);
+  // Free level selection enabled so any student (including rollback recovery) can jump to L1–L30 directly
+  return 30;
 }
 
 function isAdvancedUnlocked() {
@@ -7838,10 +7840,10 @@ function updateHeaderBar() {
   const pct = Math.max(4, Math.round((doneCnt / 30) * 100));
   document.getElementById("camp-bar-fill").style.width = `${pct}%`;
   document.getElementById("camp-label").textContent =
-    state.view === "workshop" ? "🧪 自由驯兽工坊"
-      : state.view === "award" ? "🏅 我的进化奖状"
+    state.view === "workshop" ? "🧪 自由驯兽工坊（点此选关）"
+      : state.view === "award" ? "🏅 我的进化奖状（点此选关）"
       : state.mode === "royale" && state.view === "arena" ? `🏆 ${state.warriors.length || 30}兽大乱斗`
-      : `🗺️ 第 ${state.currentLevelId} / 30 关（已通 ${doneCnt}）`;
+      : `🗺️ 选关 · 第 ${state.currentLevelId}/30 关（已通 ${doneCnt}）`;
 
   const unlockedFree = isAdvancedUnlocked();
   const wsBtn = document.getElementById("btn-goto-workshop");
@@ -9563,15 +9565,14 @@ function openAwardView() {
 }
 
 function openMapModal() {
-  const maxU = highestUnlockedLevel();
   document.getElementById("map-chapters").innerHTML = CHAPTERS.map(ch => {
     const bossDone = isLevelCompleted(ch.range[1]);
     let btns = "";
     for (let id = ch.range[0]; id <= ch.range[1]; id++) {
-      const done = isLevelCompleted(id), cur = id === state.currentLevelId, locked = id > maxU;
+      const done = isLevelCompleted(id), cur = id === state.currentLevelId;
       const lvl = getLevel(id);
       const icon = lvl.isBoss ? "🏆" : (lvl.type === "code_edit" ? "💻" : (lvl.type === "quiz_unlock" ? "❓" : ""));
-      btns += `<button class="lvl-btn ${done ? "done" : ""} ${cur ? "current" : ""} ${locked ? "locked" : ""}" data-lid="${id}" ${locked ? "disabled" : ""}>${done ? "✅" : icon} L${id}</button>`;
+      btns += `<button class="lvl-btn ${done ? "done" : ""} ${cur ? "current" : ""}" data-lid="${id}" title="第 ${id} 关：${escapeHtml(lvl.title || "")}">${done ? "✅" : icon} L${id}</button>`;
     }
     return `
       <div class="chapter-card">
@@ -9587,8 +9588,12 @@ function openMapModal() {
     `;
   }).join("");
 
-  document.getElementById("map-chapters").querySelectorAll(".lvl-btn:not(.locked)").forEach(btn => {
-    btn.onclick = () => openLevel(parseInt(btn.dataset.lid, 10));
+  document.getElementById("map-chapters").querySelectorAll(".lvl-btn").forEach(btn => {
+    btn.onclick = () => {
+      const targetId = parseInt(btn.dataset.lid, 10);
+      document.getElementById("map-modal").classList.remove("open");
+      openLevel(targetId, true);
+    };
   });
   document.getElementById("map-chapters").querySelectorAll(".map-stage-rev-btn").forEach(btn => {
     btn.onclick = () => {
