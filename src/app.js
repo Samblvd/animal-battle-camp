@@ -15,6 +15,7 @@ let lastHandledMatchId = null;
 let fetchingMatchId = null;
 let classroomPollTimer = null;
 let classroomPollInFlight = false;
+let matchJoinNeedsReauth = false;
 let teacherSelectedBiomeIdx = 0;
 let lastResultCodeFn = null;
 let lastPeekCodeFn = null;
@@ -134,22 +135,30 @@ async function pollClassroomState() {
         showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
       }
     }
-    // Authenticated one-shot match fetch: retry transient errors within 30s, launch at most once!
+    // Authenticated one-shot match fetch: retry transient errors within 60s, launch at most once!
     const meta = data.matchMeta;
     if (meta && meta.matchId && meta.matchId !== lastHandledMatchId && meta.matchId !== fetchingMatchId) {
       const ageMs = Date.now() - (Number(meta.startedAt) || 0);
-      if (ageMs > 30000) {
+      if (ageMs > 60000) {
         lastHandledMatchId = meta.matchId;
       } else if (platformSession.loggedIn && ageMs >= -5000) {
         fetchingMatchId = meta.matchId;
         try {
           const mRes = await fetch(`./api/match/data?matchId=${encodeURIComponent(meta.matchId)}`, { credentials: "same-origin", cache: "no-store" });
           if (mRes.ok) {
+            matchJoinNeedsReauth = false;
             const { match } = await mRes.json();
             if (match && match.matchId === meta.matchId && lastHandledMatchId !== meta.matchId) {
               lastHandledMatchId = meta.matchId;
               launchSynchronizedRoyale(match);
             }
+          } else if (mRes.status === 401) {
+            matchJoinNeedsReauth = true;
+            showPlatformBoundary(
+              "🔥 老师已开启全班同步开赛！你的 15 分钟登录凭据已到期，请点击右侧按钮续期后立即自动进场！",
+              { label: "🔑 一键续期并同步进场", onClick: () => requestPlatformLogin() }
+            );
+            showGlobalToast("🔥 老师已开赛！请点击顶部「一键续期并同步进场」立刻加入全班大乱斗！");
           }
         } finally {
           if (fetchingMatchId === meta.matchId) fetchingMatchId = null;
@@ -170,7 +179,7 @@ function startClassroomPoller() {
 function launchSynchronizedRoyale(syncMatch) {
   // Pause any in-progress chapter review and dismiss all modals so nothing blocks the live match!
   if (typeof pauseStageReviewForMatch === "function") pauseStageReviewForMatch();
-  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal"].forEach(id => {
+  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal", "challenges-modal", "league-modal"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.remove("open");
   });

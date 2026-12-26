@@ -102,7 +102,8 @@ function buildPublicMatchForViewer(match, viewerSession) {
         ...(viewerSession?.isTeacher ? { userKey: peer.userKey, studentName: peer.studentName || "" } : {}),
         displayName: isMe ? safePet : (viewerSession?.isTeacher ? `${peer.studentName}·${safePet}` : `${safePet}#${idx + 1}`),
         speciesId: peer.speciesId || "cat",
-        compiledRules: peer.compiledRules || null,
+        compiledRules: (Array.isArray(peer.compiledRules) && peer.compiledRules.length > 0) ? peer.compiledRules : null,
+        strategyText: (!Array.isArray(peer.compiledRules) || peer.compiledRules.length === 0) ? String(peer.strategyText || "").slice(0, 300) : "",
         skillTrigger: peer.skillTrigger || "hp_65",
         skillRange: peer.skillRange || null
       };
@@ -461,13 +462,41 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 5b. Teacher Broadcast: Start synchronized up-to-40-student lockstep match!
+    // Automatically includes BOTH explicitly submitted pets (ROSTER_FILE) AND all saved students (STUDENTS_DIR)
+    // so every recorded student in the backend enters the match with their own animal & latest strategy!
     if (pathname === "/api/teacher/start-match" && req.method === "POST") {
       if (!session.isTeacher) return sendJson(res, 403, { error: "仅教师可开启全班同步大乱斗" });
       const body = await readJsonBody(req);
       const biomeIdx = Math.max(0, Math.min(4, Number(body.biomeIdx) || 0));
       const match = await withFileLock("room", async () => {
         const roster = await readJsonSafe(ROSTER_FILE, []);
-        const sortedRoster = [...roster].sort((a, b) => String(a.userKey).localeCompare(String(b.userKey))).slice(0, 40);
+        const mergedByKey = new Map();
+        for (const r of (Array.isArray(roster) ? roster : [])) {
+          if (r && r.userKey) mergedByKey.set(r.userKey, r);
+        }
+        try {
+          const files = await fs.readdir(STUDENTS_DIR);
+          for (const f of files) {
+            if (!f.endsWith(".json")) continue;
+            const s = await readJsonSafe(path.join(STUDENTS_DIR, f), null);
+            if (!s || !s.userKey || mergedByKey.has(s.userKey)) continue;
+            mergedByKey.set(s.userKey, {
+              userKey: s.userKey,
+              studentName: String(s.studentName || "同学").slice(0, 24),
+              petName: String(s.playerName || s.studentName || "萌兽").slice(0, 14),
+              speciesId: String(s.selectedAnimalId || "cat").slice(0, 20),
+              strategyText: String(s.playerStrategyText || "").slice(0, 500),
+              compiledRules: sanitizeCompiledRules(s.playerRules),
+              skillTrigger: String(s.playerSkillTrigger || "hp_65").slice(0, 20),
+              skillRange: Number.isFinite(Number(s.playerSkillRange)) ? Math.round(Number(s.playerSkillRange)) : null,
+              completedCount: Array.isArray(s.completedLevels) ? s.completedLevels.length : 0,
+              autoIncluded: true
+            });
+          }
+        } catch {}
+        const sortedRoster = [...mergedByKey.values()]
+          .sort((a, b) => String(a.userKey).localeCompare(String(b.userKey)))
+          .slice(0, 40);
         const room = await readJsonSafe(ROOM_FILE, { unlockAll: false, teacherBossUnlocked: false, currentMatch: null, round: 0 });
         const nextRound = (Number(room.round) || 0) + 1;
         const nextMatch = {
