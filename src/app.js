@@ -2336,6 +2336,7 @@ function openBigModal({ emoji, title, unlockText = "", msg, msgType = "", stats 
 }
 
 function finishMatch(winner, earlyExit = false) {
+  if (state.matchOver) return;
   state.matchOver = true;
   state.running = false;
 
@@ -3002,9 +3003,13 @@ function loop(ts) {
       drawCuteAnimal(pCtx, 102, 92 - jumpY, 44, adoptPreviewAnimalId || state.selectedAnimalId, { angle: Math.sin(t * 1.3) * 0.6, wobble: t * 4, level: 3, squash });
     }
   } else if (state.view === "arena") {
-    state.accum += dt * state.speedMul;
-    let g = 0;
-    while (state.accum >= FIXED_DT && g < 10) { stepSimulation(FIXED_DT); state.accum -= FIXED_DT; g++; }
+    if (state.running && !state.paused && !state.matchOver) {
+      state.accum += dt * state.speedMul;
+      let g = 0;
+      while (state.accum >= FIXED_DT && g < 10) { stepSimulation(FIXED_DT); state.accum -= FIXED_DT; g++; }
+    } else {
+      state.accum = 0;
+    }
     renderArenaCanvas(arenaCanvas, arenaCtx);
     uiTick += dt;
     if (uiTick >= 0.14) {

@@ -42,6 +42,7 @@ const state = {
   bannerTimer: null,
   matchOver: false,
   suddenDeathBerserk: false,
+  victoryPendingTimer: 0,
   eliminationsOrder: [],
   previewBounce: 0,
 
@@ -115,6 +116,7 @@ function withSavedSimulationState(fn) {
     paused: state.paused,
     matchOver: state.matchOver,
     suddenDeathBerserk: state.suddenDeathBerserk,
+    victoryPendingTimer: state.victoryPendingTimer,
     warriors: state.warriors,
     orbs: state.orbs,
     powerups: state.powerups,
@@ -798,14 +800,29 @@ function stepSimulation(dt) {
   state.shake = Math.max(0, state.shake - dt * 24);
   const alive = state.warriors.filter(w => w.alive);
 
-  // Sudden-Death Berserk Mode: when <=3 warriors remain in Royale/Warmup (started with >3), ATK becomes 10x!
-  if ((state.mode === "royale" || state.mode === "warmup") && state.warriors.length > 3 && alive.length <= 3 && alive.length > 1 && !state.suddenDeathBerserk) {
+  // If Royale/Warmup already down to <=1 survivor, let final explosion & particles play for 1.2s before showing result modal!
+  if (!state.headless && (state.mode === "royale" || state.mode === "warmup") && state.victoryPendingTimer > 0) {
+    state.victoryPendingTimer -= dt;
+    for (let i = state.skillWaves.length - 1; i >= 0; i--) { const sw = state.skillWaves[i]; sw.life -= dt; sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 11); if (sw.life <= 0) state.skillWaves.splice(i, 1); }
+    for (let i = state.particles.length - 1; i >= 0; i--) { const p = state.particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.93; p.vy *= 0.93; p.life -= dt; if (p.life <= 0) state.particles.splice(i, 1); }
+    for (let i = state.floatTexts.length - 1; i >= 0; i--) { const f = state.floatTexts[i]; f.y += f.vy * dt; f.life -= dt; if (f.life <= 0) state.floatTexts.splice(i, 1); }
+    if (state.victoryPendingTimer <= 0) {
+      const top = typeof computeMatchRanking === "function" ? computeMatchRanking()[0] : (alive[0] || null);
+      finishMatch(top || alive[0] || null, false);
+    }
+    return;
+  }
+
+  // Sudden-Death Berserk Mode: when <=3 warriors remain (or 75s elapsed on noStorm biome) in Royale/Warmup, ATK becomes 10x!
+  const berserkTrigger = (state.warriors.length > 3 && alive.length <= 3) || (b.noStorm && state.time >= 75);
+  if ((state.mode === "royale" || state.mode === "warmup") && berserkTrigger && alive.length > 1 && !state.suddenDeathBerserk) {
     state.suddenDeathBerserk = true;
     if (!state.headless) {
       state.shake = Math.max(state.shake, 14);
       if (typeof sfx !== "undefined") sfx.win();
-      if (typeof addFeed === "function") addFeed("🔥 <b>终局狂暴模式开启！</b>仅剩 ≤3 人，全员攻击力暴涨 <b>10 倍</b>！", "kill");
-      if (typeof showBanner === "function") showBanner("🔥 终局狂暴模式！仅剩 ≤3 人 · 全员攻击力 ×10 倍！", "danger");
+      const reason = (b.noStorm && alive.length > 3) ? "75 秒无毒圈发育结束，进入终局决战" : "仅剩 ≤3 人";
+      if (typeof addFeed === "function") addFeed(`🔥 <b>终局狂暴模式开启！</b>${reason}，全员攻击力暴涨 <b>10 倍</b>！`, "kill");
+      if (typeof showBanner === "function") showBanner(`🔥 终局狂暴模式！${reason} · 全员攻击力 ×10 倍！`, "danger");
     }
   }
 
@@ -960,7 +977,18 @@ function stepSimulation(dt) {
     if (!state.warriors[0].alive) finishMatch(null, true);
   } else if (bKind === "finish_weak_trial") {
     if (state.warriors[0].kills >= 1 || !state.warriors[0].alive) finishMatch(state.warriors[0].alive ? state.warriors[0] : null, false);
-  } else if (rem.length <= 1 || state.time >= state.maxMatchTime) {
+  } else if (rem.length <= 1) {
+    if (state.mode === "royale" || state.mode === "warmup") {
+      // Wait 1.2s so the final knockout explosion & champion standing render cleanly before opening result modal!
+      if (state.victoryPendingTimer <= 0) {
+        state.victoryPendingTimer = 1.2;
+        const champ = rem[0];
+        if (champ && typeof showBanner === "function") showBanner(`👑 胜负已分！冠军诞生：${champ.name}！`);
+      }
+    } else {
+      finishMatch(rem[0] || null, false);
+    }
+  } else if (state.time >= state.maxMatchTime) {
     const top = typeof computeMatchRanking === "function" ? computeMatchRanking()[0] : (rem[0] || null);
     finishMatch(top || rem[0] || null, false);
   }
@@ -972,7 +1000,7 @@ function stepSimulation(dt) {
 function resetArenaBase(seed, biomeIdx) {
   state.seed = seed; state.rng = createRNG(seed); state.biomeIdx = biomeIdx;
   generateDecos();
-  state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.suddenDeathBerserk = false; state.shake = 0; state.speedMul = 1;
+  state.time = 0; state.accum = 0; state.running = true; state.paused = false; state.matchOver = false; state.suddenDeathBerserk = false; state.victoryPendingTimer = 0; state.shake = 0; state.speedMul = 1;
   state.orbs = []; state.powerups = []; state.powerupTimer = 1.6; state.bullets = []; state.particles = []; state.floatTexts = []; state.skillWaves = [];
   state.feed = []; state.eliminationsOrder = []; state.inspectedId = null;
 }
@@ -1261,7 +1289,7 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       round: state.royaleRound,
       biomeIdx: state.biomeIdx
     };
-    state.maxMatchTime = currentBiome().noStorm ? 110 : 240;
+    state.maxMatchTime = 420;
     state.warriors = [];
 
     const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 40) : [];
@@ -1304,7 +1332,7 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
-  state.maxMatchTime = currentBiome().noStorm ? 110 : 240;
+  state.maxMatchTime = 420;
 
   const realPeers = Array.isArray(classRoster)
     ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
