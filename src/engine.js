@@ -374,7 +374,7 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
     effective = true;
   }
 
-  w.skillCd = sp.skill.cd;
+  w.skillCd = Math.max(1.8, sp.skill.cd * (b.skillCdMul || 1));
   w.skillsUsed++;
   if (effective) w.skillsEffective++;
   else w.skillsWasted++;
@@ -437,8 +437,9 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   const shootRange = (135 + w.stats.vis * 24) * Math.max(0.76, b.visionMul);
   const speedMod = (w.speedBoostT > 0 ? 1.55 : 1) * (w.slowT > 0 ? 0.48 : 1);
   const maxSpeed = (88 + w.stats.spd * 18) * b.speedMul * speedMod;
+  const isNoStormNow = Boolean(b.noStorm && state.mode !== "level_battle");
   const distToCenter = Math.hypot(w.x - state.zone.x, w.y - state.zone.y);
-  const inStormRisk = distToCenter > state.zone.radius - 32;
+  const inStormRisk = isNoStormNow ? false : (distToCenter > state.zone.radius - 32);
   const hpPct = (w.hp / w.maxHp) * 100;
   const bKind = state.activeLevelBattle?.kind;
 
@@ -603,7 +604,7 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
     const leadT = clamp(dist(w, fireTarget) / bSpd, 0, 0.32);
     const ang = Math.atan2(fireTarget.y + fireTarget.vy * leadT * 0.5 - w.y, fireTarget.x + fireTarget.vx * leadT * 0.5 - w.x) + rand(-0.04, 0.04);
     state.bullets.push({ ownerId: w.id, color: sp.proj, isPlayer: w.isPlayer, x: w.x + Math.cos(ang) * (w.radius + 5), y: w.y + Math.sin(ang) * (w.radius + 5), vx: Math.cos(ang) * bSpd, vy: Math.sin(ang) * bSpd, dmg, life: (shootRange * 1.18) / bSpd, radius: w.level >= 4 ? 6.8 : 5.2 });
-    w.fireCd = Math.max(0.45, 0.96 - w.stats.spd * 0.025 - w.level * 0.03);
+    w.fireCd = Math.max(0.32, (0.96 - w.stats.spd * 0.025 - w.level * 0.03) / (b.fireRateMul || 1));
     sfx.shoot(w.isPlayer);
   }
 }
@@ -644,6 +645,11 @@ function eliminateWarrior(victim, killer) {
 
   if (killer) {
     killer.kills++; grantXp(killer, 24 + victim.level * 10, 22);
+    if (b.killHealPct > 0 && killer.alive) {
+      const kh = Math.round(killer.maxHp * b.killHealPct);
+      killer.hp = Math.min(killer.maxHp, killer.hp + kh);
+      if (!state.headless) addFloatText(killer.x, killer.y - killer.radius - 26, `💚 猎杀回血 +${kh}!`, "#15803d");
+    }
     if (!state.headless) {
       addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
       if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
@@ -701,20 +707,24 @@ function stepSimulation(dt) {
       return;
     }
   } else {
-    const startSec = state.mode === "warmup" ? Math.max(12, b.stormStart * 0.6) : b.stormStart;
-    if (state.time > startSec) {
-      const finalCrunch = state.time > 95 || alive.length <= 3;
-      const rate = (finalCrunch ? b.stormRate * 1.65 : b.stormRate) * (state.mode === "warmup" ? 1.15 : 1);
-      state.zone.radius = Math.max(finalCrunch ? 0 : state.zone.minRadius, state.zone.radius - rate * dt);
+    const isNoStormNow = Boolean(b.noStorm);
+    if (!isNoStormNow) {
+      const startSec = state.mode === "warmup" ? Math.max(12, b.stormStart * 0.6) : b.stormStart;
+      if (state.time > startSec) {
+        const finalCrunch = state.time > 95 || alive.length <= 3;
+        const rate = (finalCrunch ? b.stormRate * 1.65 : b.stormRate) * (state.mode === "warmup" ? 1.15 : 1);
+        state.zone.radius = Math.max(finalCrunch ? 0 : state.zone.minRadius, state.zone.radius - rate * dt);
+      }
     }
-    const targetOrbs = alive.length <= 3 ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
-    if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < 0.16);
+    const targetOrbs = (!isNoStormNow && alive.length <= 3) ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
+    if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < (b.superOrbProb || 0.16));
   }
 
   for (const w of alive) {
     if (w.hitFlash > 0) w.hitFlash = Math.max(0, w.hitFlash - dt * 5);
     evaluateAndSteer(w, dt, alive);
-    if (Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
+    const applyStorm = !(b.noStorm && state.mode !== "level_battle");
+    if (applyStorm && Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
       const mul = bKind === "drowning_cat" ? 6.2 : (bKind === "beach_survive" ? 4.8 : (bKind === "six_top3" || bKind === "ten_grad_exam" ? 5.2 : 1));
       const sd = (7 + (state.time > 95 ? 14 : (state.time > 60 ? 5 : 0))) * b.stormDmgMul * mul * dt;
       w.hp -= sd; w.stormDamageTaken += sd; w.lastHitTime = state.time;
@@ -792,8 +802,9 @@ function stepSimulation(dt) {
     if (!state.warriors[0].alive) finishMatch(null, true);
   } else if (bKind === "finish_weak_trial") {
     if (state.warriors[0].kills >= 1 || !state.warriors[0].alive) finishMatch(state.warriors[0].alive ? state.warriors[0] : null, false);
-  } else if (rem.length <= 1) {
-    finishMatch(rem[0] || null, false);
+  } else if (rem.length <= 1 || state.time >= state.maxMatchTime) {
+    const top = typeof computeMatchRanking === "function" ? computeMatchRanking()[0] : (rem[0] || null);
+    finishMatch(top || rem[0] || null, false);
   }
 }
 
@@ -1092,13 +1103,13 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       round: state.royaleRound,
       biomeIdx: state.biomeIdx
     };
-    state.maxMatchTime = 240;
+    state.maxMatchTime = currentBiome().noStorm ? 110 : 240;
     state.warriors = [];
 
     const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 40) : [];
     const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
     const totalSlots = frozenRoster.length > 0 ? frozenRoster.length : (allowOfflineFallback ? 6 : 0);
-    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: currentBiome().noStorm ? 960 : clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
 
     let idx = 0;
     for (const peer of frozenRoster) {
@@ -1135,14 +1146,14 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
-  state.maxMatchTime = 240;
+  state.maxMatchTime = currentBiome().noStorm ? 110 : 240;
 
   const realPeers = Array.isArray(classRoster)
     ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
     : [];
   const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
   const totalSlots = realPeers.length > 0 ? (1 + realPeers.length) : (allowOfflineFallback ? 6 : 1);
-  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
+  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: currentBiome().noStorm ? 960 : clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
   state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger, skillRange: state.playerSkillRange || null })];
 
   let idx = 1;

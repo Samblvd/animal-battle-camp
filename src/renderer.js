@@ -418,16 +418,40 @@ function renderArenaCanvas(canvas, ctx) {
     ctx.restore();
   }
 
-  // Shrinking Tide Ring
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2, true);
-  ctx.fillStyle = b.stormFill; ctx.fill();
-  ctx.restore();
+  // Shrinking Tide Ring (skipped cleanly on noStorm biomes like Ice Tundra!)
+  const isNoStormNow = Boolean(b.noStorm && state.mode !== "level_battle");
+  if (!isNoStormNow) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2, true);
+    ctx.fillStyle = b.stormFill; ctx.fill();
+    ctx.restore();
 
-  ctx.save();
-  ctx.beginPath(); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2);
-  ctx.strokeStyle = b.stormStroke; ctx.lineWidth = 5; ctx.setLineDash([14, 10]); ctx.stroke();
-  ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = b.stormStroke; ctx.lineWidth = 5; ctx.setLineDash([14, 10]); ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)"; ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, WORLD_W - 16, WORLD_H - 16);
+    ctx.restore();
+  }
+
+  // Subtle thunderstorm rain streaks on beach biome
+  if (b.deco === "shells") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(59, 130, 246, 0.22)"; ctx.lineWidth = 2;
+    const tOff = (state.time * 420) % 120;
+    for (let rx = -120; rx < WORLD_W + 120; rx += 95) {
+      for (let ry = -120; ry < WORLD_H + 120; ry += 120) {
+        ctx.beginPath();
+        ctx.moveTo(rx + tOff * 0.4, ry + tOff);
+        ctx.lineTo(rx + tOff * 0.4 - 14, ry + tOff + 34);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
 
   // Orbs (Strawberries & Roast Chicken)
   for (const orb of state.orbs) {
@@ -442,10 +466,15 @@ function renderArenaCanvas(canvas, ctx) {
       ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("🍗", 0, 1);
     } else {
-      ctx.fillStyle = "#ff4d6d"; ctx.strokeStyle = "#3d2f2e"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, orb.radius * 0.82, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const sbScale = b.strawberryBoost ? 1.25 : 1;
+      if (b.strawberryBoost) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.beginPath(); ctx.arc(0, 0, orb.radius * 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = b.strawberryBoost ? "#ec4899" : "#ff4d6d"; ctx.strokeStyle = "#3d2f2e"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, orb.radius * 0.82 * sbScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#43d9a3";
-      ctx.beginPath(); ctx.ellipse(0, -orb.radius * 0.72, 4.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -orb.radius * 0.72 * sbScale, 4.5 * sbScale, 2.5 * sbScale, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }

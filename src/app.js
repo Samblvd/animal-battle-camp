@@ -125,14 +125,17 @@ async function pollClassroomState() {
         showGlobalToast(`📍 老师已带领全班统一跳转到 第 ${data.forceLevelId} 关！`);
       }
     }
-    // Teacher Sync Experimental Biome
+    // Teacher Sync Experimental Biome -> pop Biome Feature Briefing Modal to ALL students!
     if (data.forceBiomeSeq && data.forceBiomeSeq !== lastForceBiomeSeq && typeof data.forceBiomeIdx === "number") {
       const isFresh = lastForceBiomeSeq !== 0 || (Date.now() - Number(data.forceBiomeSeq) < 25000);
       lastForceBiomeSeq = data.forceBiomeSeq;
       if (isFresh) {
         state.biomeIdx = clamp(data.forceBiomeIdx, 0, BIOMES.length - 1);
         const bm = BIOMES[state.biomeIdx];
-        showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
+        showGlobalToast(`🌍 老师已统一切换场地：${bm.icon} ${bm.name}（${bm.shortRule}）`);
+        if (typeof showBiomeBriefModal === "function") {
+          showBiomeBriefModal(state.biomeIdx, { mode: "announce" });
+        }
       }
     }
     // Authenticated one-shot match fetch: retry transient errors within 60s, launch at most once!
@@ -176,10 +179,98 @@ function startClassroomPoller() {
   classroomPollTimer = setInterval(pollClassroomState, 2000);
 }
 
+let biomeBriefTimer = null;
+function closeBiomeBriefModal(unpauseArena = false) {
+  clearInterval(biomeBriefTimer);
+  biomeBriefTimer = null;
+  const modal = document.getElementById("biome-brief-modal");
+  if (modal) modal.classList.remove("open");
+  if (unpauseArena && state.view === "arena" && !state.matchOver && !classroomPausedByTeacher) {
+    state.paused = false;
+    const pBtn = document.getElementById("btn-pause");
+    if (pBtn) pBtn.textContent = "⏸ 暂停";
+  }
+}
+
+function showBiomeBriefModal(biomeIdx, opts = {}) {
+  const b = BIOMES[clamp(Number(biomeIdx) || 0, 0, BIOMES.length - 1)];
+  const mode = opts.mode || "announce"; // "announce" | "sync_start" | "free_start"
+  const modal = document.getElementById("biome-brief-modal");
+  if (!modal) return;
+  clearInterval(biomeBriefTimer);
+  biomeBriefTimer = null;
+
+  const badgeEl = document.getElementById("bb-badge");
+  const emojiEl = document.getElementById("bb-emoji");
+  const titleEl = document.getElementById("bb-title");
+  const traitsEl = document.getElementById("bb-traits");
+  const tipEl = document.getElementById("bb-tip");
+  const cdEl = document.getElementById("bb-countdown");
+  const btnEl = document.getElementById("bb-action-btn");
+
+  if (badgeEl) {
+    badgeEl.textContent = mode === "sync_start"
+      ? `🔥 全班同步开赛 · 第 ${opts.round || 1} 轮场地特性`
+      : mode === "free_start"
+        ? "🏆 本班纯真人乱斗 · 场地特性速览"
+        : "🌍 老师统一切换新场地 · 特性公告";
+  }
+  if (emojiEl) emojiEl.textContent = b.icon;
+  if (titleEl) titleEl.textContent = `${b.name}`;
+  if (traitsEl) {
+    const list = Array.isArray(b.traits) && b.traits.length ? b.traits : [b.shortRule];
+    traitsEl.innerHTML = list.map(t => `
+      <div style="padding:9px 12px;border-radius:12px;background:#fff;border:2px solid #f2dfb8;font-size:15px;font-weight:900;color:#3d2f2e;box-shadow:0 2px 6px rgba(180,120,40,0.08);">${escapeHtml(t)}</div>
+    `).join("");
+  }
+  if (tipEl) tipEl.innerHTML = `💡 <b>备战建议：</b>${escapeHtml(b.tacticTip || b.desc || "")}`;
+
+  modal.classList.add("open");
+
+  if (mode === "sync_start") {
+    state.paused = true;
+    let sec = 4;
+    if (cdEl) cdEl.textContent = `⏱️ 全班同步读图倒计时：${sec} 秒后同时开打！`;
+    if (btnEl) { btnEl.style.display = "none"; btnEl.onclick = null; }
+    biomeBriefTimer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        closeBiomeBriefModal(true);
+      } else if (cdEl) {
+        cdEl.textContent = `⏱️ 全班同步读图倒计时：${sec} 秒后同时开打！`;
+      }
+    }, 1000);
+  } else if (mode === "free_start") {
+    state.paused = true;
+    let sec = 5;
+    if (cdEl) cdEl.textContent = `（${sec} 秒后自动开打，也可直接点下方按钮开战）`;
+    if (btnEl) {
+      btnEl.style.display = "inline-flex";
+      btnEl.textContent = "🚀 看懂特性，立刻开打！";
+      btnEl.onclick = () => closeBiomeBriefModal(true);
+    }
+    biomeBriefTimer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        closeBiomeBriefModal(true);
+      } else if (cdEl) {
+        cdEl.textContent = `（${sec} 秒后自动开打，也可直接点下方按钮开战）`;
+      }
+    }, 1000);
+  } else {
+    if (cdEl) cdEl.textContent = "";
+    if (btnEl) {
+      btnEl.style.display = "inline-flex";
+      btnEl.textContent = "✅ 收到！去调整我的策略";
+      btnEl.onclick = () => closeBiomeBriefModal(false);
+    }
+  }
+}
+
 function launchSynchronizedRoyale(syncMatch) {
   // Pause any in-progress chapter review and dismiss all modals so nothing blocks the live match!
   if (typeof pauseStageReviewForMatch === "function") pauseStageReviewForMatch();
-  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal", "challenges-modal", "league-modal"].forEach(id => {
+  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal", "challenges-modal", "league-modal", "biome-brief-modal"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.remove("open");
   });
@@ -192,17 +283,18 @@ function launchSynchronizedRoyale(syncMatch) {
   const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
-  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
+  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name} · ${b.shortRule}`;
   document.getElementById("hud-mode-tag").textContent = `🔥 全班同步第${syncMatch.round || 1}轮`;
   document.getElementById("btn-arena-switch-pet").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
   document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
 
-  addFeed(`🔥 老师开启了本班纯真人同步乱斗（共 ${totalCnt} 位本班同学 · 种子 #${syncMatch.seed}）！`, "storm");
-  showBanner(`🔥 本班同步开赛！${b.icon} ${b.name} · ${totalCnt} 位本班同学同局决战！`);
+  addFeed(`🔥 老师开启了本班纯真人同步乱斗（共 ${totalCnt} 位本班同学 · ${b.icon}${b.name}：${b.shortRule}）！`, "storm");
+  showBanner(`🔥 ${b.icon} ${b.name} · ${b.shortRule}`);
   sfx.win();
   updateArenaHUD();
   renderLeaderboard();
+  showBiomeBriefModal(state.biomeIdx, { mode: "sync_start", round: syncMatch.round || 1 });
 }
 
 async function fetchClassRoster() {
@@ -360,9 +452,10 @@ async function openTeacherDashboard(silent = false) {
   const paintBiomes = () => {
     const wrap = document.getElementById("teacher-biome-picks");
     if (!wrap) return;
+    const curB = BIOMES[teacherSelectedBiomeIdx] || BIOMES[0];
     wrap.innerHTML = BIOMES.map((b, i) => `
-      <button class="btn btn-sm ${i === teacherSelectedBiomeIdx ? "btn-green" : ""}" data-bi="${i}">${b.icon} ${b.name}</button>
-    `).join("");
+      <button class="btn btn-sm ${i === teacherSelectedBiomeIdx ? "btn-green" : ""}" data-bi="${i}" title="${escapeHtml(b.shortRule)}">${b.icon} ${b.name}</button>
+    `).join("") + `<div style="width:100%;margin-top:4px;font-size:12.5px;font-weight:800;color:#92400e;">✨ 当前场地特性：${escapeHtml(curB.shortRule)}</div>`;
     wrap.querySelectorAll("button").forEach(btn => {
       btn.onclick = () => { teacherSelectedBiomeIdx = parseInt(btn.dataset.bi, 10); paintBiomes(); sfx.eat(false); };
     });
@@ -2140,17 +2233,20 @@ async function launchFreeArena(mode, advanceBiome = false) {
   const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
-  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
+  document.getElementById("hud-biome").textContent = mode === "royale" ? `${b.icon} ${b.name} · ${b.shortRule}` : `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 本班${totalCnt}人乱斗` : `🎈 6兽试跑`;
   document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
-  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>（本班 ${totalCnt} 位同学纯真人乱斗，无陌生人 AI）！`, "storm");
-  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 本班 ${totalCnt} 人大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
+  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>（${b.shortRule} · 本班 ${totalCnt} 位同学纯真人乱斗）！`, "storm");
+  showBanner(mode === "royale" ? `${b.icon} ${b.name} · ${b.shortRule}` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
   sfx.grow();
   updateArenaHUD();
   renderLeaderboard();
+  if (mode === "royale") {
+    showBiomeBriefModal(state.biomeIdx, { mode: "free_start" });
+  }
 }
 
 function nextLevelButton(curId) {

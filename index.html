@@ -1024,6 +1024,21 @@ body.bigscreen-mode header { display: none; }
     </div>
   </div>
 
+  <!-- BIOME FEATURE BRIEFING MODAL (Auto-shown to all students on new biome / match start!) -->
+  <div class="modal-backdrop" id="biome-brief-modal" style="z-index:1100;">
+    <div class="modal" style="max-width:580px;border:3px solid #f59e0b;background:linear-gradient(180deg,#fffef9,#fff7e6);">
+      <div style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:900;font-size:12.5px;" id="bb-badge">🌍 新场地特性公告</div>
+      <div style="font-size:58px;line-height:1.05;margin-top:4px;" id="bb-emoji">❄️</div>
+      <h3 id="bb-title" style="font-size:25px;margin:4px 0;">冰激凌雪原</h3>
+      <div id="bb-traits" style="display:flex;flex-direction:column;gap:8px;width:100%;margin:8px 0;text-align:left;"></div>
+      <div id="bb-tip" style="width:100%;padding:10px 12px;border-radius:12px;background:#f0f9ff;border:1.5px solid #bae6fd;font-size:13.5px;font-weight:800;color:#0c4a6e;text-align:left;line-height:1.55;"></div>
+      <div id="bb-countdown" style="margin-top:8px;font-size:15px;font-weight:900;color:#d97706;"></div>
+      <div style="display:flex;justify-content:center;gap:10px;margin-top:6px;">
+        <button class="btn btn-primary btn-xl" id="bb-action-btn">🚀 看懂了，立刻开打！</button>
+      </div>
+    </div>
+  </div>
+
   <!-- BIOME MUTATION MODAL -->
   <div class="modal-backdrop" id="biome-modal">
     <div class="modal" style="max-width:640px;border-color:#9ce4c8;">
@@ -1196,21 +1211,46 @@ const PRESETS = {
 };
 
 const BIOMES = [
-  { id: "meadow",   icon: "🌿", name: "阳光草坪", shortRule: "草莓遍地 · 欢乐均衡场", desc: "暖洋洋的大草坪！所有小动物都能发挥拿手绝活。",
+  { id: "meadow",   icon: "🌿", name: "阳光草坪",
+    shortRule: "⚖️ 均衡基准场 · 正常涨潮与草莓",
+    desc: "暖洋洋的标准对照草坪！无极端规则，最适合检验基础策略稳不稳。",
+    traits: ["🍓 草莓与烤鸡分布均衡", "🌊 24 秒正常涨潮缩圈", "⚖️ 伤害/移速/冷却全 1.0x 基准"],
+    tacticTip: "标准均衡场！最适合当对照组，拿你在这里的策略去挑战下面 4 个极端场地！",
     bg: "#a5e887", bgAlt: "#98df79", deco: "flowers", stormFill: "rgba(56, 174, 248, 0.34)", stormStroke: "#ffffff",
-    speedMul: 1, visionMul: 1, dmgMul: 1, xpMul: 1, healMul: 1.15, orbDensity: 1.1, centerOrbBias: 0.35, stormStart: 24, stormRate: 4.4, stormDmgMul: 1, fogOverlay: false, extraCoreDrop: 0 },
-  { id: "volcano",  icon: "🌋", name: "甜甜火山岛", shortRule: "烤鸡全在中间 · 拍人更痛 +20%", desc: "外圈没吃的，烤鸡全堆在中心！敢不敢冲中间抢大餐？",
+    speedMul: 1, visionMul: 1, dmgMul: 1, xpMul: 1, healMul: 1.15, orbDensity: 1.1, centerOrbBias: 0.35, superOrbProb: 0.16,
+    stormStart: 24, stormRate: 4.4, stormDmgMul: 1, noStorm: false, skillCdMul: 1.0, fireRateMul: 1.0, killHealPct: 0, strawberryBoost: false, fogOverlay: false, extraCoreDrop: 0 },
+  { id: "volcano",  icon: "🌋", name: "甜甜火山岛",
+    shortRule: "🔥 绝招冷却减半 · 中心烤鸡翻倍 · 伤害+35%",
+    desc: "岩浆充能全场狂暴！绝招冷却减半、中心堆满烤鸡、拍人更痛 +35%！",
+    traits: ["⚡ 绝招冷却减半（CD ×0.55 狂放大招！）", "🍗 烤鸡刷新翻倍且 88% 聚在火山中心", "💥 全员攻击伤害 +35% 贴脸秒杀"],
+    tacticTip: "技能强的萌兽主场！务必把绝招触发条件写精准，同时调高逃跑血线防被秒！",
     bg: "#ffd79d", bgAlt: "#fcc882", deco: "lava_center", stormFill: "rgba(255, 92, 92, 0.32)", stormStroke: "#ff5733",
-    speedMul: 1.04, visionMul: 0.95, dmgMul: 1.2, xpMul: 1.15, healMul: 0.95, orbDensity: 1.0, centerOrbBias: 0.85, stormStart: 19, stormRate: 5.2, stormDmgMul: 1.2, fogOverlay: false, extraCoreDrop: 0 },
-  { id: "ice",      icon: "❄️", name: "冰激凌雪原", shortRule: "雪地走得慢 · 吃草莓回血 1.85x", desc: "雪地脚滑走得慢（0.78x），但吃草莓回血提升至 1.85 倍（草坪为 1.15 倍），远程丢球超稳！",
+    speedMul: 1.05, visionMul: 0.95, dmgMul: 1.35, xpMul: 1.2, healMul: 0.9, orbDensity: 1.05, centerOrbBias: 0.88, superOrbProb: 0.36,
+    stormStart: 18, stormRate: 5.2, stormDmgMul: 1.25, noStorm: false, skillCdMul: 0.55, fireRateMul: 1.05, killHealPct: 0, strawberryBoost: false, fogOverlay: false, extraCoreDrop: 0 },
+  { id: "ice",      icon: "❄️", name: "冰激凌雪原",
+    shortRule: "🛡️ 完全无毒圈 · 草莓经验×2 & 回血×2.2",
+    desc: "完全没有毒圈缩圈！冰甜超级草莓经验翻倍、回血 2.2 倍，雪地移速偏慢（0.78x），110 秒决出超级巨兽霸主！",
+    traits: ["🛡️ 完全无毒圈（永不缩圈、无圈外扣血！）", "🍓 超级草莓翻倍（经验 ×2.0 · 回血 ×2.2）", "🧊 雪地移速 0.78x · 轻松冲上 Lv.8+ 巨兽"],
+    tacticTip: "没有涨潮毒圈！「躲涨潮」规则完全用不上，把优先级全留给吃双倍草莓疯狂发育与放风筝！",
     bg: "#d8f3ff", bgAlt: "#c7ebfc", deco: "snow", stormFill: "rgba(99, 132, 255, 0.30)", stormStroke: "#4d7cff",
-    speedMul: 0.78, visionMul: 1.08, dmgMul: 0.92, xpMul: 1.05, healMul: 1.85, orbDensity: 0.72, centerOrbBias: 0.45, stormStart: 28, stormRate: 3.8, stormDmgMul: 0.9, fogOverlay: false, extraCoreDrop: 0 },
-  { id: "mushroom", icon: "🌙", name: "萤火蘑菇林", shortRule: "起雾看不远 · 拍晕多掉烤鸡", desc: "梦幻蘑菇林起雾啦！眼力好的小动物最占便宜！",
+    speedMul: 0.78, visionMul: 1.1, dmgMul: 0.92, xpMul: 2.0, healMul: 2.2, orbDensity: 1.15, centerOrbBias: 0.4, superOrbProb: 0.14,
+    stormStart: 999, stormRate: 0, stormDmgMul: 0, noStorm: true, skillCdMul: 1.0, fireRateMul: 1.0, killHealPct: 0, strawberryBoost: true, fogOverlay: false, extraCoreDrop: 0 },
+  { id: "mushroom", icon: "🌙", name: "萤火蘑菇林",
+    shortRule: "🌫️ 深紫极暗迷雾 · 拍晕爆3烤鸡+瞬回40%血",
+    desc: "极暗迷雾视野骤降至 0.55 倍！但每拍晕 1 个对手就爆出 3 只烤鸡并瞬回 40% 血，暗杀收割流天堂！",
+    traits: ["🌫️ 深紫迷雾视野骤降（0.55x 贴脸遭遇）", "🍗 拍晕对手狂爆 3 只烤鸡（发育暴涨）", "💚 击杀瞬间回复 40% 最大体力（一穿五！）"],
+    tacticTip: "收割残血的收益拉满！只要能连续拍晕残血对手就能无限回血滚雪球！",
     bg: "#d8ccff", bgAlt: "#cbbbf9", deco: "mushrooms", stormFill: "rgba(139, 92, 246, 0.34)", stormStroke: "#8b5cf6",
-    speedMul: 1.02, visionMul: 0.64, dmgMul: 1.06, xpMul: 1.1, healMul: 1.1, orbDensity: 1.08, centerOrbBias: 0.4, stormStart: 25, stormRate: 4.4, stormDmgMul: 1, fogOverlay: true, extraCoreDrop: 1 },
-  { id: "beach",    icon: "⛈️", name: "暴走雷雨滩", shortRule: "12秒极速涨潮 · 吃草莓长大更快", desc: "海滩大涨潮飞快！不把「往中间跑」放第 1 条会被冲晕！",
-    bg: "#ffebb3", bgAlt: "#fde097", deco: "shells", stormFill: "rgba(28, 132, 232, 0.40)", stormStroke: "#0077cc",
-    speedMul: 1.08, visionMul: 1, dmgMul: 1.1, xpMul: 1.5, healMul: 1.0, orbDensity: 1.2, centerOrbBias: 0.55, stormStart: 12, stormRate: 5.8, stormDmgMul: 1.55, fogOverlay: false, extraCoreDrop: 1 }
+    speedMul: 1.04, visionMul: 0.55, dmgMul: 1.12, xpMul: 1.15, healMul: 1.05, orbDensity: 1.05, centerOrbBias: 0.42, superOrbProb: 0.16,
+    stormStart: 25, stormRate: 4.4, stormDmgMul: 1.0, noStorm: false, skillCdMul: 0.9, fireRateMul: 1.0, killHealPct: 0.4, strawberryBoost: false, fogOverlay: true, extraCoreDrop: 2 },
+  { id: "beach",    icon: "⛈️", name: "暴走雷雨滩",
+    shortRule: "⚡ 移速攻速闪电超频 · 10秒极速巨浪 · 升级×1.8",
+    desc: "雷电加持全场狂飙（移速 1.32x、攻速 1.3x、经验 1.8x），但 10 秒就开始极速大涨潮且圈外扣血 1.85 倍！",
+    traits: ["⚡ 闪电超频（移速 1.32x · 攻速 1.30x）", "🚀 经验 ×1.8 极速升级 + 绝招 CD ×0.75", "🌊 10 秒极速巨浪（圈外伤害 ×1.85！）"],
+    tacticTip: "生死时速！必须把「涨潮往中间跑」排在第 1 条，否则高速混战中瞬间被海浪冲晕！",
+    bg: "#ffebb3", bgAlt: "#fde097", deco: "shells", stormFill: "rgba(28, 132, 232, 0.42)", stormStroke: "#0077cc",
+    speedMul: 1.32, visionMul: 1.02, dmgMul: 1.12, xpMul: 1.8, healMul: 1.0, orbDensity: 1.25, centerOrbBias: 0.55, superOrbProb: 0.22,
+    stormStart: 10, stormRate: 6.8, stormDmgMul: 1.85, noStorm: false, skillCdMul: 0.75, fireRateMul: 1.3, killHealPct: 0, strawberryBoost: false, fogOverlay: false, extraCoreDrop: 1 }
 ];
 
 const EVO_TIERS = [
@@ -2866,7 +2906,7 @@ function triggerAnimalSkill(w, nearestEnemy, nearestDist, weakestEnemy, aliveWar
     effective = true;
   }
 
-  w.skillCd = sp.skill.cd;
+  w.skillCd = Math.max(1.8, sp.skill.cd * (b.skillCdMul || 1));
   w.skillsUsed++;
   if (effective) w.skillsEffective++;
   else w.skillsWasted++;
@@ -2929,8 +2969,9 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
   const shootRange = (135 + w.stats.vis * 24) * Math.max(0.76, b.visionMul);
   const speedMod = (w.speedBoostT > 0 ? 1.55 : 1) * (w.slowT > 0 ? 0.48 : 1);
   const maxSpeed = (88 + w.stats.spd * 18) * b.speedMul * speedMod;
+  const isNoStormNow = Boolean(b.noStorm && state.mode !== "level_battle");
   const distToCenter = Math.hypot(w.x - state.zone.x, w.y - state.zone.y);
-  const inStormRisk = distToCenter > state.zone.radius - 32;
+  const inStormRisk = isNoStormNow ? false : (distToCenter > state.zone.radius - 32);
   const hpPct = (w.hp / w.maxHp) * 100;
   const bKind = state.activeLevelBattle?.kind;
 
@@ -3095,7 +3136,7 @@ function evaluateAndSteer(w, dt, aliveWarriors) {
     const leadT = clamp(dist(w, fireTarget) / bSpd, 0, 0.32);
     const ang = Math.atan2(fireTarget.y + fireTarget.vy * leadT * 0.5 - w.y, fireTarget.x + fireTarget.vx * leadT * 0.5 - w.x) + rand(-0.04, 0.04);
     state.bullets.push({ ownerId: w.id, color: sp.proj, isPlayer: w.isPlayer, x: w.x + Math.cos(ang) * (w.radius + 5), y: w.y + Math.sin(ang) * (w.radius + 5), vx: Math.cos(ang) * bSpd, vy: Math.sin(ang) * bSpd, dmg, life: (shootRange * 1.18) / bSpd, radius: w.level >= 4 ? 6.8 : 5.2 });
-    w.fireCd = Math.max(0.45, 0.96 - w.stats.spd * 0.025 - w.level * 0.03);
+    w.fireCd = Math.max(0.32, (0.96 - w.stats.spd * 0.025 - w.level * 0.03) / (b.fireRateMul || 1));
     sfx.shoot(w.isPlayer);
   }
 }
@@ -3136,6 +3177,11 @@ function eliminateWarrior(victim, killer) {
 
   if (killer) {
     killer.kills++; grantXp(killer, 24 + victim.level * 10, 22);
+    if (b.killHealPct > 0 && killer.alive) {
+      const kh = Math.round(killer.maxHp * b.killHealPct);
+      killer.hp = Math.min(killer.maxHp, killer.hp + kh);
+      if (!state.headless) addFloatText(killer.x, killer.y - killer.radius - 26, `💚 猎杀回血 +${kh}!`, "#15803d");
+    }
     if (!state.headless) {
       addFloatText(victim.x, victim.y - 12, "💫 咚！晕倒了!", "#d92659");
       if (typeof addFeed === "function") addFeed(`🥊 <b>${killer.name}</b> 拍晕了 <b>${victim.name}</b>`, (killer.isPlayer || victim.isPlayer) ? "player" : "kill");
@@ -3193,20 +3239,24 @@ function stepSimulation(dt) {
       return;
     }
   } else {
-    const startSec = state.mode === "warmup" ? Math.max(12, b.stormStart * 0.6) : b.stormStart;
-    if (state.time > startSec) {
-      const finalCrunch = state.time > 95 || alive.length <= 3;
-      const rate = (finalCrunch ? b.stormRate * 1.65 : b.stormRate) * (state.mode === "warmup" ? 1.15 : 1);
-      state.zone.radius = Math.max(finalCrunch ? 0 : state.zone.minRadius, state.zone.radius - rate * dt);
+    const isNoStormNow = Boolean(b.noStorm);
+    if (!isNoStormNow) {
+      const startSec = state.mode === "warmup" ? Math.max(12, b.stormStart * 0.6) : b.stormStart;
+      if (state.time > startSec) {
+        const finalCrunch = state.time > 95 || alive.length <= 3;
+        const rate = (finalCrunch ? b.stormRate * 1.65 : b.stormRate) * (state.mode === "warmup" ? 1.15 : 1);
+        state.zone.radius = Math.max(finalCrunch ? 0 : state.zone.minRadius, state.zone.radius - rate * dt);
+      }
     }
-    const targetOrbs = alive.length <= 3 ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
-    if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < 0.16);
+    const targetOrbs = (!isNoStormNow && alive.length <= 3) ? 0 : Math.max(12, Math.floor(((state.mode === "warmup" ? 18 : 30) + alive.length) * b.orbDensity));
+    if (state.orbs.length < targetOrbs && state.rng() < dt * 7.5) spawnOrb(state.rng() < (b.superOrbProb || 0.16));
   }
 
   for (const w of alive) {
     if (w.hitFlash > 0) w.hitFlash = Math.max(0, w.hitFlash - dt * 5);
     evaluateAndSteer(w, dt, alive);
-    if (Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
+    const applyStorm = !(b.noStorm && state.mode !== "level_battle");
+    if (applyStorm && Math.hypot(w.x - state.zone.x, w.y - state.zone.y) > state.zone.radius) {
       const mul = bKind === "drowning_cat" ? 6.2 : (bKind === "beach_survive" ? 4.8 : (bKind === "six_top3" || bKind === "ten_grad_exam" ? 5.2 : 1));
       const sd = (7 + (state.time > 95 ? 14 : (state.time > 60 ? 5 : 0))) * b.stormDmgMul * mul * dt;
       w.hp -= sd; w.stormDamageTaken += sd; w.lastHitTime = state.time;
@@ -3284,8 +3334,9 @@ function stepSimulation(dt) {
     if (!state.warriors[0].alive) finishMatch(null, true);
   } else if (bKind === "finish_weak_trial") {
     if (state.warriors[0].kills >= 1 || !state.warriors[0].alive) finishMatch(state.warriors[0].alive ? state.warriors[0] : null, false);
-  } else if (rem.length <= 1) {
-    finishMatch(rem[0] || null, false);
+  } else if (rem.length <= 1 || state.time >= state.maxMatchTime) {
+    const top = typeof computeMatchRanking === "function" ? computeMatchRanking()[0] : (rem[0] || null);
+    finishMatch(top || rem[0] || null, false);
   }
 }
 
@@ -3584,13 +3635,13 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       round: state.royaleRound,
       biomeIdx: state.biomeIdx
     };
-    state.maxMatchTime = 240;
+    state.maxMatchTime = currentBiome().noStorm ? 110 : 240;
     state.warriors = [];
 
     const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 40) : [];
     const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
     const totalSlots = frozenRoster.length > 0 ? frozenRoster.length : (allowOfflineFallback ? 6 : 0);
-    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: currentBiome().noStorm ? 960 : clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
 
     let idx = 0;
     for (const peer of frozenRoster) {
@@ -3627,14 +3678,14 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
-  state.maxMatchTime = 240;
+  state.maxMatchTime = currentBiome().noStorm ? 110 : 240;
 
   const realPeers = Array.isArray(classRoster)
     ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
     : [];
   const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
   const totalSlots = realPeers.length > 0 ? (1 + realPeers.length) : (allowOfflineFallback ? 6 : 1);
-  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
+  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: currentBiome().noStorm ? 960 : clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
   state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger, skillRange: state.playerSkillRange || null })];
 
   let idx = 1;
@@ -4306,16 +4357,40 @@ function renderArenaCanvas(canvas, ctx) {
     ctx.restore();
   }
 
-  // Shrinking Tide Ring
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2, true);
-  ctx.fillStyle = b.stormFill; ctx.fill();
-  ctx.restore();
+  // Shrinking Tide Ring (skipped cleanly on noStorm biomes like Ice Tundra!)
+  const isNoStormNow = Boolean(b.noStorm && state.mode !== "level_battle");
+  if (!isNoStormNow) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2, true);
+    ctx.fillStyle = b.stormFill; ctx.fill();
+    ctx.restore();
 
-  ctx.save();
-  ctx.beginPath(); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2);
-  ctx.strokeStyle = b.stormStroke; ctx.lineWidth = 5; ctx.setLineDash([14, 10]); ctx.stroke();
-  ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(state.zone.x, state.zone.y, state.zone.radius, 0, Math.PI * 2);
+    ctx.strokeStyle = b.stormStroke; ctx.lineWidth = 5; ctx.setLineDash([14, 10]); ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)"; ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, WORLD_W - 16, WORLD_H - 16);
+    ctx.restore();
+  }
+
+  // Subtle thunderstorm rain streaks on beach biome
+  if (b.deco === "shells") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(59, 130, 246, 0.22)"; ctx.lineWidth = 2;
+    const tOff = (state.time * 420) % 120;
+    for (let rx = -120; rx < WORLD_W + 120; rx += 95) {
+      for (let ry = -120; ry < WORLD_H + 120; ry += 120) {
+        ctx.beginPath();
+        ctx.moveTo(rx + tOff * 0.4, ry + tOff);
+        ctx.lineTo(rx + tOff * 0.4 - 14, ry + tOff + 34);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
 
   // Orbs (Strawberries & Roast Chicken)
   for (const orb of state.orbs) {
@@ -4330,10 +4405,15 @@ function renderArenaCanvas(canvas, ctx) {
       ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("🍗", 0, 1);
     } else {
-      ctx.fillStyle = "#ff4d6d"; ctx.strokeStyle = "#3d2f2e"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, orb.radius * 0.82, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const sbScale = b.strawberryBoost ? 1.25 : 1;
+      if (b.strawberryBoost) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.beginPath(); ctx.arc(0, 0, orb.radius * 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = b.strawberryBoost ? "#ec4899" : "#ff4d6d"; ctx.strokeStyle = "#3d2f2e"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, orb.radius * 0.82 * sbScale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#43d9a3";
-      ctx.beginPath(); ctx.ellipse(0, -orb.radius * 0.72, 4.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -orb.radius * 0.72 * sbScale, 4.5 * sbScale, 2.5 * sbScale, 0, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
@@ -7206,14 +7286,17 @@ async function pollClassroomState() {
         showGlobalToast(`📍 老师已带领全班统一跳转到 第 ${data.forceLevelId} 关！`);
       }
     }
-    // Teacher Sync Experimental Biome
+    // Teacher Sync Experimental Biome -> pop Biome Feature Briefing Modal to ALL students!
     if (data.forceBiomeSeq && data.forceBiomeSeq !== lastForceBiomeSeq && typeof data.forceBiomeIdx === "number") {
       const isFresh = lastForceBiomeSeq !== 0 || (Date.now() - Number(data.forceBiomeSeq) < 25000);
       lastForceBiomeSeq = data.forceBiomeSeq;
       if (isFresh) {
         state.biomeIdx = clamp(data.forceBiomeIdx, 0, BIOMES.length - 1);
         const bm = BIOMES[state.biomeIdx];
-        showGlobalToast(`🌍 老师已统一将实验场地切换为：${bm.icon} ${bm.name}！`);
+        showGlobalToast(`🌍 老师已统一切换场地：${bm.icon} ${bm.name}（${bm.shortRule}）`);
+        if (typeof showBiomeBriefModal === "function") {
+          showBiomeBriefModal(state.biomeIdx, { mode: "announce" });
+        }
       }
     }
     // Authenticated one-shot match fetch: retry transient errors within 60s, launch at most once!
@@ -7257,10 +7340,98 @@ function startClassroomPoller() {
   classroomPollTimer = setInterval(pollClassroomState, 2000);
 }
 
+let biomeBriefTimer = null;
+function closeBiomeBriefModal(unpauseArena = false) {
+  clearInterval(biomeBriefTimer);
+  biomeBriefTimer = null;
+  const modal = document.getElementById("biome-brief-modal");
+  if (modal) modal.classList.remove("open");
+  if (unpauseArena && state.view === "arena" && !state.matchOver && !classroomPausedByTeacher) {
+    state.paused = false;
+    const pBtn = document.getElementById("btn-pause");
+    if (pBtn) pBtn.textContent = "⏸ 暂停";
+  }
+}
+
+function showBiomeBriefModal(biomeIdx, opts = {}) {
+  const b = BIOMES[clamp(Number(biomeIdx) || 0, 0, BIOMES.length - 1)];
+  const mode = opts.mode || "announce"; // "announce" | "sync_start" | "free_start"
+  const modal = document.getElementById("biome-brief-modal");
+  if (!modal) return;
+  clearInterval(biomeBriefTimer);
+  biomeBriefTimer = null;
+
+  const badgeEl = document.getElementById("bb-badge");
+  const emojiEl = document.getElementById("bb-emoji");
+  const titleEl = document.getElementById("bb-title");
+  const traitsEl = document.getElementById("bb-traits");
+  const tipEl = document.getElementById("bb-tip");
+  const cdEl = document.getElementById("bb-countdown");
+  const btnEl = document.getElementById("bb-action-btn");
+
+  if (badgeEl) {
+    badgeEl.textContent = mode === "sync_start"
+      ? `🔥 全班同步开赛 · 第 ${opts.round || 1} 轮场地特性`
+      : mode === "free_start"
+        ? "🏆 本班纯真人乱斗 · 场地特性速览"
+        : "🌍 老师统一切换新场地 · 特性公告";
+  }
+  if (emojiEl) emojiEl.textContent = b.icon;
+  if (titleEl) titleEl.textContent = `${b.name}`;
+  if (traitsEl) {
+    const list = Array.isArray(b.traits) && b.traits.length ? b.traits : [b.shortRule];
+    traitsEl.innerHTML = list.map(t => `
+      <div style="padding:9px 12px;border-radius:12px;background:#fff;border:2px solid #f2dfb8;font-size:15px;font-weight:900;color:#3d2f2e;box-shadow:0 2px 6px rgba(180,120,40,0.08);">${escapeHtml(t)}</div>
+    `).join("");
+  }
+  if (tipEl) tipEl.innerHTML = `💡 <b>备战建议：</b>${escapeHtml(b.tacticTip || b.desc || "")}`;
+
+  modal.classList.add("open");
+
+  if (mode === "sync_start") {
+    state.paused = true;
+    let sec = 4;
+    if (cdEl) cdEl.textContent = `⏱️ 全班同步读图倒计时：${sec} 秒后同时开打！`;
+    if (btnEl) { btnEl.style.display = "none"; btnEl.onclick = null; }
+    biomeBriefTimer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        closeBiomeBriefModal(true);
+      } else if (cdEl) {
+        cdEl.textContent = `⏱️ 全班同步读图倒计时：${sec} 秒后同时开打！`;
+      }
+    }, 1000);
+  } else if (mode === "free_start") {
+    state.paused = true;
+    let sec = 5;
+    if (cdEl) cdEl.textContent = `（${sec} 秒后自动开打，也可直接点下方按钮开战）`;
+    if (btnEl) {
+      btnEl.style.display = "inline-flex";
+      btnEl.textContent = "🚀 看懂特性，立刻开打！";
+      btnEl.onclick = () => closeBiomeBriefModal(true);
+    }
+    biomeBriefTimer = setInterval(() => {
+      sec--;
+      if (sec <= 0) {
+        closeBiomeBriefModal(true);
+      } else if (cdEl) {
+        cdEl.textContent = `（${sec} 秒后自动开打，也可直接点下方按钮开战）`;
+      }
+    }, 1000);
+  } else {
+    if (cdEl) cdEl.textContent = "";
+    if (btnEl) {
+      btnEl.style.display = "inline-flex";
+      btnEl.textContent = "✅ 收到！去调整我的策略";
+      btnEl.onclick = () => closeBiomeBriefModal(false);
+    }
+  }
+}
+
 function launchSynchronizedRoyale(syncMatch) {
   // Pause any in-progress chapter review and dismiss all modals so nothing blocks the live match!
   if (typeof pauseStageReviewForMatch === "function") pauseStageReviewForMatch();
-  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal", "challenges-modal", "league-modal"].forEach(id => {
+  ["result-modal", "map-modal", "code-modal", "teacher-modal", "pet-picker-modal", "biome-modal", "lab-modal", "evo-modal", "teacher-key-modal", "challenges-modal", "league-modal", "biome-brief-modal"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.remove("open");
   });
@@ -7273,17 +7444,18 @@ function launchSynchronizedRoyale(syncMatch) {
   const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
-  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
+  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name} · ${b.shortRule}`;
   document.getElementById("hud-mode-tag").textContent = `🔥 全班同步第${syncMatch.round || 1}轮`;
   document.getElementById("btn-arena-switch-pet").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
   document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
 
-  addFeed(`🔥 老师开启了本班纯真人同步乱斗（共 ${totalCnt} 位本班同学 · 种子 #${syncMatch.seed}）！`, "storm");
-  showBanner(`🔥 本班同步开赛！${b.icon} ${b.name} · ${totalCnt} 位本班同学同局决战！`);
+  addFeed(`🔥 老师开启了本班纯真人同步乱斗（共 ${totalCnt} 位本班同学 · ${b.icon}${b.name}：${b.shortRule}）！`, "storm");
+  showBanner(`🔥 ${b.icon} ${b.name} · ${b.shortRule}`);
   sfx.win();
   updateArenaHUD();
   renderLeaderboard();
+  showBiomeBriefModal(state.biomeIdx, { mode: "sync_start", round: syncMatch.round || 1 });
 }
 
 async function fetchClassRoster() {
@@ -7441,9 +7613,10 @@ async function openTeacherDashboard(silent = false) {
   const paintBiomes = () => {
     const wrap = document.getElementById("teacher-biome-picks");
     if (!wrap) return;
+    const curB = BIOMES[teacherSelectedBiomeIdx] || BIOMES[0];
     wrap.innerHTML = BIOMES.map((b, i) => `
-      <button class="btn btn-sm ${i === teacherSelectedBiomeIdx ? "btn-green" : ""}" data-bi="${i}">${b.icon} ${b.name}</button>
-    `).join("");
+      <button class="btn btn-sm ${i === teacherSelectedBiomeIdx ? "btn-green" : ""}" data-bi="${i}" title="${escapeHtml(b.shortRule)}">${b.icon} ${b.name}</button>
+    `).join("") + `<div style="width:100%;margin-top:4px;font-size:12.5px;font-weight:800;color:#92400e;">✨ 当前场地特性：${escapeHtml(curB.shortRule)}</div>`;
     wrap.querySelectorAll("button").forEach(btn => {
       btn.onclick = () => { teacherSelectedBiomeIdx = parseInt(btn.dataset.bi, 10); paintBiomes(); sfx.eat(false); };
     });
@@ -9221,17 +9394,20 @@ async function launchFreeArena(mode, advanceBiome = false) {
   const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
-  document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
+  document.getElementById("hud-biome").textContent = mode === "royale" ? `${b.icon} ${b.name} · ${b.shortRule}` : `${b.icon} ${b.name}`;
   document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 本班${totalCnt}人乱斗` : `🎈 6兽试跑`;
   document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
-  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>（本班 ${totalCnt} 位同学纯真人乱斗，无陌生人 AI）！`, "storm");
-  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 本班 ${totalCnt} 人大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
+  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>（${b.shortRule} · 本班 ${totalCnt} 位同学纯真人乱斗）！`, "storm");
+  showBanner(mode === "royale" ? `${b.icon} ${b.name} · ${b.shortRule}` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
   sfx.grow();
   updateArenaHUD();
   renderLeaderboard();
+  if (mode === "royale") {
+    showBiomeBriefModal(state.biomeIdx, { mode: "free_start" });
+  }
 }
 
 function nextLevelButton(curId) {
