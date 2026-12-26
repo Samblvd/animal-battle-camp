@@ -137,12 +137,13 @@ function parseSession(req) {
     return { hosted: true, loggedIn: false, role: "anonymous", mode, userKey: null, student: null, isTeacher: false };
   }
 
-  const uid = String(req.headers["x-rdfz-user-id"] || "");
+  const rawUid = String(req.headers["x-rdfz-user-id"] || "").trim();
   const kind = String(req.headers["x-rdfz-user-kind"] || role);
   const name = safeDecode(req.headers["x-rdfz-user-name"]) || (isTeacher ? "老师" : "同学");
   const classId = String(req.headers["x-rdfz-class-id"] || "shared");
   const className = safeDecode(req.headers["x-rdfz-class-name"]) || "当前班级";
   const studentNumber = String(req.headers["x-rdfz-student-number"] || "");
+  const uid = rawUid || (isTeacher ? `${role}_${classId}` : "");
   const userKey = uid
     ? crypto.createHash("sha256").update(`${kind}:${uid}`).digest("hex").slice(0, 24)
     : null;
