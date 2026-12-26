@@ -455,6 +455,10 @@ async function fetchPlatformSession() {
       if (nextSession.loggedIn && syncHadError && isPlatformWriteReady()) {
         retryServerSyncNow();
       }
+      if (nextSession.loggedIn && typeof pendingSubmitPetAfterReauth !== "undefined" && pendingSubmitPetAfterReauth && isPlatformWriteReady() && typeof submitPetToClass === "function") {
+        pendingSubmitPetAfterReauth = false;
+        submitPetToClass();
+      }
       if (nextSession.loggedIn && typeof matchJoinNeedsReauth !== "undefined" && matchJoinNeedsReauth && typeof pollClassroomState === "function") {
         matchJoinNeedsReauth = false;
         pollClassroomState();

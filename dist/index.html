@@ -7114,6 +7114,10 @@ async function fetchPlatformSession() {
       if (nextSession.loggedIn && syncHadError && isPlatformWriteReady()) {
         retryServerSyncNow();
       }
+      if (nextSession.loggedIn && typeof pendingSubmitPetAfterReauth !== "undefined" && pendingSubmitPetAfterReauth && isPlatformWriteReady() && typeof submitPetToClass === "function") {
+        pendingSubmitPetAfterReauth = false;
+        submitPetToClass();
+      }
       if (nextSession.loggedIn && typeof matchJoinNeedsReauth !== "undefined" && matchJoinNeedsReauth && typeof pollClassroomState === "function") {
         matchJoinNeedsReauth = false;
         pollClassroomState();
@@ -7177,6 +7181,7 @@ let fetchingMatchId = null;
 let classroomPollTimer = null;
 let classroomPollInFlight = false;
 let matchJoinNeedsReauth = false;
+let pendingSubmitPetAfterReauth = false;
 let teacherSelectedBiomeIdx = 0;
 let lastResultCodeFn = null;
 let lastPeekCodeFn = null;
@@ -7472,8 +7477,10 @@ async function fetchClassRoster() {
 async function submitPetToClass() {
   const st = document.getElementById("ws-sync-status");
   if (platformSession.hosted && !platformSession.loggedIn) {
+    pendingSubmitPetAfterReauth = true;
     requestPlatformLogin();
-    if (st) st.textContent = "请先在弹窗中完成学生登录，再提交萌兽参战！";
+    if (st) st.textContent = "🔑 请先完成学生登录，登录成功后会自动为你提交参战！";
+    showGlobalToast("🔑 请先完成学生登录，登录后会自动提交萌兽参战！");
     return;
   }
   if (!isPlatformWriteReady()) {
@@ -7511,16 +7518,29 @@ async function submitPetToClass() {
       })
     });
     if (res.status === 401) {
+      pendingSubmitPetAfterReauth = true;
+      showPlatformBoundary(
+        "🔑 登录凭据已满 15 分钟过期，本次提交尚未入库！点击右侧续期后会自动为你重新提交参战！",
+        { label: "🔑 一键续期并自动提交", onClick: () => requestPlatformLogin() }
+      );
       requestPlatformLogin();
-      if (st) st.textContent = "⚠️ 尚未登录学生账号，未提交参赛。";
+      if (st) st.textContent = "🔑 登录凭据已过期（15 分钟自动到期），续期完成后会自动为你重新提交！";
+      showGlobalToast("🔑 凭据已过期，请点击续期，完成后会自动重新提交参战！");
       return;
     }
     const data = await res.json().catch(() => ({}));
     if (res.ok) {
+      pendingSubmitPetAfterReauth = false;
       const cnt = Number.isFinite(Number(data.rosterCount)) ? Number(data.rosterCount) : null;
-      if (st) st.textContent = cnt !== null
-        ? `✅ 已提交「${state.playerName}」进入全班大战名单（当前全班已提交 ${cnt} 只）！`
-        : `✅ 已提交「${state.playerName}」进入全班大战名单！`;
+      const pCnt = Number.isFinite(Number(data.participantCount)) ? Number(data.participantCount) : null;
+      const who = data.studentName ? `${data.studentName} · ${state.playerName}` : state.playerName;
+      const cls = data.className ? `【${data.className}】` : "本班";
+      const countText = cnt !== null
+        ? (pCnt !== null ? `（已提交 ${cnt} 只 / 本班可参战 ${pCnt} 人）` : `（当前本班已提交 ${cnt} 只）`)
+        : "";
+      const okMsg = `✅ 已将「${who}」提交至${cls}${countText}！`;
+      if (st) st.textContent = okMsg;
+      showGlobalToast(okMsg);
       sfx.win();
     } else {
       if (st) st.textContent = `⚠️ 提交未成功（HTTP ${res.status}：${data.error || "服务繁忙"}），请稍后点击重试。`;
@@ -9575,18 +9595,30 @@ function finishMatch(winner, earlyExit = false) {
       btns.push({ label: "👨‍🏫 回教师看板再开一局", cls: "btn-primary btn-xl", onClick: () => { document.getElementById("result-modal").classList.remove("open"); openTeacherDashboard(); } });
     }
     btns.push({ label: "🌍 换新场地看一局", cls: "", onClick: () => openNextBiomeModal() });
+    const fullRankHtml = ranking.length ? `
+      <div style="margin-top:10px;max-height:175px;overflow-y:auto;text-align:left;background:#fffaf1;border:1.5px solid #ecd9be;border-radius:12px;padding:7px 10px;font-size:12.5px;">
+        <div style="font-weight:900;color:#7a5a30;margin-bottom:4px;">📋 本局全员完整排名（共 ${ranking.length} 位本班同学）：</div>
+        ${ranking.map((w, i) => {
+          const wsp = getAnimal(w.speciesId);
+          return `<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed #f2e4ce;font-weight:${i < 3 ? "900" : "700"};">
+            <span>#${i + 1} ${wsp.emoji} ${escapeHtml(w.name)} <span style="color:#6d28d9;">Lv.${w.level}</span></span>
+            <span style="font-family:var(--mono);color:#524642;">${w.kills}晕 · ${Math.round(w.alive ? state.time : w.deathTime)}s</span>
+          </div>`;
+        }).join("")}
+      </div>
+    ` : "";
     openBigModal({
       emoji: "👑",
-      title: champ ? `全班大乱斗冠军：${champ.name}！` : "全班 30 兽大乱斗结束！",
+      title: champ ? `本班大乱斗冠军：${champ.name}！` : "本班大乱斗结束！",
       msgType: "good",
       stats: [
         { num: champ ? `${champ.kills}` : "0", lbl: "冠军拍晕" },
         { num: `${Math.round(state.time)}s`, lbl: "本局时长" },
-        { num: `${state.warriors.length}`, lbl: "同场萌兽" }
+        { num: `${state.warriors.length}`, lbl: "本班参战" }
       ],
-      msg: champ
-        ? `在 <b>${b.icon} ${b.name}</b> 中，<b>${champ.name}</b>（${csp.emoji} ${csp.name}）一路笑到最后，夺得全班第 1 名！`
-        : `本轮 <b>${b.icon} ${b.name}</b> 同步大乱斗已结束！`,
+      msg: (champ
+        ? `在 <b>${b.icon} ${b.name}</b> 中，<b>${champ.name}</b>（${csp.emoji} ${csp.name}）夺得本班第 1 名！`
+        : `本轮 <b>${b.icon} ${b.name}</b> 同步大乱斗已结束！`) + fullRankHtml,
       buttons: btns
     });
     return;
@@ -9973,14 +10005,12 @@ function renderLeaderboard() {
   const list = document.getElementById("lb-list");
   if (!list) return;
   const sorted = [...state.warriors].sort((a, b) => a.alive !== b.alive ? (a.alive ? -1 : 1) : (a.alive ? (b.kills * 120 + b.xp) - (a.kills * 120 + a.xp) : b.deathTime - a.deathTime));
-  const top = sorted.slice(0, 8);
-  const pl = state.warriors.find(w => w.isPlayer);
-  if (pl && sorted.indexOf(pl) >= 8) top[7] = pl;
-  list.innerHTML = top.map(w => {
-    const rk = sorted.indexOf(w) + 1, sp = getAnimal(w.speciesId);
+  // Show ALL participating class students (scrollable) instead of truncating to Top 8!
+  list.innerHTML = sorted.map((w, idx) => {
+    const rk = idx + 1, sp = getAnimal(w.speciesId);
     return `<div class="lb-row ${w.isPlayer ? "is-player" : ""} ${w.alive ? "" : "dead"}">
       <span style="font-family:var(--mono);font-weight:900;color:${rk === 1 ? "#d48800" : "var(--muted)"}">${rk}</span>
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${sp.emoji} ${w.name}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${sp.emoji} ${escapeHtml(w.name)} <small style="color:#7c3aed;">L${w.level}</small></span>
       <span style="font-family:var(--mono);color:var(--pink);text-align:right;">${w.kills}晕</span>
     </div>`;
   }).join("");

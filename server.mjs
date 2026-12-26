@@ -356,7 +356,15 @@ const server = http.createServer(async (req, res) => {
         await atomicWriteJson(ROSTER_FILE, roster);
         return roster.length;
       });
-      return sendJson(res, 200, { ok: true, entry, rosterCount });
+      const participants = await loadClassParticipants();
+      return sendJson(res, 200, {
+        ok: true,
+        entry,
+        rosterCount,
+        participantCount: participants.length,
+        studentName: session.student.name,
+        className: session.student.className
+      });
     }
 
     async function loadClassParticipants() {
