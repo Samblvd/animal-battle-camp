@@ -72,7 +72,25 @@ function currentBiome() { return BIOMES[state.biomeIdx]; }
 function rand(a, b) { return a + state.rng() * (b - a); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-function getTier(xp) { let t = EVO_TIERS[0]; for (const x of EVO_TIERS) if (xp >= x.xp) t = x; return t; }
+function getTier(xp) {
+  let t = EVO_TIERS[0];
+  for (const x of EVO_TIERS) if (xp >= x.xp) t = x;
+  const top = EVO_TIERS[EVO_TIERS.length - 1];
+  if (xp > top.xp) {
+    const extra = Math.floor((xp - top.xp) / 220);
+    if (extra > 0) {
+      return {
+        lv: top.lv + extra,
+        xp: top.xp + extra * 220,
+        name: `超神巨兽+${extra}`,
+        radius: Math.min(48, top.radius + extra * 1.5),
+        dmgMul: Number((top.dmgMul + extra * 0.14).toFixed(2)),
+        hpBonus: top.hpBonus + extra * 120
+      };
+    }
+  }
+  return t;
+}
 function formatTime(sec) { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
 function warriorPower(w) { return (w.hp / w.maxHp) * (w.stats.atk * 1.4 + w.stats.def * 1.1) * (1 + (w.level - 1) * 0.35); }
 
@@ -1066,7 +1084,7 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   const botPool = ANIMALS.filter(a => !a.secret);
 
   if (syncMatch && syncMatch.seed) {
-    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (supports up to 40 real students + teacher big screen!)
+    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (strictly ONLY recorded students of this class — ZERO stranger bots!)
     state.royaleRound = syncMatch.round || (state.royaleRound + 1);
     resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
     state.activeSyncMatchMeta = {
@@ -1075,11 +1093,13 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       biomeIdx: state.biomeIdx
     };
     state.maxMatchTime = 240;
-    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
     state.warriors = [];
 
     const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 40) : [];
-    const totalSlots = Math.max(30, frozenRoster.length);
+    const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
+    const totalSlots = frozenRoster.length > 0 ? frozenRoster.length : (allowOfflineFallback ? 6 : 0);
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
+
     let idx = 0;
     for (const peer of frozenRoster) {
       const sp = getAnimal(peer.speciesId);
@@ -1098,29 +1118,31 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       }));
       idx++;
     }
-    // Deterministically pad remaining slots up to totalSlots (min 30, max 40) with normal bots
-    for (let i = idx; i < totalSlots; i++) {
-      const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-      state.warriors.push(createWarrior(i, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
-        isPlayer: false, skillTrigger: sp.skill.bestTrigger
-      }));
+    if (frozenRoster.length === 0 && allowOfflineFallback) {
+      for (let i = 0; i < totalSlots; i++) {
+        const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+        state.warriors.push(createWarrior(i, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
+          isPlayer: i === 0, skillTrigger: sp.skill.bestTrigger
+        }));
+      }
     }
     for (let i = 0; i < Math.floor((totalSlots + 14) * currentBiome().orbDensity); i++) spawnOrb(i < 6);
     return;
   }
 
-  // Solo / Practice Royale (pulls latest classmates up to 40, pads to at least 30)
+  // Free Class Royale: strictly ONLY recorded students of this class — ZERO stranger bots!
   state.activeSyncMatchMeta = null;
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
   state.maxMatchTime = 240;
-  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
 
   const realPeers = Array.isArray(classRoster)
     ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
     : [];
-  const totalSlots = Math.max(30, 1 + realPeers.length);
+  const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
+  const totalSlots = realPeers.length > 0 ? (1 + realPeers.length) : (allowOfflineFallback ? 6 : 1);
+  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
   state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger, skillRange: state.playerSkillRange || null })];
 
   let idx = 1;
@@ -1138,9 +1160,11 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     }));
     idx++;
   }
-  for (let i = idx - 1; i < totalSlots - 1; i++) {
-    const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-    state.warriors.push(createWarrior(i + 1, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+  if (realPeers.length === 0 && allowOfflineFallback) {
+    for (let i = 0; i < totalSlots - 1; i++) {
+      const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+      state.warriors.push(createWarrior(i + 1, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+    }
   }
   for (let i = 0; i < Math.floor((totalSlots + 14) * currentBiome().orbDensity); i++) spawnOrb(i < 6);
 }

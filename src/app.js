@@ -198,8 +198,8 @@ function launchSynchronizedRoyale(syncMatch) {
   document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
 
-  addFeed(`🔥 老师开启了全班同步 ${totalCnt} 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
-  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · ${totalCnt} 兽同局实时决战！`);
+  addFeed(`🔥 老师开启了本班纯真人同步乱斗（共 ${totalCnt} 位本班同学 · 种子 #${syncMatch.seed}）！`, "storm");
+  showBanner(`🔥 本班同步开赛！${b.icon} ${b.name} · ${totalCnt} 位本班同学同局决战！`);
   sfx.win();
   updateArenaHUD();
   renderLeaderboard();
@@ -2117,8 +2117,19 @@ async function launchFreeArena(mode, advanceBiome = false) {
   if (state.playerRulesSource === "local" && (!state.playerRules || !state.playerRules.length)) {
     compileWorkshopStrategy(true, true);
   }
-  if (mode === "royale" && IS_HTTP_SERVER && platformSession.loggedIn) {
+  if (mode === "royale" && IS_HTTP_SERVER) {
+    if (!platformSession.loggedIn) {
+      showGlobalToast("🔑 请先登录本班账号后再进入本班纯真人自由乱斗！");
+      sfx.oops();
+      return;
+    }
     await fetchClassRoster();
+    const realPeers = cachedClassRoster.filter(r => r && !r.isMe);
+    if (realPeers.length === 0) {
+      showGlobalToast("⚠️ 本班目前仅有你 1 人录入数据，至少需要 2 位本班同学保存后才能开启纯本班乱斗（不添加陌生人 AI）！");
+      sfx.oops();
+      return;
+    }
   }
   switchView("arena");
   document.body.classList.toggle("mode-compact", mode !== "royale");
@@ -2126,16 +2137,17 @@ async function launchFreeArena(mode, advanceBiome = false) {
   else setupRoyaleMatch(state.playerName, advanceBiome, cachedClassRoster, null, platformSession.userKey);
 
   const b = currentBiome();
+  const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
-  document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 30兽大乱斗` : `🎈 6兽试跑`;
+  document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 本班${totalCnt}人乱斗` : `🎈 6兽试跑`;
   document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
-  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>！`, "storm");
-  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 30 兽大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
+  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>（本班 ${totalCnt} 位同学纯真人乱斗，无陌生人 AI）！`, "storm");
+  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 本班 ${totalCnt} 人大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
   sfx.grow();
   updateArenaHUD();
   renderLeaderboard();

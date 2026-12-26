@@ -15,7 +15,7 @@ const BLOCK_CONDITIONS = [
   { type: "time_above",        label: "⏳ 比赛时间 ≥ N 秒",         hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
   { type: "enemies_near_gte",  label: "👾 附近敌人数 ≥",            hasVal: true, def: 2, min: 1, max: 10, unit: "个" },
   { type: "alive_lte",         label: "🏆 场上剩余动物 ≤",          hasVal: true, def: 5, min: 2, max: 30, unit: "只" },
-  { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 5, unit: "级" },
+  { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 30, unit: "级" },
   { type: "enemy_dist_lt",     label: "📏 最近敌人距离 <",          hasVal: true, def: 200, min: 60, max: 450, unit: "px" },
   { type: "orbs_near_gte",     label: "🍓 附近食物数 ≥",            hasVal: true, def: 3, min: 1, max: 10, unit: "颗" },
   { type: "skill_ready",       label: "⚡ 专属绝招冷却完毕",         hasVal: false },
@@ -174,8 +174,8 @@ function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
   const mAlive = clause.match(/(?:剩余|剩下|最后|进入前|决赛圈)\s*(?:不到|不足|少于|小于|低于|≤|<=)?\s*(\d{1,2})\s*(?:名|只|个|人)?/);
   if (mAlive) return { type: "alive_lte", value: Math.min(30, Math.max(2, parseInt(mAlive[1], 10))) };
 
-  const mLv = clause.match(/(?:达到|升到|等级[≥>=]*|满)\s*(\d)\s*级/);
-  if (mLv) return { type: "level_gte", value: Math.min(5, Math.max(2, parseInt(mLv[1], 10))) };
+  const mLv = clause.match(/(?:达到|升到|等级[≥>=]*|满)\s*(\d+)\s*级/);
+  if (mLv) return { type: "level_gte", value: Math.min(99, Math.max(2, parseInt(mLv[1], 10))) };
 
   const mDist = clause.match(/(?:距离|靠近).*(?:小于|不到|低于|<)\s*(\d{2,3})/);
   if (mDist) return { type: "enemy_dist_lt", value: Math.min(450, Math.max(60, parseInt(mDist[1], 10))) };

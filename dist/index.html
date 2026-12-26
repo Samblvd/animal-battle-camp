@@ -724,7 +724,7 @@ body.bigscreen-mode header { display: none; }
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-sm btn-green" id="btn-ws-open-challenges">🎯 科研挑战 (0/6)</button>
               <button class="btn btn-sm btn-warn" id="btn-ws-open-league" style="display:none;">🏆 五境联赛总榜</button>
-              <button class="btn btn-sm btn-primary" id="btn-ws-royale">🏆 个人 30 兽大乱斗</button>
+              <button class="btn btn-sm btn-primary" id="btn-ws-royale">🏆 本班纯真人乱斗</button>
               <button class="btn btn-sm btn-sky" id="btn-ws-open-lab">🧪 AI 策略实验室</button>
               <button class="btn btn-sm btn-purple" id="btn-ws-open-evo">🧬 种群演化沙盘</button>
             </div>
@@ -805,7 +805,7 @@ body.bigscreen-mode header { display: none; }
         <span style="font-size:13px;color:var(--muted);font-weight:700;">👨‍🏫 教师演示 / 本地快捷：</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-sm btn-warn" id="btn-teacher-unlock">🔓 一键解锁全部 30 关</button>
-          <button class="btn btn-sm btn-primary" id="btn-teacher-royale">🏆 直接进 30 兽大乱斗</button>
+          <button class="btn btn-sm btn-primary" id="btn-teacher-royale">🏆 直接进本班大乱斗</button>
           <button class="btn btn-sm" id="btn-reset-progress">↺ 重置存档</button>
         </div>
       </div>
@@ -857,7 +857,7 @@ body.bigscreen-mode header { display: none; }
         <button class="btn btn-sm btn-warn" id="btn-teacher-league">🏆 五境联赛总榜</button>
         <button class="btn btn-sm btn-green" id="btn-teacher-answer-key">📖 答案与讲题思路手册</button>
         <button class="btn btn-sm btn-warn" id="btn-teacher-release-class">🔓 全班放行进自由工坊</button>
-        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 全班同步开赛（支持 40 人同屏！）</button>
+        <button class="btn btn-primary btn-xl" id="btn-teacher-big-royale">🚀 本班同步开赛（纯本班已录入同学！）</button>
       </div>
       <details style="background:#faf7f2;border:1.5px solid #e6d7c3;border-radius:12px;padding:7px 12px;text-align:left;">
         <summary style="cursor:pointer;font-size:13px;font-weight:900;color:#6b5a4e;">⚙️ 更多课堂设置（老师彩蛋角色 / 统一实验场地）</summary>
@@ -986,7 +986,7 @@ body.bigscreen-mode header { display: none; }
       <div class="mission-banner info" id="picker-skill-preview" style="padding:11px 15px;font-size:15.5px;"></div>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <button class="btn btn-green btn-xl" id="btn-pet-picker-confirm">✅ 就选这只！</button>
-        <button class="btn btn-primary btn-xl" id="btn-pet-picker-royale">🏆 换好直接进 30 兽大乱斗！</button>
+        <button class="btn btn-primary btn-xl" id="btn-pet-picker-royale">🏆 换好直接进本班大乱斗！</button>
       </div>
     </div>
   </div>
@@ -1214,11 +1214,16 @@ const BIOMES = [
 ];
 
 const EVO_TIERS = [
-  { lv: 1, xp: 0,   name: "萌新小兽", radius: 16, dmgMul: 1.00, hpBonus: 0   },
-  { lv: 2, xp: 40,  name: "贪吃胖团", radius: 19, dmgMul: 1.14, hpBonus: 45  },
-  { lv: 3, xp: 95,  name: "暴走萌主", radius: 22, dmgMul: 1.28, hpBonus: 100 },
-  { lv: 4, xp: 170, name: "派对霸王", radius: 25, dmgMul: 1.44, hpBonus: 165 },
-  { lv: 5, xp: 265, name: "传说巨兽", radius: 29, dmgMul: 1.62, hpBonus: 245 }
+  { lv: 1,  xp: 0,    name: "萌新小兽", radius: 16, dmgMul: 1.00, hpBonus: 0   },
+  { lv: 2,  xp: 40,   name: "贪吃胖团", radius: 19, dmgMul: 1.14, hpBonus: 45  },
+  { lv: 3,  xp: 95,   name: "暴走萌主", radius: 22, dmgMul: 1.28, hpBonus: 100 },
+  { lv: 4,  xp: 170,  name: "派对霸王", radius: 25, dmgMul: 1.44, hpBonus: 165 },
+  { lv: 5,  xp: 265,  name: "传说巨兽", radius: 29, dmgMul: 1.62, hpBonus: 245 },
+  { lv: 6,  xp: 380,  name: "史诗兽王", radius: 32, dmgMul: 1.78, hpBonus: 330 },
+  { lv: 7,  xp: 515,  name: "穹顶战神", radius: 35, dmgMul: 1.94, hpBonus: 420 },
+  { lv: 8,  xp: 670,  name: "星辰主宰", radius: 38, dmgMul: 2.10, hpBonus: 520 },
+  { lv: 9,  xp: 845,  name: "宇宙萌皇", radius: 40, dmgMul: 2.26, hpBonus: 630 },
+  { lv: 10, xp: 1040, name: "终极神话", radius: 42, dmgMul: 2.42, hpBonus: 750 }
 ];
 
 const CLASSMATE_NAMES = [
@@ -1291,7 +1296,7 @@ const BLOCK_CONDITIONS = [
   { type: "time_above",        label: "⏳ 比赛时间 ≥ N 秒",         hasVal: true, def: 40, min: 10, max: 180, unit: "秒" },
   { type: "enemies_near_gte",  label: "👾 附近敌人数 ≥",            hasVal: true, def: 2, min: 1, max: 10, unit: "个" },
   { type: "alive_lte",         label: "🏆 场上剩余动物 ≤",          hasVal: true, def: 5, min: 2, max: 30, unit: "只" },
-  { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 5, unit: "级" },
+  { type: "level_gte",         label: "⭐ 自身等级 ≥",              hasVal: true, def: 3, min: 2, max: 30, unit: "级" },
   { type: "enemy_dist_lt",     label: "📏 最近敌人距离 <",          hasVal: true, def: 200, min: 60, max: 450, unit: "px" },
   { type: "orbs_near_gte",     label: "🍓 附近食物数 ≥",            hasVal: true, def: 3, min: 1, max: 10, unit: "颗" },
   { type: "skill_ready",       label: "⚡ 专属绝招冷却完毕",         hasVal: false },
@@ -1450,8 +1455,8 @@ function parseSingleChineseCondition(clause, strictFuzzy, guesses) {
   const mAlive = clause.match(/(?:剩余|剩下|最后|进入前|决赛圈)\s*(?:不到|不足|少于|小于|低于|≤|<=)?\s*(\d{1,2})\s*(?:名|只|个|人)?/);
   if (mAlive) return { type: "alive_lte", value: Math.min(30, Math.max(2, parseInt(mAlive[1], 10))) };
 
-  const mLv = clause.match(/(?:达到|升到|等级[≥>=]*|满)\s*(\d)\s*级/);
-  if (mLv) return { type: "level_gte", value: Math.min(5, Math.max(2, parseInt(mLv[1], 10))) };
+  const mLv = clause.match(/(?:达到|升到|等级[≥>=]*|满)\s*(\d+)\s*级/);
+  if (mLv) return { type: "level_gte", value: Math.min(99, Math.max(2, parseInt(mLv[1], 10))) };
 
   const mDist = clause.match(/(?:距离|靠近).*(?:小于|不到|低于|<)\s*(\d{2,3})/);
   if (mDist) return { type: "enemy_dist_lt", value: Math.min(450, Math.max(60, parseInt(mDist[1], 10))) };
@@ -2559,7 +2564,25 @@ function currentBiome() { return BIOMES[state.biomeIdx]; }
 function rand(a, b) { return a + state.rng() * (b - a); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-function getTier(xp) { let t = EVO_TIERS[0]; for (const x of EVO_TIERS) if (xp >= x.xp) t = x; return t; }
+function getTier(xp) {
+  let t = EVO_TIERS[0];
+  for (const x of EVO_TIERS) if (xp >= x.xp) t = x;
+  const top = EVO_TIERS[EVO_TIERS.length - 1];
+  if (xp > top.xp) {
+    const extra = Math.floor((xp - top.xp) / 220);
+    if (extra > 0) {
+      return {
+        lv: top.lv + extra,
+        xp: top.xp + extra * 220,
+        name: `超神巨兽+${extra}`,
+        radius: Math.min(48, top.radius + extra * 1.5),
+        dmgMul: Number((top.dmgMul + extra * 0.14).toFixed(2)),
+        hpBonus: top.hpBonus + extra * 120
+      };
+    }
+  }
+  return t;
+}
 function formatTime(sec) { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }
 function warriorPower(w) { return (w.hp / w.maxHp) * (w.stats.atk * 1.4 + w.stats.def * 1.1) * (1 + (w.level - 1) * 0.35); }
 
@@ -3553,7 +3576,7 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
   const botPool = ANIMALS.filter(a => !a.secret);
 
   if (syncMatch && syncMatch.seed) {
-    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (supports up to 40 real students + teacher big screen!)
+    // 100% BIT-FOR-BIT LOCKSTEP CLASSROOM MATCH (strictly ONLY recorded students of this class — ZERO stranger bots!)
     state.royaleRound = syncMatch.round || (state.royaleRound + 1);
     resetArenaBase(Number(syncMatch.seed), clamp(Number(syncMatch.biomeIdx) || 0, 0, BIOMES.length - 1));
     state.activeSyncMatchMeta = {
@@ -3562,11 +3585,13 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       biomeIdx: state.biomeIdx
     };
     state.maxMatchTime = 240;
-    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
     state.warriors = [];
 
     const frozenRoster = Array.isArray(syncMatch.roster) ? syncMatch.roster.slice(0, 40) : [];
-    const totalSlots = Math.max(30, frozenRoster.length);
+    const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
+    const totalSlots = frozenRoster.length > 0 ? frozenRoster.length : (allowOfflineFallback ? 6 : 0);
+    state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
+
     let idx = 0;
     for (const peer of frozenRoster) {
       const sp = getAnimal(peer.speciesId);
@@ -3585,29 +3610,31 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
       }));
       idx++;
     }
-    // Deterministically pad remaining slots up to totalSlots (min 30, max 40) with normal bots
-    for (let i = idx; i < totalSlots; i++) {
-      const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-      state.warriors.push(createWarrior(i, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
-        isPlayer: false, skillTrigger: sp.skill.bestTrigger
-      }));
+    if (frozenRoster.length === 0 && allowOfflineFallback) {
+      for (let i = 0; i < totalSlots; i++) {
+        const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+        state.warriors.push(createWarrior(i, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, {
+          isPlayer: i === 0, skillTrigger: sp.skill.bestTrigger
+        }));
+      }
     }
     for (let i = 0; i < Math.floor((totalSlots + 14) * currentBiome().orbDensity); i++) spawnOrb(i < 6);
     return;
   }
 
-  // Solo / Practice Royale (pulls latest classmates up to 40, pads to at least 30)
+  // Free Class Royale: strictly ONLY recorded students of this class — ZERO stranger bots!
   state.activeSyncMatchMeta = null;
   if (advanceBiome) state.biomeIdx = (state.biomeIdx + 1) % BIOMES.length;
   state.royaleRound++;
   resetArenaBase(Math.floor(10000 + Math.random() * 89999), state.biomeIdx);
   state.maxMatchTime = 240;
-  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: 760, minRadius: 60 };
 
   const realPeers = Array.isArray(classRoster)
     ? classRoster.filter(r => r && !r.isMe && (myUserKey ? r.userKey !== myUserKey : (r.displayName || r.petName) !== playerName)).slice(0, 39)
     : [];
-  const totalSlots = Math.max(30, 1 + realPeers.length);
+  const allowOfflineFallback = typeof IS_HTTP_SERVER !== "undefined" ? !IS_HTTP_SERVER : false;
+  const totalSlots = realPeers.length > 0 ? (1 + realPeers.length) : (allowOfflineFallback ? 6 : 1);
+  state.zone = { x: WORLD_W / 2, y: WORLD_H / 2, radius: clamp(540 + totalSlots * 8, 560, 760), minRadius: 60 };
   state.warriors = [createWarrior(0, totalSlots, playerName, state.selectedAnimalId, state.playerStats, state.playerStrategyText, state.playerRules, { isPlayer: true, skillTrigger: state.playerSkillTrigger, skillRange: state.playerSkillRange || null })];
 
   let idx = 1;
@@ -3625,9 +3652,11 @@ function setupRoyaleMatch(playerName, advanceBiome = false, classRoster = [], sy
     }));
     idx++;
   }
-  for (let i = idx - 1; i < totalSlots - 1; i++) {
-    const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
-    state.warriors.push(createWarrior(i + 1, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+  if (realPeers.length === 0 && allowOfflineFallback) {
+    for (let i = 0; i < totalSlots - 1; i++) {
+      const sp = botPool[(i + 1) % botPool.length], arch = BOT_ARCHETYPES[i % BOT_ARCHETYPES.length];
+      state.warriors.push(createWarrior(i + 1, totalSlots, `${CLASSMATE_NAMES[i % CLASSMATE_NAMES.length]}·${sp.name}`, sp.id, sp.stats, arch.strategy, compileChineseStrategy(arch.strategy).rules, { isPlayer: false, skillTrigger: sp.skill.bestTrigger }));
+    }
   }
   for (let i = 0; i < Math.floor((totalSlots + 14) * currentBiome().orbDensity); i++) spawnOrb(i < 6);
 }
@@ -7250,8 +7279,8 @@ function launchSynchronizedRoyale(syncMatch) {
   document.getElementById("btn-arena-next-biome").style.display = platformSession.isTeacher ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = isAdvancedUnlocked() ? "inline-flex" : "none";
 
-  addFeed(`🔥 老师开启了全班同步 ${totalCnt} 兽大乱斗（种子 #${syncMatch.seed}）！`, "storm");
-  showBanner(`🔥 全班同步开赛！${b.icon} ${b.name} · ${totalCnt} 兽同局实时决战！`);
+  addFeed(`🔥 老师开启了本班纯真人同步乱斗（共 ${totalCnt} 位本班同学 · 种子 #${syncMatch.seed}）！`, "storm");
+  showBanner(`🔥 本班同步开赛！${b.icon} ${b.name} · ${totalCnt} 位本班同学同局决战！`);
   sfx.win();
   updateArenaHUD();
   renderLeaderboard();
@@ -9169,8 +9198,19 @@ async function launchFreeArena(mode, advanceBiome = false) {
   if (state.playerRulesSource === "local" && (!state.playerRules || !state.playerRules.length)) {
     compileWorkshopStrategy(true, true);
   }
-  if (mode === "royale" && IS_HTTP_SERVER && platformSession.loggedIn) {
+  if (mode === "royale" && IS_HTTP_SERVER) {
+    if (!platformSession.loggedIn) {
+      showGlobalToast("🔑 请先登录本班账号后再进入本班纯真人自由乱斗！");
+      sfx.oops();
+      return;
+    }
     await fetchClassRoster();
+    const realPeers = cachedClassRoster.filter(r => r && !r.isMe);
+    if (realPeers.length === 0) {
+      showGlobalToast("⚠️ 本班目前仅有你 1 人录入数据，至少需要 2 位本班同学保存后才能开启纯本班乱斗（不添加陌生人 AI）！");
+      sfx.oops();
+      return;
+    }
   }
   switchView("arena");
   document.body.classList.toggle("mode-compact", mode !== "royale");
@@ -9178,16 +9218,17 @@ async function launchFreeArena(mode, advanceBiome = false) {
   else setupRoyaleMatch(state.playerName, advanceBiome, cachedClassRoster, null, platformSession.userKey);
 
   const b = currentBiome();
+  const totalCnt = state.warriors.length;
   document.getElementById("btn-speed").textContent = "⚡ 1x";
   document.getElementById("btn-pause").textContent = "⏸ 暂停";
   document.getElementById("hud-biome").textContent = `${b.icon} ${b.name}`;
-  document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 30兽大乱斗` : `🎈 6兽试跑`;
+  document.getElementById("hud-mode-tag").textContent = mode === "royale" ? `🏆 本班${totalCnt}人乱斗` : `🎈 6兽试跑`;
   document.getElementById("btn-arena-switch-pet").style.display = "inline-flex";
   document.getElementById("btn-arena-next-biome").style.display = mode === "royale" ? "inline-flex" : "none";
   document.getElementById("btn-arena-award").style.display = mode === "royale" ? "inline-flex" : "none";
 
-  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>！`, "storm");
-  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 30 兽大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
+  if (mode === "royale") addFeed(`${b.icon} 欢迎来到 <b>${b.name}</b>（本班 ${totalCnt} 位同学纯真人乱斗，无陌生人 AI）！`, "storm");
+  showBanner(mode === "royale" ? `${b.icon} ${b.name} · 本班 ${totalCnt} 人大乱斗开打！` : "🎈 6 兽试跑对比！盯紧「★ 我」！");
   sfx.grow();
   updateArenaHUD();
   renderLeaderboard();

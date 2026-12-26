@@ -171,11 +171,16 @@ const BIOMES = [
 ];
 
 const EVO_TIERS = [
-  { lv: 1, xp: 0,   name: "萌新小兽", radius: 16, dmgMul: 1.00, hpBonus: 0   },
-  { lv: 2, xp: 40,  name: "贪吃胖团", radius: 19, dmgMul: 1.14, hpBonus: 45  },
-  { lv: 3, xp: 95,  name: "暴走萌主", radius: 22, dmgMul: 1.28, hpBonus: 100 },
-  { lv: 4, xp: 170, name: "派对霸王", radius: 25, dmgMul: 1.44, hpBonus: 165 },
-  { lv: 5, xp: 265, name: "传说巨兽", radius: 29, dmgMul: 1.62, hpBonus: 245 }
+  { lv: 1,  xp: 0,    name: "萌新小兽", radius: 16, dmgMul: 1.00, hpBonus: 0   },
+  { lv: 2,  xp: 40,   name: "贪吃胖团", radius: 19, dmgMul: 1.14, hpBonus: 45  },
+  { lv: 3,  xp: 95,   name: "暴走萌主", radius: 22, dmgMul: 1.28, hpBonus: 100 },
+  { lv: 4,  xp: 170,  name: "派对霸王", radius: 25, dmgMul: 1.44, hpBonus: 165 },
+  { lv: 5,  xp: 265,  name: "传说巨兽", radius: 29, dmgMul: 1.62, hpBonus: 245 },
+  { lv: 6,  xp: 380,  name: "史诗兽王", radius: 32, dmgMul: 1.78, hpBonus: 330 },
+  { lv: 7,  xp: 515,  name: "穹顶战神", radius: 35, dmgMul: 1.94, hpBonus: 420 },
+  { lv: 8,  xp: 670,  name: "星辰主宰", radius: 38, dmgMul: 2.10, hpBonus: 520 },
+  { lv: 9,  xp: 845,  name: "宇宙萌皇", radius: 40, dmgMul: 2.26, hpBonus: 630 },
+  { lv: 10, xp: 1040, name: "终极神话", radius: 42, dmgMul: 2.42, hpBonus: 750 }
 ];
 
 const CLASSMATE_NAMES = [
